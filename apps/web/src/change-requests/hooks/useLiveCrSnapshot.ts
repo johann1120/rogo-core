@@ -68,6 +68,7 @@ function reducer(state: CrSnapshot, action: Action): CrSnapshot {
     return checkpointAtLeast(action.snapshot.projection, state.projection)
       ? action.snapshot
       : state;
+  if (action.event.occurredAt <= state.changeRequest.updatedAt) return state;
   return foldCrEvent(state, action.event);
 }
 

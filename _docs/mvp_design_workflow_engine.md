@@ -542,6 +542,8 @@ tree).
   `FAILURE_PARKS` (`core/domain/step-park-outcome.ts`). The Planner reads nothing of the base: its
   `base_checks` section is retired (the context-requirement kind stays only so an activity row
   seeded before still parses). A restart (`restartCr` → `redoFrom` the first step → `startOver`)
+  opens a new run and keeps the earlier one (a redo from a later step deletes the attempts it
+  replaces, `_docs/features/agent-interface.md` → "The one redo"). It
   records the target's new head as the base, and the checks run on it; a restart on an unmoved
   target finds the base already judged red and parks again at once.
 - **Its own failure** (a time out, a dead worker) is caught in the workflow, recorded `unavailable`

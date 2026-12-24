@@ -17,6 +17,7 @@ import { sha256 } from '../../../../shared/core/domain/content-digest.js';
 import { ChangeRequestNotFoundError } from '../../../../shared/core/domain/errors.js';
 import { type CommitRange, getGitService } from '../../../../shared/core/ports/GitService.port.js';
 import { activityTypeDefinition } from '../../activities/activity-types.js';
+import { phaseStepId } from '../../deliverables/layout.js';
 import { isPanelMember } from '../../domain/activity-panel.js';
 import type { ActivityRecordRow } from '../../domain/activity-record.js';
 import type { RecordedDefinition } from '../../domain/definition-snapshot.js';
@@ -25,6 +26,7 @@ import type { PhaseRow } from '../../domain/workflow.js';
 import { getActivityRecordRepository } from '../../ports/ActivityRecordRepository.port.js';
 import { getChangeRequestService } from '../../ports/ChangeRequestService.port.js';
 import { getCrSnapshotService } from '../../ports/CrSnapshotService.port.js';
+import { getCrStore } from '../../ports/CrStore.port.js';
 import {
   getProducedDocumentRepository,
   type ProducedDocument,
@@ -81,6 +83,15 @@ export interface PreviewFacts {
   phases: readonly { row: PhaseRow; files: readonly string[] }[];
   sessionCosts: SessionCosts;
   branch: PreviewBranch;
+  // The step key of an attempt its placement names, for one filed without an input step key.
+  placedKeys?: ReadonlyMap<string, string>;
+}
+
+function keyOf(
+  record: Pick<ActivityRecordRow, 'id' | 'inputData'>,
+  facts: Pick<PreviewFacts, 'placedKeys'>,
+): string | null {
+  return stepKeyOf(record) ?? facts.placedKeys?.get(record.id) ?? null;
 }
 
 // The steps the redo runs again, with the phase numbers the records and live phases name.
@@ -114,13 +125,7 @@ function verdictOf(record: ActivityRecordRow): string | null {
 
 function runsAgain(facts: PreviewFacts): RedoPreview['runsAgain'] {
   const { definition, target } = facts;
-  if (target.scope === 'phase') {
-    const from = definition.phase.steps.findIndex((s) => s.stepIndex === target.stepIndex);
-    return definition.phase.steps.slice(Math.max(0, from)).map((row) => ({
-      label: `Phase ${String(target.phaseNumber ?? 0)}: ${stepLabel(row)}`,
-      phases: [],
-    }));
-  }
+  if (target.scope === 'phase') return stepsOf(facts).map(({ label }) => ({ label, phases: [] }));
   const from = definition.cr.steps.findIndex((s) => s.stepIndex === target.stepIndex);
   return definition.cr.steps.slice(Math.max(0, from)).map((row) => ({
     label: stepLabel(row),
@@ -141,7 +146,7 @@ function latestRuns(
   const boundaries = runBoundaries(facts.requests);
   const keyed = facts.records.map((r) => ({
     ...r,
-    stepKey: stepKeyOf(r),
+    stepKey: keyOf(r, facts),
     headAtStart: r.headAtStart ?? null,
   }));
   return steps.map((step) => ({ step, records: latestRun(keyed, step.prefix, boundaries) }));
@@ -226,7 +231,7 @@ export function composeRedoPreview(facts: PreviewFacts): RedoPreview {
   const runs = latestRuns(steps, facts);
   const replaced = new Map<string, string>();
   for (const record of facts.records) {
-    const key = stepKeyOf(record);
+    const key = keyOf(record, facts);
     const step = key === null ? undefined : steps.find((s) => key.startsWith(s.prefix));
     if (step !== undefined) replaced.set(record.id, step.label);
   }
@@ -377,6 +382,7 @@ export async function readRedoPreview(
     }),
   );
   const partial = { definition, target, records, phases };
+  const placedKeys = await placedKeysOf(changeRequestId);
   const branch = await readBranch(
     cr,
     stepsOf(partial),
@@ -392,5 +398,27 @@ export async function readRedoPreview(
     tickets: snapshot.openTickets,
     sessionCosts,
     branch,
+    placedKeys,
   });
+}
+
+async function placedKeysOf(changeRequestId: string): Promise<Map<string, string>> {
+  const store = getCrStore();
+  const [read, placed] = await Promise.all([
+    store.read(changeRequestId),
+    store.attempts.placed(changeRequestId),
+  ]);
+  const run = read?.view.runs?.find((one) => one.id === read.view.currentRunId);
+  const byRound = new Map<string, string>();
+  for (const step of run?.steps ?? []) {
+    const id =
+      step.phaseNumber === null ? step.stepKey : phaseStepId(step.phaseNumber, step.stepKey);
+    for (const round of step.rounds) byRound.set(round.id, `${id}--`);
+  }
+  const keys = new Map<string, string>();
+  for (const record of placed) {
+    const key = record.roundId === null ? undefined : byRound.get(record.roundId);
+    if (key !== undefined) keys.set(record.id, key);
+  }
+  return keys;
 }

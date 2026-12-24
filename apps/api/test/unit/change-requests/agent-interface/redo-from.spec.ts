@@ -704,7 +704,264 @@ async function crOnOldTable(): Promise<{ crId: string; was: string }> {
   return { crId, was };
 }
 
+// A change request on its release planner whose finished steps each left an attempt placed in the
+// current run, filed under its step key, with a transcript file and a turn.
+async function withWork(kind: Kind): Promise<{ crId: string; byStep: Map<string, string> }> {
+  const crId = await crAt(kind);
+  const byStep = new Map<string, string>();
+  const s = state(crId);
+  for (const [key, step] of Object.entries(s.steps)) {
+    const id = step.deliveryRecordRef?.id;
+    const record = id === undefined ? undefined : h.store.activityRecords.get(id);
+    if (id === undefined || record === undefined) continue;
+    const stepId = key.slice('cr/'.length);
+    record.inputData = { stepKey: `${stepId}--${record.activityType}/cycle-1` };
+    byStep.set(key, id);
+  }
+  placeFixtureAttempts(
+    h.store,
+    s,
+    [...byStep].map(([key, recordId]) => ({ key, recordId, cycle: 1 })),
+  );
+  for (const [key, id] of byStep) {
+    const record = h.store.activityRecords.get(id);
+    const runId = h.store.attemptPlacements.get(id)?.runId;
+    if (record !== undefined && runId !== undefined) record.runId = runId;
+    h.store.crTranscripts.push({
+      id: randomUUID(),
+      crId,
+      activityRecordId: id,
+      agentSessionId: randomUUID(),
+      harness: 'claude_code',
+      kind: 'transcript',
+      state: 'copied',
+      sourcePath: `/sessions/${id}.jsonl`,
+      relativePath: `${id}.jsonl`,
+      pathIndex: 0,
+      bytes: 1,
+      digest: null,
+      copiedAt: now,
+    });
+    await h.agentTraces.recordTurns({
+      activityRecordId: id,
+      changeRequestId: crId,
+      agentSessionId: randomUUID(),
+      correlationId: null,
+      turns: [
+        {
+          index: 0,
+          text: `turn of ${key}`,
+          textBytes: 8,
+          toolCalls: [],
+          flags: [],
+          startedAt: now.toISOString(),
+          endedAt: now.toISOString(),
+        },
+      ],
+    });
+  }
+  return { crId, byStep };
+}
+
+async function workOf(crId: string, byStep: ReadonlyMap<string, string>) {
+  const left: Record<string, { record: boolean; transcript: boolean; turns: string[] }> = {};
+  for (const [key, id] of byStep) {
+    Reflect.set(left, key, {
+      record: h.store.activityRecords.has(id),
+      transcript: h.store.crTranscripts.some(
+        (row) => row.crId === crId && row.activityRecordId === id,
+      ),
+      turns: (await h.agentTraces.listTurnsForActivity(id)).map((turn) => turn.text ?? ''),
+    });
+  }
+  return left;
+}
+
+const KEPT = (key: string) => ({ record: true, transcript: true, turns: [`turn of ${key}`] });
+const GONE = { record: false, transcript: false, turns: [] };
+
+describe('redoFrom: what a redo deletes and a restart keeps', () => {
+  it.each([
+    'running',
+    'failed',
+  ] as const)('%s: a redo inside the run deletes the attempts from its step on, with their transcripts and turns, and keeps the earlier ones', async (kind) => {
+    const other = await withWork('running');
+    const otherRun = h.store.workflowRuns?.get(workflowIdFor(other.crId));
+    const { crId, byStep } = await withWork(kind);
+    if (otherRun !== undefined) h.store.workflowRuns?.set(workflowIdFor(other.crId), otherRun);
+    const outcome = await recovery().redoFrom(crId, redoRequest({ audit: act() }));
+    expect(outcome, JSON.stringify(outcome)).toMatchObject({ status: 'done' });
+
+    const left = await workOf(crId, byStep);
+    const before = BEFORE_DETAILED_DESIGN.filter((key) => byStep.has(key));
+    expect(before.length).toBeGreaterThan(0);
+    for (const key of before) expect(Reflect.get(left, key), key).toEqual(KEPT(key));
+    expect(Reflect.get(left, DETAILED_DESIGN)).toEqual(GONE);
+    const steps = new Map(Object.entries(state(crId).steps));
+    for (const key of before)
+      expect(steps.get(key)?.deliveryRecordRef?.id, key).toBe(byStep.get(key));
+    expect(steps.get(DETAILED_DESIGN)).toMatchObject({ status: 'pending', cycle: 0 });
+    expect(steps.get(DETAILED_DESIGN)?.deliveryRecordRef).toBeUndefined();
+    const elsewhere = await workOf(other.crId, other.byStep);
+    for (const key of other.byStep.keys())
+      expect(Reflect.get(elsewhere, key), key).toEqual(KEPT(key));
+  });
+
+  it('the intake attempt, which sits outside runs, survives a redo and a restart', async () => {
+    const { crId, byStep } = await withWork('failed');
+    const placed = new Set(byStep.values());
+    const intake = [...h.store.activityRecords.values()].find(
+      (record) => record.changeRequestId === crId && !placed.has(record.id),
+    );
+    expect(intake).toBeDefined();
+    await recovery().redoFrom(crId, redoRequest({ audit: act() }));
+    expect(h.store.activityRecords.has(intake?.id ?? '')).toBe(true);
+  });
+
+  it.each([
+    ['Restart (a redo from the first step)', 'redo'],
+    ['recover_cr’s restart', 'terminate_and_restart'],
+  ] as const)('%s keeps the earlier run’s attempts, transcripts and turns, and the new run holds none of them', async (_name, how) => {
+    const { crId, byStep } = await withWork(how === 'redo' ? 'failed' : 'cannot_replay');
+    const earlierRun = (await getRunHistory().currentRun(crId))?.id;
+    const outcome =
+      how === 'redo'
+        ? await recovery().redoFrom(
+            crId,
+            redoRequest({ stepKey: FIRST_STEP, instructions: null, audit: act() }),
+          )
+        : await recovery().recover(crId, {
+            cause: 'cannot_replay',
+            action: 'restart',
+            expectedRunId: RUN,
+            by: OPERATOR,
+          });
+    expect(outcome, JSON.stringify(outcome)).toMatchObject({ status: 'done' });
+
+    const left = await workOf(crId, byStep);
+    for (const key of byStep.keys()) expect(Reflect.get(left, key), key).toEqual(KEPT(key));
+    const current = await getRunHistory().currentRun(crId);
+    expect(current?.number).toBe(2);
+    expect(current?.id).not.toBe(earlierRun);
+    for (const id of byStep.values())
+      expect(h.store.attemptPlacements.get(id)?.runId, id).toBe(earlierRun);
+    const earlier = h.store.crDocuments.get(crId)?.view.runs?.find((run) => run.id === earlierRun);
+    expect(earlier?.steps.length).toBeGreaterThan(0);
+    for (const step of Object.values(state(crId).steps)) {
+      expect(step).toMatchObject({ status: 'pending', cycle: 0 });
+      expect(step.deliveryRecordRef).toBeUndefined();
+    }
+    expect(state(crId).rounds ?? {}).toEqual({});
+  });
+
+  it.each([
+    ['in one go', false],
+    ['after a crash between the seed reservation and the redo stamp', true],
+  ] as const)('a step today’s definition dropped loses its attempts %s', async (_name, crash) => {
+    const { crId, byStep } = await withWork('failed');
+    const dropped = randomUUID();
+    const kept = h.store.activityRecords.get(byStep.get('cr/default-cr-1') ?? '');
+    if (kept === undefined) throw new Error('missing kept record');
+    h.store.activityRecords.set(dropped, {
+      ...kept,
+      id: dropped,
+      inputData: { stepKey: 'obsolete--design_triage/cycle-1' },
+    });
+    state(crId, (s) => {
+      s.steps['cr/obsolete'] = {
+        stepIndex: 99,
+        kind: 'activity',
+        statusOnEntry: 'design',
+        activityType: 'design_triage',
+        status: 'success',
+        cycle: 1,
+        deliveryRecordRef: { kind: 'activity_record', id: dropped },
+      };
+      placeFixtureAttempts(h.store, s, [{ key: 'cr/obsolete', recordId: dropped, cycle: 1 }]);
+    });
+    expect(h.store.attemptPlacements.get(dropped)?.roundId).toBeDefined();
+    const asked = redoRequest({ currentDefinition: true, audit: act() });
+    if (crash) {
+      vi.spyOn(getRedoRequests(), 'stamp').mockRejectedValueOnce(new Error('the api went away'));
+      await expect(recovery().redoFrom(crId, asked)).rejects.toThrow('the api went away');
+      expect(h.store.activityRecords.has(dropped)).toBe(true);
+      expect(state(crId).steps['cr/obsolete']).toBeUndefined();
+    }
+    const outcome = await recovery().redoFrom(crId, asked);
+    expect(outcome, JSON.stringify(outcome)).toMatchObject({ status: 'done' });
+
+    expect(h.store.activityRecords.has(dropped)).toBe(false);
+    expect(state(crId).steps['cr/obsolete']).toBeUndefined();
+    const left = await workOf(crId, byStep);
+    for (const key of BEFORE_DETAILED_DESIGN.filter((one) => byStep.has(one)))
+      expect(Reflect.get(left, key), key).toEqual(KEPT(key));
+  });
+
+  it('a refused redo deletes nothing', async () => {
+    const { crId, byStep } = await withWork('completed');
+    const outcome = await recovery().redoFrom(crId, redoRequest({ audit: act() }));
+    expect(outcome).toMatchObject({ status: 'refused', code: 'COMPLETED' });
+    const left = await workOf(crId, byStep);
+    for (const key of byStep.keys()) expect(Reflect.get(left, key), key).toEqual(KEPT(key));
+  });
+
+  it('a repeated redo deletes nothing more: an attempt of the replacement run survives', async () => {
+    const { crId, byStep } = await withWork('failed');
+    const asked = redoRequest({ audit: act() });
+    await recovery().redoFrom(crId, asked);
+    const fresh = randomUUID();
+    const kept = h.store.activityRecords.get(byStep.get('cr/default-cr-1') ?? '');
+    if (kept === undefined) throw new Error('missing kept record');
+    h.store.activityRecords.set(fresh, {
+      ...kept,
+      id: fresh,
+      activityType: 'detailed_design',
+      inputData: { stepKey: 'default-cr-4--detailed_design/cycle-1' },
+    });
+    expect(await recovery().redoFrom(crId, asked)).toMatchObject({ status: 'reused' });
+    expect(h.store.activityRecords.has(fresh)).toBe(true);
+    const left = await workOf(crId, byStep);
+    for (const key of BEFORE_DETAILED_DESIGN.filter((one) => byStep.has(one)))
+      expect(Reflect.get(left, key), key).toEqual(KEPT(key));
+  });
+});
+
 describe('redoFrom on today’s definition', () => {
+  it.each([
+    FIRST_STEP,
+    DETAILED_DESIGN,
+  ])('rebuilds reused ids and drops obsolete steps from %s', async (stepKey) => {
+    const { crId } = await crOnOldTable();
+    state(crId, (s) => {
+      const old = {
+        stepIndex: 8,
+        kind: 'child_workflow',
+        statusOnEntry: 'implementation',
+        activityType: null,
+        status: 'pending',
+        cycle: 0,
+      } as const;
+      s.steps['cr/default-cr-8'] = old;
+      s.steps['cr/obsolete'] = { ...old, stepIndex: 99, kind: 'activity' };
+    });
+    const result = await recovery().redoFrom(
+      crId,
+      redoRequest({ stepKey, currentDefinition: true, audit: act() }),
+    );
+    expect(result).toMatchObject({ status: 'done' });
+    const { steps } = state(crId);
+    expect(steps['cr/default-cr-8']).toMatchObject({
+      kind: 'gate_cycle',
+      statusOnEntry: 'plan_review',
+      status: 'pending',
+      cycle: 0,
+    });
+    expect(steps['cr/obsolete']).toBeUndefined();
+    expect(new Map(Object.entries(steps)).get(FIRST_STEP)?.status).toBe(
+      stepKey === FIRST_STEP ? 'pending' : 'success',
+    );
+  });
+
   it('starts the next run on today’s table, its row and its state on one hash', async () => {
     const { crId, was } = await crOnOldTable();
     const service = getChangeRequestService();

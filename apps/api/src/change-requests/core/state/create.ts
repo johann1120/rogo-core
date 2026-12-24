@@ -1,4 +1,17 @@
-import type { CrProgressState } from '@rogo/api-schemas';
+import type { CrProgressState, CrProgressStep } from '@rogo/api-schemas';
+
+import type { WorkflowStepRow } from '../domain/workflow.js';
+
+export function pendingStep(row: WorkflowStepRow): CrProgressStep {
+  return {
+    stepIndex: row.stepIndex,
+    kind: row.kind,
+    statusOnEntry: row.config.statusOnEntry ?? 'design',
+    activityType: row.kind === 'activity' ? row.activityType : null,
+    status: 'pending',
+    cycle: 0,
+  };
+}
 
 export interface CreateCrStateInput {
   crId: string;

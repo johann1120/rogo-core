@@ -299,6 +299,7 @@ export interface VerdictRecord {
 }
 
 export interface CrSmokeResult {
+  runs?: { activity: string; model: string }[];
   scenario: string;
   crId?: string | undefined;
   landed?: string | undefined;

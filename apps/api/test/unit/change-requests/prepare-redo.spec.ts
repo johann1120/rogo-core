@@ -35,6 +35,7 @@ import {
 } from '../../../src/shared/core/ports/__fakes__/FakeGitService.js';
 import { FakeProducedDocumentRepository } from '../../../src/shared/core/ports/__fakes__/FakeProducedDocumentRepository.js';
 import { FakeWorkspace } from '../../../src/shared/core/ports/__fakes__/FakeWorkspace.js';
+import { seedFakeRun } from '../../../src/shared/core/ports/__fakes__/fake-cr-runs.js';
 import {
   createInMemoryStore,
   fakeSha,
@@ -543,6 +544,23 @@ describe('prepareRedo', () => {
     for (const row of records) row.runId = currentRunId;
     records.push(record('earlier', KEYS.design, 0, { runId: 'earlier-run' }));
     for (const row of records) store.activityRecords.set(row.id, row);
+    for (const [number, id] of ['earlier-run', currentRunId].entries())
+      seedFakeRun(
+        store,
+        {
+          id,
+          changeRequestId: CR_ID,
+          number: number + 1,
+          reason: 'start',
+          redoRequestId: null,
+          startedAt: new Date('2026-09-28T09:00:00Z'),
+          startedBy: null,
+          endedAt: null,
+          endReason: null,
+          source: 'workflow',
+        },
+        { current: id === currentRunId },
+      );
     const doc = `${FOLDER}/steps/design/cycle-1/result.md`;
     const design = records.find((row) => row.activityType === 'solution_architect');
     if (!design) throw new Error('missing design');

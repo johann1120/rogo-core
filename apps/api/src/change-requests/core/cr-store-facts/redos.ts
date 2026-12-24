@@ -170,21 +170,19 @@ export class CrStoreRedoRequests implements IRedoRequests {
       ...(stamp.reason !== undefined && { reason: stamp.reason }),
     };
     const written = await writeThroughStore(this.store(), owned.crId, (read) => {
-      if (stamp.clear) {
-        const current = read.view.redos?.at(-1);
-        if (
-          current?.id !== id ||
-          current.appliedAt !== null ||
-          current.outcome === 'update_conflicted'
-        )
-          return null;
+      let clear = stamp.clear;
+      if (clear) {
+        const redos = read.view.redos ?? [];
+        const mine = redos.find((one) => one.id === id);
+        if (mine?.appliedAt !== null || mine.outcome === 'update_conflicted') return null;
+        if (redos.at(-1)?.id !== id) clear = undefined;
       }
       return {
         change: {
           kind: 'redoStamped',
           redoId: id,
           stamp: stored,
-          ...(stamp.clear && { clear: stamp.clear }),
+          ...(clear && { clear }),
         },
         opId: `redo:${id}:stamp`,
       };

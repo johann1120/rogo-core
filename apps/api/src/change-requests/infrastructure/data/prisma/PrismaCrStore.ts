@@ -55,6 +55,7 @@ import {
 } from '../../../core/domain/cr-store/attempt.js';
 import { type CrChange, crChangeSchema } from '../../../core/domain/cr-store/changes.js';
 import { crChangeEvent, movesProgressIndex } from '../../../core/domain/cr-store/event.js';
+import { type RedoClear, redoClearedAttemptIds } from '../../../core/domain/cr-store/redo-clear.js';
 import { emptyCrView, parseCrView } from '../../../core/domain/cr-store/view.js';
 import { projectionPatch } from '../../../core/domain/functional-area-list.js';
 import type { PlacedRecord, SeatKind } from '../../../core/domain/run-history.js';
@@ -265,6 +266,38 @@ export async function withdrawOpenAsksIn(tx: Tx, crId: string, before: Date): Pr
   return ids.length;
 }
 
+async function redoClearedIn(
+  tx: Tx,
+  crId: string,
+  clear: RedoClear,
+  prior: CrView,
+  next: CrView,
+): Promise<string[]> {
+  const rows = await tx.activityRecord.findMany({
+    where: { changeRequestId: crId },
+    select: { id: true, runId: true, roundId: true, phaseId: true, inputData: true },
+  });
+  return redoClearedAttemptIds(
+    prior,
+    next,
+    clear,
+    rows.map((row) => {
+      const input = row.inputData;
+      const key =
+        input !== null && typeof input === 'object' && !Array.isArray(input)
+          ? input['stepKey']
+          : null;
+      return {
+        id: row.id,
+        runId: row.runId,
+        roundId: row.roundId,
+        phaseId: row.phaseId,
+        inputStepKey: typeof key === 'string' ? key : null,
+      };
+    }),
+  );
+}
+
 // The change request's own columns a change keeps as its index (Phases 7.5, 7.6), in the write's
 // transaction: the stop's parameter (`stop_after`) and the arrival (`stopped_at`, an earlier release
 // cleared), the leave (`stopped_at` cleared) and the pass (released by `system:no-stop` while no
@@ -275,9 +308,12 @@ async function indexEffectsIn(
   change: CrChange,
   now: Date,
   next: CrView,
+  prior: CrView,
 ): Promise<void> {
-  if (change.kind === 'redoStamped' && change.clear?.recordIds.length) {
-    const activityRecordId = { in: change.clear.recordIds };
+  if (change.kind === 'redoStamped' && change.clear) {
+    const ids = await redoClearedIn(tx, crId, change.clear, prior, next);
+    if (ids.length === 0) return;
+    const activityRecordId = { in: ids };
     const where = { changeRequestId: crId, activityRecordId };
     await tx.producedDocument.deleteMany({ where });
     await tx.producedDocumentRevision.deleteMany({ where });
@@ -502,7 +538,7 @@ async function applyLockedChangesIn(
     const next = applyCrChange(doc, change);
     version += 1;
     const opId = changeOpId(fence.opId, index);
-    await indexEffectsIn(tx, row.crId, change, now, next.view);
+    await indexEffectsIn(tx, row.crId, change, now, next.view, doc.view);
     await tx.crOutbox.create({
       data: {
         crId: row.crId,
@@ -653,68 +689,43 @@ class PrismaCrAttempts implements ICrAttempts {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly records: () => Pick<IActivityRecordRepository, 'listForChangeRequest'>,
-    // The change request's document, as the store reads it (`attempts.start`'s check).
-    private readonly view: (crId: string) => Promise<CrView | null>,
+    private readonly view: ((crId: string) => Promise<CrView | null>) | null,
   ) {}
 
   list(crId: string) {
     return this.records().listForChangeRequest(crId);
   }
 
-  async start(attempt: AttemptStart): Promise<{ id: string; attemptNumber: number }> {
-    await this.assertStart(attempt);
-    const placement = attempt.placement === null ? {} : placementColumns(attempt.placement);
-    const create = {
-      id: attempt.id,
-      changeRequestId: attempt.changeRequestId,
-      phaseId: attempt.phaseId,
-      activityType: attempt.activityType,
-      agentId: attempt.agentId,
-      status: 'in_progress',
-      attemptNumber: attempt.attemptNumber,
-      inputData: jsonColumn(attempt.inputData),
-      correlationId: attempt.correlationId,
-      headAtStart: attempt.headAtStart,
-      deploySha: attempt.deploySha,
-      taskQueue: attempt.taskQueue,
-      startedAt: attempt.startedAt,
-      ...placement,
-    };
-    const row = attempt.retry
-      ? await this.prisma.activityRecord.upsert({
-          where: { id: attempt.id },
-          create,
-          update: {
-            ...(attempt.placeOnRetry && placement),
-            agentId: attempt.agentId,
-            status: 'in_progress',
-            attemptNumber: attempt.attemptNumber,
-            errorMessage: null,
-            // A retry runs the attempt again: the last try's failure is not this one's.
-            failureClass: Prisma.DbNull,
-            errorDetail: Prisma.DbNull,
-            deploySha: attempt.deploySha,
-            taskQueue: attempt.taskQueue,
-            // A retry runs the attempt again: its rows are not all written.
-            captureReadyAt: null,
-            startedAt: attempt.startedAt,
-          },
-        })
-      : await this.prisma.activityRecord.create({ data: create });
-    return { id: row.id, attemptNumber: row.attemptNumber };
-  }
-
   // The run, round and phase the attempt names are its change request's (one-cr-store 6.1, 6.2):
   // the foreign keys the folded tables held, checked against the document (`assertAttemptStart`).
-  private async assertStart(attempt: AttemptStart): Promise<void> {
-    if (attempt.phaseId === null && attempt.placement === null) return;
-    const [view, existing] = await Promise.all([
-      this.view(attempt.changeRequestId),
-      attempt.retry
-        ? this.prisma.activityRecord.findUnique({ where: { id: attempt.id }, select: { id: true } })
-        : Promise.resolve(null),
-    ]);
-    assertAttemptStart(view ?? emptyCrView(), attempt, existing !== null);
+  async start(attempt: AttemptStart): Promise<{ id: string; attemptNumber: number }> {
+    if (attempt.phaseId === null && attempt.placement === null)
+      return await openAttemptIn(this.prisma, attempt);
+    if (this.view !== null) {
+      const [view, existing] = await Promise.all([
+        this.view(attempt.changeRequestId),
+        attempt.retry
+          ? this.prisma.activityRecord.findUnique({
+              where: { id: attempt.id },
+              select: { id: true },
+            })
+          : Promise.resolve(null),
+      ]);
+      assertAttemptStart(view ?? emptyCrView(), attempt, existing !== null);
+      return await openAttemptIn(this.prisma, attempt);
+    }
+    return await this.prisma.$transaction(async (tx) => {
+      const row = await lockedRowOrNull(tx, attempt.changeRequestId);
+      const existing = attempt.retry
+        ? await tx.activityRecord.findUnique({ where: { id: attempt.id }, select: { id: true } })
+        : null;
+      assertAttemptStart(
+        row === null ? emptyCrView() : parseCrView(row.doc),
+        attempt,
+        existing !== null,
+      );
+      return await openAttemptIn(tx, attempt);
+    });
   }
 
   // Every placed attempt, by creation then id (6.1).
@@ -981,20 +992,13 @@ export class PrismaCrStore implements ICrStore {
     private readonly prisma: PrismaClient,
     deps: {
       readonly records: () => Pick<IActivityRecordRepository, 'listForChangeRequest'>;
-      // Where `attempts.start` reads the document it checks against; this store's own by default.
+      // Where `attempts.start` reads the document it checks against. Without it the start reads this
+      // store's own under the change request's lock, in one transaction with its insert.
       readonly readView?: (crId: string) => Promise<CrView | null>;
       readonly blobs: IBlobStore<Tx>;
     },
   ) {
-    this.attempts = new PrismaCrAttempts(
-      prisma,
-      deps.records,
-      deps.readView ??
-        (async (crId) => {
-          const read = await this.read(crId);
-          return read?.view ?? null;
-        }),
-    );
+    this.attempts = new PrismaCrAttempts(prisma, deps.records, deps.readView ?? null);
     this.documents = new PrismaCrDocuments(prisma, deps.blobs);
     this.index = new PrismaCrIndex(prisma);
     this.evidence = new PrismaCrEvidenceStore(prisma, applyCrChangeIn);
@@ -1097,6 +1101,51 @@ export async function everyProgressIn(
      WHERE doc ? 'progress' AND (${ids}::uuid[] IS NULL OR cr_id = ANY(${ids}::uuid[]))
      ORDER BY doc->'progress'->>'updatedAt' ASC, cr_id ASC`;
   return rows.map((row) => ({ crId: row.crId, progress: ownProgress(row.crId, row.progress) }));
+}
+
+async function openAttemptIn(
+  client: Pick<Tx, 'activityRecord'>,
+  attempt: AttemptStart,
+): Promise<{ id: string; attemptNumber: number }> {
+  const placement = attempt.placement === null ? {} : placementColumns(attempt.placement);
+  const create = {
+    id: attempt.id,
+    changeRequestId: attempt.changeRequestId,
+    phaseId: attempt.phaseId,
+    activityType: attempt.activityType,
+    agentId: attempt.agentId,
+    status: 'in_progress',
+    attemptNumber: attempt.attemptNumber,
+    inputData: jsonColumn(attempt.inputData),
+    correlationId: attempt.correlationId,
+    headAtStart: attempt.headAtStart,
+    deploySha: attempt.deploySha,
+    taskQueue: attempt.taskQueue,
+    startedAt: attempt.startedAt,
+    ...placement,
+  };
+  const row = attempt.retry
+    ? await client.activityRecord.upsert({
+        where: { id: attempt.id },
+        create,
+        update: {
+          ...(attempt.placeOnRetry && placement),
+          agentId: attempt.agentId,
+          status: 'in_progress',
+          attemptNumber: attempt.attemptNumber,
+          errorMessage: null,
+          // A retry runs the attempt again: the last try's failure is not this one's.
+          failureClass: Prisma.DbNull,
+          errorDetail: Prisma.DbNull,
+          deploySha: attempt.deploySha,
+          taskQueue: attempt.taskQueue,
+          // A retry runs the attempt again: its rows are not all written.
+          captureReadyAt: null,
+          startedAt: attempt.startedAt,
+        },
+      })
+    : await client.activityRecord.create({ data: create });
+  return { id: row.id, attemptNumber: row.attemptNumber };
 }
 
 // Every placed attempt of a change request, by creation then id (6.1), on the client given — in a

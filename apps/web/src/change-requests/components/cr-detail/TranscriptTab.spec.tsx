@@ -105,6 +105,28 @@ describe('TranscriptTab', () => {
     );
   });
 
+  it('after a redo the replacement attempt shows none of the replaced attempt’s tool calls or text', async () => {
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve(
+        Response.json({ data: { turns: url.includes('/rec-1/') ? METADATA_TURNS : [] } }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const view = render(tab());
+    expect(await screen.findAllByTestId('transcript-tool-call')).toHaveLength(3);
+    view.rerender(
+      <CrProvider crId="cr-1" apiUrl="http://api.test" accessToken="t">
+        <TranscriptTab record={record({ id: 'rec-2', transcript: [] })} />
+      </CrProvider>,
+    );
+    expect(screen.queryAllByTestId('transcript-tool-call')).toHaveLength(0);
+    expect(screen.queryByText('request')).toBeNull();
+    expect(screen.queryByText('⚙ read')).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryAllByTestId('transcript-tool-call')).toHaveLength(0);
+    expect(fetchMock.mock.calls.some(([url]) => url.includes('/rec-2/'))).toBe(false);
+  });
+
   it('prints each call’s target next to its name and marks the failed one', async () => {
     stubTurns({ data: { turns: METADATA_TURNS } });
     render(tab());

@@ -157,7 +157,7 @@ export function underPrefix(prefix: string, stepKey: string): boolean {
 // Every step the redo runs again, in the frozen definition's order, the phases step expanded into
 // each phase's steps (`phaseNumbers`, ascending). A CR-level redo runs from its step to the end;
 // the implementation from phase 1's first step to the end; a phase's own redo, that phase's steps
-// from its step.
+// from its step, every later phase and the CR steps after the phases.
 export function replayedSteps(
   definition: RecordedDefinition,
   target: RedoTarget,
@@ -174,7 +174,21 @@ export function replayedSteps(
   if (target.scope === 'phase') {
     const from = definition.phase.steps.findIndex((s) => s.stepIndex === target.stepIndex);
     const holder = phasesStep(definition);
-    return phaseRows(target.phaseNumber ?? 0, Math.max(0, from), holder?.stepIndex ?? -1);
+    const holderIndex = holder?.stepIndex ?? -1;
+    const own = target.phaseNumber ?? 0;
+    return [
+      ...phaseRows(own, Math.max(0, from), holderIndex),
+      ...phaseNumbers.filter((n) => n > own).flatMap((n) => phaseRows(n, 0, holderIndex)),
+      ...definition.cr.steps
+        .filter((row) => holder !== null && row.stepIndex > holder.stepIndex)
+        .map((row) => ({
+          prefix: `${row.id}--`,
+          label: stepLabel(row),
+          crStepIndex: row.stepIndex,
+          phaseNumber: null,
+          row,
+        })),
+    ];
   }
   const from = definition.cr.steps.findIndex((s) => s.stepIndex === target.stepIndex);
   const out: ReplayedStep[] = [];

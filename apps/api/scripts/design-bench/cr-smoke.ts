@@ -1,11 +1,13 @@
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { CrState } from '@rogo/api-schemas';
+import { type CrState, submitAssessmentSchema } from '@rogo/api-schemas';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import {
   CATALOG_AGENT_IDS,
-  SYSTEM_ACTIVITIES,
+  globalDefaultPolicy,
+  HEADLESS_ACTIVITIES,
 } from '../../src/agent-execution/core/assignments/global-default-policy.js';
 import type { BenchEvent } from '../../src/run-insights/core/bench/framework/protocol.js';
+import { sampleAssessment } from './sample-assessment.js';
 import type { Api } from './stack.js';
 
 interface Fixture {
@@ -13,8 +15,15 @@ interface Fixture {
   url: string;
   clonePath: string;
   verify(crNumber: number): Promise<string>;
-  removeIntake(id: string, customerId: string, workItemId: string): Promise<void>;
   dispose(): Promise<void>;
+}
+
+interface RecordSummary {
+  activityType: string;
+  status: string;
+  agentId: string | null;
+  session?: { model: string | null } | null;
+  lastProgressAt?: string | null;
 }
 
 interface Snapshot {
@@ -26,54 +35,26 @@ interface Snapshot {
     targetBranch: string;
     autoMerge: boolean;
   };
-  crActivityRecords: unknown[];
-  phases: { activityRecords: unknown[]; phase: { status: string } }[];
+  crActivityRecords: RecordSummary[];
+  phases: { activityRecords: RecordSummary[]; phase: { status: string } }[];
   openTickets: { status: string; activityType: string }[];
 }
 
-interface Intake {
-  intake: { status: string; verdict: string | null; submittedVersion: number | null };
-}
-
-interface Activity {
+interface Assignment {
   activityType: string;
-  mode: string;
-  isActive: boolean;
+  effective: { agentId: string | null } | null;
 }
 
-export function smokeAssignments(rows: Activity[]) {
-  const names = new Set(
-    rows.filter((row) => row.isActive && row.mode === 'agent').map((row) => row.activityType),
+async function verifyAssignments(api: Api, repositoryId: string, signal: AbortSignal) {
+  const { data } = await api<{ data: Assignment[] }>(
+    `/activity-assignments/effective?scopeLevel=repository&scopeId=${repositoryId}`,
+    { signal },
   );
-  names.add('cr_intake');
-  if (!names.has('developer')) throw new Error('Incomplete activity catalog');
-  return [...names].map((activityType) => ({
-    activityType,
-    agentId: SYSTEM_ACTIVITIES.includes(activityType)
-      ? CATALOG_AGENT_IDS.system
-      : CATALOG_AGENT_IDS.nullAgent,
-  }));
-}
-
-async function waitForIntake(api: Api, intakeId: string, customerId: string, signal: AbortSignal) {
-  const deadline = Date.now() + 45_000;
-  for (;;) {
-    if (Date.now() >= deadline) throw new Error('Intake did not submit in 45 seconds');
-    const {
-      data: { intake },
-    } = await api<{ data: Intake }>(`/cr-intake/intakes/${intakeId}?customerId=${customerId}`, {
-      signal,
-    });
-    if (
-      intake.status === 'submitted' &&
-      intake.verdict === 'proceed' &&
-      intake.submittedVersion !== null
-    ) {
-      return intake.submittedVersion;
-    }
-    if (['failed', 'cancelled', 'submitted', 'closed'].includes(intake.status))
-      throw new Error(`Intake ended ${intake.status}`);
-    await sleep(500, undefined, { signal });
+  const { defaultAgentFor } = globalDefaultPolicy('dsh');
+  for (const type of HEADLESS_ACTIVITIES) {
+    const actual = data.find((row) => row.activityType === type)?.effective?.agentId;
+    if (!actual || actual === CATALOG_AGENT_IDS.nullAgent || actual !== defaultAgentFor(type))
+      throw new Error(`Unexpected stable assignment for ${type}`);
   }
 }
 
@@ -96,6 +77,60 @@ function repositoryStop(snapshot: Snapshot) {
   );
 }
 
+function modelEvidence(records: RecordSummary[]) {
+  const success = records.filter((row) => row.status === 'success');
+  const runs = success.flatMap((row) =>
+    row.session?.model ? [{ activity: row.activityType, model: row.session.model }] : [],
+  );
+  for (const role of [
+    'solution_architect',
+    'release_planner',
+    'developer',
+    'code_review',
+    'design_review',
+    'plan_review',
+  ]) {
+    if (!runs.some((run) => run.activity === role || run.activity.startsWith(`${role}_l`)))
+      throw new Error(`Missing model evidence for ${role}`);
+  }
+  if (!success.some((row) => row.activityType === 'local_verification'))
+    throw new Error('Missing local verification');
+  if (
+    !success.some(
+      (row) => row.activityType === 'remote_ci' && row.agentId === CATALOG_AGENT_IDS.system,
+    )
+  )
+    throw new Error('Missing local sample regression');
+  return runs;
+}
+
+function progressOf(state: Snapshot) {
+  const records = [...state.crActivityRecords, ...state.phases.flatMap((p) => p.activityRecords)];
+  if (records.some((row) => row.agentId === CATALOG_AGENT_IDS.nullAgent))
+    throw new Error('Sample ran with a Null agent');
+  const marker = JSON.stringify([
+    state.changeRequest.status,
+    state.phases.map((p) => p.phase.status),
+    records.map((row) => [row.activityType, row.status, row.lastProgressAt]),
+  ]);
+  return { records, marker };
+}
+
+async function releaseIfStopped(
+  state: Snapshot,
+  requested: boolean,
+  release: () => Promise<unknown>,
+) {
+  if (repositoryStop(state)) {
+    if (!requested) await release();
+    return true;
+  }
+  const status = state.changeRequest.status;
+  if (['blocked', 'cancelled', 'failed', 'paused'].includes(status))
+    throw new Error(`CR ended ${status}`);
+  return requested;
+}
+
 async function waitForCr(
   snapshot: () => Promise<Snapshot>,
   signal: AbortSignal,
@@ -107,24 +142,20 @@ async function waitForCr(
   for (;;) {
     const state = await snapshot();
     const status = state.changeRequest.status;
-    const marker = JSON.stringify([
-      status,
-      state.phases.map((p) => p.phase.status),
-      state.crActivityRecords.length,
-      state.phases.map((p) => p.activityRecords.length),
-    ]);
+    const { records, marker } = progressOf(state);
     if (progress !== marker) {
       progress = marker;
       lastChange = Date.now();
-    } else if (Date.now() - lastChange >= 45_000)
-      throw new Error(`No CR progress in 45 seconds at ${status}`);
-    if (completed(state)) break;
-    if (repositoryStop(state)) {
-      if (!requested) await release();
-      requested = true;
-    } else if (['blocked', 'cancelled', 'failed', 'paused'].includes(status))
-      throw new Error(`CR ended ${status}`);
+    } else if (Date.now() - lastChange >= 15 * 60_000)
+      throw new Error(`No CR progress in 15 minutes at ${status}`);
+    if (completed(state)) return modelEvidence(records);
     const ticket = state.openTickets.find((t) => t.status === 'pending');
+    if (ticket?.activityType === 'integration_review') {
+      lastChange = Date.now();
+      await sleep(5000, undefined, { signal });
+      continue;
+    }
+    requested = await releaseIfStopped(state, requested, release);
     if (ticket) throw new Error(`Unexpected ticket for ${ticket.activityType}`);
     await sleep(1000, undefined, { signal });
   }
@@ -157,14 +188,10 @@ export async function runCrSmoke(
     api(route, { method: 'DELETE', signal: AbortSignal.timeout(3000) });
   let crId: string | undefined;
   let landed: string | undefined;
+  let runs: { activity: string; model: string }[] = [];
   let stage = 'fixture';
   try {
     signal.throwIfAborted();
-    const { data: activities } = await api<{ data: Activity[] }>('/activities?limit=100', {
-      signal,
-    });
-    if (activities.length >= 100) throw new Error('Activity catalog may be truncated');
-    const assignments = smokeAssignments(activities);
     const name = fixture.name;
     const clientId = await create('/clients', { name });
     cleanup.push(() => remove(`/clients/${clientId}`));
@@ -178,46 +205,22 @@ export async function runCrSmoke(
       clonePath: fixture.clonePath,
       defaultBranch: 'develop',
     });
-    stage = 'request';
-    const workItemId = await create('/work-items', {
-      clientId,
-      customerId,
-      kind: 'request',
-      title: 'Exercise sample repository change',
-      description: 'Add one functional area to the sample repository.',
-      projectIds: [projectId],
+    await verifyAssignments(api, repositoryId, signal);
+    stage = 'create';
+    const assessment = submitAssessmentSchema.parse(sampleAssessment);
+    crId = await create('/dev/change-requests', {
+      repositoryId,
+      title: 'Report NaN as "not a number" in checkNumber, with node:test coverage',
+      requirements: assessment.request.restated.join('\n'),
+      intakeResult: assessment,
+      assignments: [{ activityType: 'remote_ci', agentId: CATALOG_AGENT_IDS.system }],
+      kind: assessment.request.kind,
+      targetBranch: 'develop',
+      autoMerge: true,
+      start: false,
     });
-    cleanup.push(() => remove(`/work-items/${workItemId}?customerId=${customerId}`));
-    stage = 'intake';
-    const intakeId = await create('/dev/cr-intake/intakes', {
-      customerId,
-      workItemId,
-      assignments,
-      stepParameters: { nullScenario: 'one_cr' },
-    });
-    cleanup.push(() => fixture.removeIntake(intakeId, customerId, workItemId));
-    emit({ event: 'intake', runId, scenario, intakeId });
-    let approved = false;
-    cleanup.push(async () => {
-      if (!approved)
-        await api(`/cr-intake/intakes/${intakeId}/cancel`, {
-          method: 'POST',
-          body: JSON.stringify({ customerId }),
-          signal: AbortSignal.timeout(3000),
-        });
-    });
-    const version = await waitForIntake(api, intakeId, customerId, signal);
-    stage = 'approval';
-    const created = await post<{ changeRequestId: string }[]>(
-      `/dev/cr-intake/intakes/${intakeId}/approve`,
-      { customerId, version, autoMerge: true, targetBranch: 'develop', start: false },
-    );
-    approved = true;
-    for (const row of created)
-      cleanup.push(() => remove(`/change-requests/${row.changeRequestId}`));
-    if (created.length !== 1 || !created[0]) throw new Error('Expected exactly one CR');
-    crId = created[0].changeRequestId;
     const route = `/change-requests/${crId}`;
+    cleanup.push(() => remove(route));
     const snapshot = async () => {
       const { data } = await api<{ data: Snapshot }>(`${route}/snapshot`, { signal });
       return data;
@@ -234,7 +237,9 @@ export async function runCrSmoke(
     stage = 'workflow';
     signal.throwIfAborted();
     await api(`${route}/start`, { method: 'POST', signal });
-    await waitForCr(snapshot, signal, () => api(`${route}/release`, { method: 'POST', signal }));
+    runs = await waitForCr(snapshot, signal, () =>
+      api(`${route}/release`, { method: 'POST', signal }),
+    );
     stage = 'merge';
     landed = await fixture.verify(cr.crNumber);
   } catch (error) {
@@ -248,5 +253,5 @@ export async function runCrSmoke(
       }
     }
   }
-  return { scenario, crId, landed, elapsedMs: Date.now() - started, errors };
+  return { scenario, crId, landed, runs, elapsedMs: Date.now() - started, errors };
 }

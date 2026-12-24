@@ -4,17 +4,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
-import type { PrismaClient } from '@prisma/client';
-
 import { processGitExecution } from '../../src/shared/infrastructure/git/GitExecution.js';
 
 const exec = promisify(execFile);
 
-export async function smokeFixture(
-  dataDir: string,
-  sourceRoot: string,
-  prisma: Pick<PrismaClient, 'intake'>,
-) {
+export async function smokeFixture(dataDir: string, sourceRoot: string) {
   const dir = await mkdtemp(path.join(dataDir, 'cr-smoke-'));
   let source: string | undefined;
   const bare = path.join(dir, 'fixtures/sample-repo.git');
@@ -42,17 +36,6 @@ export async function smokeFixture(
       url: pathToFileURL(bare).href,
       clonePath: `${name}/sample/_repos/sample-repo`,
       dispose,
-      async removeIntake(id: string, customerId: string, workItemId: string) {
-        const result = await prisma.intake.deleteMany({
-          where: {
-            id,
-            customerId,
-            workItemId,
-            status: { in: ['approved', 'closed', 'cancelled', 'failed'] },
-          },
-        });
-        if (result.count !== 1) throw new Error('Smoke intake was not removed');
-      },
       async verify(crNumber: number) {
         const tip = await git('rev-parse', 'develop');
         const subject = await git('show', '-s', '--format=%s', tip);
@@ -63,7 +46,13 @@ export async function smokeFixture(
         )
           throw new Error('Expected one squash commit and no feature branch');
         const changed = await git('diff', '--name-only', base, tip);
-        if (!changed.includes('null-change') || changed.includes('_rogo/change-requests/'))
+        const paths = new Set(changed.split('\n'));
+        if (
+          !paths.has('src/validation/check-number.ts') ||
+          !paths.has('test/check-number.test.mjs') ||
+          changed.includes('_rogo/change-requests/') ||
+          changed.includes('null-change')
+        )
           throw new Error(`Unexpected change set ${changed}`);
         return tip;
       },

@@ -1896,6 +1896,103 @@ export function crStoreContract(
       expect((await place('design')).roundId).toBe(replacement.roundId);
     });
 
+    it('a clearing redo deletes the attempts of the rounds it removes, listed or not, refuses their retry and keeps the replacement', async () => {
+      const crId = await h.seed();
+      const placement = new CrStoreRecordPlacement(() => h.store);
+      const redos = new CrStoreRedoRequests(() => h.store);
+      const run = await placement.openRun({
+        changeRequestId: crId,
+        cause: { kind: 'start' },
+        startedBy: null,
+      });
+      const place = (stepKey: string) =>
+        placement.place({
+          changeRequestId: crId,
+          runNumber: 1,
+          path: [designLevel({ stepKey, round: 1 })],
+          seat: { kind: 'single', key: 'main' },
+          source: 'workflow',
+        });
+      const attempt = (
+        id: string,
+        stepKey: string,
+        roundId: string,
+        retry = false,
+      ): AttemptStart => ({
+        id,
+        changeRequestId: crId,
+        phaseId: null,
+        activityType: 'solution_architect',
+        agentId: '00000000-0000-4000-8000-000000000010',
+        attemptNumber: 1,
+        inputData: {},
+        correlationId: null,
+        headAtStart: null,
+        deploySha: null,
+        taskQueue: null,
+        startedAt: new Date(AT),
+        placement: {
+          runId: run.id,
+          roundId,
+          seatKind: 'single',
+          seatKey: 'main',
+          stepKey,
+          run: 1,
+          round: 1,
+        },
+        retry,
+        placeOnRetry: false,
+      });
+      const KEPT = '00000000-0000-4000-8000-0000000b0001';
+      const LATE = '00000000-0000-4000-8000-0000000b0002';
+      const FRESH = '00000000-0000-4000-8000-0000000b0003';
+      const requirements = await place('requirements');
+      const design = await place('design');
+      await h.store.attempts.start(attempt(KEPT, 'requirements', requirements.roundId));
+      await h.store.attempts.start(attempt(LATE, 'design', design.roundId));
+      const redo = await redos.create(redoInput(crId));
+      const clear = { prefixes: ['design'], recordIds: [] };
+      await redos.stamp(redo.id, { appliedAt: new Date(AT), outcome: 'applied', clear });
+
+      expect(await h.store.attempts.get(LATE)).toBeNull();
+      expect((await h.store.attempts.get(KEPT))?.id).toBe(KEPT);
+      await expect(
+        h.store.attempts.start(attempt(LATE, 'design', design.roundId, true)),
+      ).rejects.toBeInstanceOf(AttemptStartRefusedError);
+      expect(await h.store.attempts.get(LATE)).toBeNull();
+
+      const replacement = await place('design');
+      await h.store.attempts.start(attempt(FRESH, 'design', replacement.roundId));
+      await redos.stamp(redo.id, { appliedAt: new Date(AT), outcome: 'applied', clear });
+      expect((await h.store.attempts.get(FRESH))?.id).toBe(FRESH);
+    });
+
+    it('a clearing stamp of a redo that is no longer the latest marks it applied and clears nothing', async () => {
+      const crId = await h.seed();
+      const placement = new CrStoreRecordPlacement(() => h.store);
+      const redos = new CrStoreRedoRequests(() => h.store);
+      await placement.openRun({ changeRequestId: crId, cause: { kind: 'start' }, startedBy: null });
+      await placement.place({
+        changeRequestId: crId,
+        runNumber: 1,
+        path: [designLevel({ stepKey: 'design', round: 1 })],
+        seat: { kind: 'single', key: 'main' },
+        source: 'workflow',
+      });
+      const older = await redos.create(redoInput(crId));
+      await redos.create(redoInput(crId));
+      const stamped = await redos.stamp(older.id, {
+        appliedAt: new Date(AT),
+        outcome: 'applied',
+        clear: { prefixes: ['design'], recordIds: [] },
+      });
+      expect(stamped).toMatchObject({ outcome: 'applied' });
+      expect(stamped.appliedAt).not.toBeNull();
+      expect((await h.store.read(crId))?.view.runs?.[0]?.steps.map((step) => step.stepKey)).toEqual(
+        ['design'],
+      );
+    });
+
     it('runPlaced: a round a redo opened names a redo of the document (step_rounds → redo_requests)', async () => {
       const crId = await h.seed();
       const placement = new CrStoreRecordPlacement(() => h.store);

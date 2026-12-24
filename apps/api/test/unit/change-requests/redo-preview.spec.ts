@@ -15,7 +15,11 @@ import {
   type PreviewFacts,
   previewTokenOf,
 } from '../../../src/change-requests/core/pipeline/redo/preview.js';
-import { crTarget, phaseTarget } from '../../../src/change-requests/core/pipeline/redo/target.js';
+import {
+  crTarget,
+  phaseTarget,
+  stepLabel,
+} from '../../../src/change-requests/core/pipeline/redo/target.js';
 import { type CostedSession, sessionCostOf } from '../../../src/models/core/domain/session-cost.js';
 import { usageSummaryOf } from '../../../src/models/core/domain/usage-summary.js';
 import { KEYS, record, recordedDefinition } from '../../_helpers/redo.js';
@@ -263,7 +267,7 @@ describe('the redo preview', () => {
     expect(preview.phases).toHaveLength(2);
   });
 
-  it('a redo of a phase step: that phase’s steps from it, no phase superseded', () => {
+  it('a redo of a phase step: that phase’s steps from it, every later phase and the CR steps after them, no phase superseded', () => {
     const preview = composeRedoPreview(
       facts({ target: phaseTarget(DEF, 1, { id: 'phase-2', phaseNumber: 2 }) }),
     );
@@ -274,9 +278,38 @@ describe('the redo preview', () => {
       'Phase 2: Remote CI',
       'Phase 2: Phase Committer',
       'Phase 2: Phase Closer',
+      ...DEF.cr.steps.filter((row) => row.stepIndex > 9).map((row) => stepLabel(row)),
+    ]);
+    const earlier = composeRedoPreview(
+      facts({ target: phaseTarget(DEF, 4, { id: 'phase-1', phaseNumber: 1 }) }),
+    );
+    expect(earlier.runsAgain.map((s) => s.label).slice(0, 4)).toEqual([
+      'Phase 1: Phase Committer',
+      'Phase 1: Phase Closer',
+      'Phase 2: Phase Planner',
+      'Phase 2: Developer',
     ]);
     expect(preview.phases).toEqual([]);
     expect(preview.verdicts).toEqual([]);
+  });
+
+  it('an attempt filed without an input step key is replaced under the step its placement names', () => {
+    const seat = record('r-seat', '', 0, { inputData: {} });
+    const doc = { path: 'cr/design/seat.md', activityRecordId: 'r-seat', createdAt: new Date(0) };
+    const base = facts({ target: crTarget(DEF, 2) });
+    const listed = {
+      ...base,
+      records: [...base.records, seat],
+      documents: [...base.documents, doc],
+    };
+    expect(composeRedoPreview(listed).documents.map((d) => d.path)).not.toContain(doc.path);
+    const placed = composeRedoPreview({
+      ...listed,
+      placedKeys: new Map([['r-seat', 'default-cr-2--']]),
+    });
+    expect(placed.documents.find((d) => d.path === doc.path)).toMatchObject({
+      step: 'Solution Architect',
+    });
   });
 
   it('an unpriced session makes the whole spend unpriced; a running one does not count', () => {

@@ -244,10 +244,13 @@ async function runBench(label: string, store: FileBenchReportStore): Promise<num
             }
             cleaningOnExit = true;
             try {
-              const signal = AbortSignal.any([cancellation.signal, AbortSignal.timeout(120_000)]);
+              const signal = AbortSignal.any([
+                cancellation.signal,
+                AbortSignal.timeout(90 * 60_000),
+              ]);
               return await runCrSmoke(
                 api,
-                await smokeFixture(data, source, prisma),
+                await smokeFixture(data, source),
                 runId,
                 (event) => {
                   console.log(benchLine(event));

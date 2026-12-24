@@ -792,12 +792,11 @@ export class CoreCrRecovery implements CrRecovery {
     const fromWords =
       answerKind !== 'redo' && key === firstStepKeyOf(definition) ? 'its first step' : target.label;
     const generation = (old.generation ?? 0) + 1;
-    const { seed, released } = await reserveRestartSeed(
+    const { seed, released, clearedPrefixes } = await reserveRestartSeed(
       cr.id,
       key,
       generation,
-      definition.hash,
-      answerKind === 'redo',
+      definition,
     );
     // Prepared against the reserved seed with the phase rows its suffix clears, for every target as
     // the workflow's own redo hands them (v9 `applyRedo`): `applyRedoEffects` supersedes or resets
@@ -809,7 +808,8 @@ export class CoreCrRecovery implements CrRecovery {
         changeRequestId: cr.id,
         stepIndex: target.stepIndex,
         phaseId: target.phaseId,
-        ...(await phaseEffectsOf(cr.id, seed, key, filed.request.id, answerKind === 'redo')),
+        keepRunWhenApplied: startsOver(definition, target),
+        ...(await phaseEffectsOf(cr.id, seed, key, filed.request.id, clearedPrefixes)),
       },
       {
         requests: getRedoRequests(),
@@ -1165,23 +1165,30 @@ async function reserveRestartSeed(
   crId: string,
   key: string,
   generation: number,
-  definitionHash: string,
-  redo: boolean,
-): Promise<{ seed: CrProgressState; released: boolean }> {
+  definition: RecordedDefinition,
+): Promise<{ seed: CrProgressState; released: boolean; clearedPrefixes: string[] | null }> {
   const projected = await getCrStateReader().read(crId);
   if (projected === null) throw new Error('Recovery requires a CrState checkpoint');
   const released = projected.state.control.stop.passed;
   const seed = projected.state;
-  if (seed.generation === generation) return { seed, released };
+  if (seed.generation === generation) return { seed, released, clearedPrefixes: null };
   if (seed.generation > generation) throw new Error('Recovery generation already superseded');
   const cleared = clearFor(
     seed,
-    { kind: 'recover_restart', targetStepKey: key, reservedGeneration: generation },
+    {
+      kind: 'recover_restart',
+      targetStepKey: key,
+      reservedGeneration: generation,
+      crSteps: definition.cr.steps,
+    },
     pipelineOf(seed),
   );
-  if (redo)
-    clearRedoRounds(cleared.state, clearedStepPrefixes(seed, cleared.effects.invalidatedStepKeys));
-  const kept = { ...preserveStopRelease(cleared.state, projected.state), definitionHash };
+  const clearedPrefixes = clearedStepPrefixes(seed, cleared.effects.invalidatedStepKeys);
+  clearRedoRounds(cleared.state, clearedPrefixes);
+  const kept = {
+    ...preserveStopRelease(cleared.state, projected.state),
+    definitionHash: definition.hash,
+  };
   const reserved = await getCrStateProjection().reserveRestart(
     projected.generation,
     kept,
@@ -1189,7 +1196,7 @@ async function reserveRestartSeed(
   );
   if (reserved.outcome === 'stale')
     throw new Error('Recovery checkpoint changed before generation reservation');
-  return { seed: reserved.projection.state, released };
+  return { seed: reserved.projection.state, released, clearedPrefixes };
 }
 
 // The seed the new run starts from, projected as the workflow will first project it. A start-over
@@ -1235,8 +1242,8 @@ async function phaseEffectsOf(
   seed: CrProgressState,
   key: string,
   requestId: string,
-  redo: boolean,
-): Promise<{ phaseEffects: RedoPhaseEffects; clearStepPrefixes?: string[] }> {
+  clearedPrefixes: readonly string[] | null,
+): Promise<{ phaseEffects: RedoPhaseEffects; clearStepPrefixes: string[] }> {
   const pipeline = pipelineOf(seed).steps;
   const at = pipeline.findIndex((entry) => entry.key === key);
   const suffix = pipeline.slice(Math.max(0, at));
@@ -1247,12 +1254,16 @@ async function phaseEffectsOf(
   const rows = await getPhaseService().findByCrId(crId);
   const supersededPhaseIds = rows.map((row) => row.id).filter((id) => !held.has(id));
   return {
-    ...(redo && {
-      clearStepPrefixes: clearedStepPrefixes(
-        seed,
-        suffix.map((step) => step.key),
-      ),
-    }),
+    clearStepPrefixes: [
+      ...new Set([
+        ...(clearedPrefixes ?? []),
+        ...(await droppedRunSteps(crId, seed)),
+        ...clearedStepPrefixes(
+          seed,
+          suffix.map((step) => step.key),
+        ),
+      ]),
+    ],
     phaseEffects: {
       supersededPhaseIds,
       resetPhaseIds,
@@ -1265,6 +1276,18 @@ async function phaseEffectsOf(
       },
     },
   };
+}
+
+// The current run's CR steps the seed no longer holds: steps the definition the next run starts on
+// dropped. Read from the store, so a repeat after the reservation names them again.
+async function droppedRunSteps(crId: string, seed: CrProgressState): Promise<string[]> {
+  const stored = await getCrStore().read(crId);
+  const view = stored?.view;
+  const run = view?.runs?.find((one) => one.id === view.currentRunId);
+  const held = new Set(Object.keys(seed.steps));
+  return (run?.steps ?? [])
+    .filter((step) => step.phaseNumber === null && !held.has(`cr/${step.stepKey}`))
+    .map((step) => step.stepKey);
 }
 
 // What Temporal says of the running attempt before a redo terminates its run.

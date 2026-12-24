@@ -202,6 +202,7 @@ export function renderReport(view: ReportView, report: BenchReport): string {
           report.smoke.landed && report.smoke.errors.length === 0 ? 'PASS' : 'FAIL',
           report.smoke.crId ?? 'No CR created',
           report.smoke.landed ?? 'No landed commit',
+          ...(report.smoke.runs ?? []).map((run) => `- ${run.activity} — ${run.model}`),
           `${String(report.smoke.elapsedMs)} ms`,
           '',
         ]

@@ -200,6 +200,7 @@ export interface InMemoryStore {
   crVerificationLeases: Map<string, FakeCrVerificationLeaseRow>;
   // The copied transcript files, in the order copied, and their bytes by digest (7.3).
   crTranscripts: FakeCrTranscriptRow[];
+  activityRecordsDeleted?: (ids: ReadonlySet<string>) => void;
   crTranscriptContents: Map<string, Uint8Array>;
   publishedEvents: WorkflowEvent[];
   startedWorkflows: Map<string, StartedWorkflowRecord>;

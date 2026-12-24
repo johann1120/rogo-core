@@ -2,13 +2,42 @@ import { describe, expect, it, vi } from 'vitest';
 import { runCrSmoke } from '../../../../scripts/design-bench/cr-smoke.js';
 import type { Api } from '../../../../scripts/design-bench/stack.js';
 
+import {
+  CATALOG_AGENT_IDS,
+  globalDefaultPolicy,
+  HEADLESS_ACTIVITIES,
+} from '../../../../src/agent-execution/core/assignments/global-default-policy.js';
+
 function harness(state: string) {
+  const { defaultAgentFor } = globalDefaultPolicy('dsh');
+  const agentFor = (type: string) =>
+    type === 'remote_ci' ? CATALOG_AGENT_IDS.system : defaultAgentFor(type);
+  const records = [
+    'solution_architect',
+    'release_planner',
+    'developer',
+    'code_review_l1',
+    'local_verification',
+    'design_review_l2',
+    'plan_review_l2',
+    'remote_ci',
+  ].map((activityType) => ({
+    activityType,
+    agentId: state === 'stub' ? CATALOG_AGENT_IDS.nullAgent : agentFor(activityType),
+    status: 'success',
+    session:
+      state === 'missing' || ['local_verification', 'remote_ci'].includes(activityType)
+        ? null
+        : { model: 'live' },
+  }));
   const removed: string[] = [];
   let started = false;
   const releases: string[] = [];
   let polls = 0;
   const statusOf = () => {
     if (!started) return 'draft';
+    if (['stub', 'missing'].includes(state)) return 'completed';
+    if (state === 'review') return polls++ < 2 ? 'final_review' : 'completed';
     if (state !== 'stop') return state;
     return polls++ < 2 ? 'paused' : 'completed';
   };
@@ -17,11 +46,34 @@ function harness(state: string) {
       removed.push(route);
       return;
     }
-    if (route.startsWith('/activities'))
-      return [{ activityType: 'developer', isActive: true, mode: 'agent' }];
-    if (route.startsWith('/cr-intake/'))
-      return { intake: { status: 'submitted', verdict: 'proceed', submittedVersion: 1 } };
-    if (route.endsWith('/approve')) return [{ changeRequestId: 'owned' }];
+    if (route.startsWith('/activity-assignments/effective'))
+      return [...HEADLESS_ACTIVITIES].map((activityType) => ({
+        activityType,
+        effective: {
+          agentId:
+            state === 'null-default' ? CATALOG_AGENT_IDS.nullAgent : defaultAgentFor(activityType),
+        },
+      }));
+    if (route === '/dev/change-requests') {
+      if (typeof init?.body !== 'string') throw new Error('Missing CR body');
+      const body: unknown = JSON.parse(init.body);
+      expect(body).toMatchObject({
+        repositoryId: 'repositories',
+        targetBranch: 'develop',
+        autoMerge: true,
+        start: false,
+        intakeResult: {
+          verdict: { outcome: 'proceed' },
+          requirements: expect.arrayContaining([expect.objectContaining({ id: 'R1' })]),
+        },
+      });
+      expect(body).toMatchObject({
+        assignments: [{ activityType: 'remote_ci', agentId: CATALOG_AGENT_IDS.system }],
+      });
+      return { id: 'owned' };
+    }
+    if (route.includes('intake') || route.includes('work-items'))
+      throw new Error('Expected a direct CR');
     if (route.endsWith('/release') && init?.method === 'POST') {
       releases.push(route);
       return {};
@@ -41,9 +93,12 @@ function harness(state: string) {
             park: { kind: 'stop_point', cause: { kind: 'system', code: 'repository_stop_policy' } },
           },
         },
-        phases: [{ phase: { status: 'completed' }, activityRecords: [] }],
+        phases: [{ phase: { status: 'completed' }, activityRecords: records }],
         crActivityRecords: [],
-        openTickets: [],
+        openTickets:
+          state === 'review' && polls <= 2
+            ? [{ activityType: 'integration_review', status: 'pending' }]
+            : [],
       };
     }
     if (route.endsWith('/start')) {
@@ -59,10 +114,6 @@ function harness(state: string) {
     url: 'file:///sample-repo.git',
     clonePath: 'fixture/sample-repo',
     verify: (n: number) => Promise.resolve(`merge-${String(n)}`),
-    removeIntake: () => {
-      removed.push('intake');
-      return Promise.resolve();
-    },
     dispose: () => {
       removed.push('fixture');
       return Promise.resolve();
@@ -87,6 +138,36 @@ function harness(state: string) {
 }
 
 describe('sample CR', () => {
+  it.each(['stub', 'missing', 'null-default'])('refuses a false pass for %s', async (state) => {
+    const test = harness(state);
+    const result = await test.run();
+    expect(result.landed).toBeUndefined();
+    expect(result.errors[0]).toMatch(
+      /Null agent|Missing model evidence|Unexpected stable assignment/,
+    );
+    expect(test.started()).toBe(state !== 'null-default');
+    expect(test.removed.at(-1)).toBe('fixture');
+  });
+
+  it('waits for a human integration review without answering it', async () => {
+    vi.useFakeTimers();
+    try {
+      const test = harness('review');
+      const pending = test.run();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(test.removed).toEqual([]);
+      expect(test.releases).toEqual([]);
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await pending).toMatchObject({
+        errors: [],
+        landed: 'merge-42',
+        runs: expect.arrayContaining([{ activity: 'developer', model: 'live' }]),
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('releases the sample once at its repository stop and waits for completion', async () => {
     vi.useFakeTimers();
     try {
@@ -105,7 +186,7 @@ describe('sample CR', () => {
     try {
       const test = harness('implementing');
       const pending = test.run();
-      await vi.advanceTimersByTimeAsync(45_000);
+      await vi.advanceTimersByTimeAsync(15 * 60_000);
       const result = await pending;
       expect(result.errors[0]).toContain('No CR progress');
       expect(test.removed).toContain('/change-requests/owned');
@@ -128,12 +209,6 @@ describe('sample CR', () => {
     expect(test.started()).toBe(state !== 'wrong' && state !== 'cancel');
     expect(result.landed).toBe(state === 'completed' ? 'merge-42' : undefined);
     expect(result.errors.length).toBe(state === 'completed' ? 0 : 1);
-    expect(test.removed).toEqual([
-      '/change-requests/owned',
-      'intake',
-      '/work-items/work-items?customerId=customers',
-      '/clients/clients',
-      'fixture',
-    ]);
+    expect(test.removed).toEqual(['/change-requests/owned', '/clients/clients', 'fixture']);
   });
 });

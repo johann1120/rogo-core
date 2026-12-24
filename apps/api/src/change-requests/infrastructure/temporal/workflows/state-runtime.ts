@@ -21,6 +21,7 @@ import {
 } from '../../../core/domain/step-output-projection.js';
 import type { StepExecutionResult, WorkflowStepRow } from '../../../core/domain/workflow.js';
 import type { CrInputReceipt as StateInputReceipt } from '../../../core/ports/CrControlInputs.port.js';
+import { pendingStep } from '../../../core/state/create.js';
 import { recordCorrectionDelivery } from '../../../core/state/design-correction-progress.js';
 import { assertCrState, clearFor, mutateCrState } from '../../../core/state/index.js';
 import type { GateRecords } from '../../../core/state/progress-records.js';
@@ -201,14 +202,7 @@ export function defineStep(
 ): void {
   const key = crStepKey(row.id, phaseId);
   if (entryOf(state.steps, key) !== undefined) return;
-  assignEntry(state.steps, key, {
-    stepIndex: row.stepIndex,
-    kind: row.kind,
-    statusOnEntry: row.config.statusOnEntry ?? 'design',
-    activityType: row.kind === 'activity' ? row.activityType : null,
-    status: 'pending',
-    cycle: 0,
-  });
+  assignEntry(state.steps, key, pendingStep(row));
 }
 
 function retainAcceptedDelivery(

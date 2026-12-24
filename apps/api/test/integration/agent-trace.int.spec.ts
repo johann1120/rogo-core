@@ -6,6 +6,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PersistableAgentTurn } from '../../src/agent-execution/core/domain/agent-trace.js';
 import { getChangeRequestService } from '../../src/change-requests/core/ports/ChangeRequestService.port.js';
+import { getRedoRequests } from '../../src/change-requests/core/ports/RedoRequests.port.js';
 
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
@@ -147,6 +148,47 @@ describe('/api/change-requests/:id/activities/:activityRecordId/tool-calls', () 
         ],
       },
     ]);
+  });
+
+  it('reads an attempt a redo cleared as no turns, and an attempt it kept with its turns', async () => {
+    for (const id of ['act-1', 'act-kept'])
+      harness.store.activityRecords.set(id, {
+        id,
+        changeRequestId: crId,
+        phaseId: null,
+        activityType: 'solution_architect',
+        status: 'success',
+        inputData: null,
+      } as never);
+    await harness.agentTraces.recordTurns({
+      agentSessionId: 'sess-kept',
+      activityRecordId: 'act-kept',
+      changeRequestId: crId,
+      correlationId: 'corr-1',
+      turns: [turn(1)],
+    });
+    const redo = await getRedoRequests().create({
+      changeRequestId: crId,
+      stepIndex: 2,
+      phaseId: null,
+      stepKey: 'default-cr-2--',
+      label: 'Solution design',
+      instructions: null,
+      updateBase: false,
+      replaces: { steps: [] },
+      requestedBy: 'tester',
+    });
+    await getRedoRequests().stamp(redo.id, {
+      appliedAt: new Date(),
+      outcome: 'applied',
+      clear: { prefixes: ['default-cr-2'], recordIds: ['act-1'] },
+    });
+    const read = (id: string) =>
+      request(harness.app)
+        .get(`/api/change-requests/${crId}/activities/${id}/tool-calls`)
+        .set(auth);
+    expect((await read('act-1')).body.data.turns).toEqual([]);
+    expect((await read('act-kept')).body.data.turns).toHaveLength(1);
   });
 
   it('reads an activity of another CR as no turns', async () => {

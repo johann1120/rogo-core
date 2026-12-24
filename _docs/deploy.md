@@ -384,14 +384,20 @@ for the image deployment. The GitHub push hook and the admin tip sweep feed the 
 
 The admin's design run for a deployed build starts with a sample CR. The API checks the stack,
 namespace and build SHA. It creates a temporary client and a private file-backed sample repository,
-files a request, waits for intake, approves one draft and checks its target before starting it.
-Null agents scoped to the intake and CR provide deterministic responses. System agents, the
-worker, workflow, verification and Git merge run normally. This check uses no GitHub repository.
-At a repository policy stop, the watcher requests release once for its own sample CR through
-the normal release API. Any other pause fails the check. The watcher also fails on a pending
-ticket, a blocked run, 45 seconds without progress or a two-minute
-run limit. It expects completed phases, one squash commit for that CR, the new functional area
-and no remaining feature branch. Cleanup uses only IDs and directories created by this attempt.
+then creates a draft directly through the development CR endpoint. The sample carries the
+calculator requirements from an approved assessment. It creates no work item or intake.
+The driver checks the repository's effective assignments against the production policy and
+inherits the model and human assignments. The agents use real subscriptions. Only the
+disposable CR's inactive remote CI step changes. A system handler runs the named Node regression
+test locally and rejects skipped or reused results. No remote CI result is claimed.
+
+The driver checks the target before starting. It releases its own repository policy stop once
+and waits for human integration review. It rejects Null agents, missing model evidence for
+design, planning, implementation or review, and missing local verification. The run has a
+90-minute limit and allows 15 minutes without activity progress outside human review.
+Success requires completed phases and a single squash commit changing the calculator and
+its regression test, with no feature branch remaining. The report retains model names and
+the landed SHA after cleanup.
 A failed check or failed cleanup stops the design run and fails the build's post-deploy check.
 
 Use `rogo-admin post-deploy show <sha>` for the run ID. The design report at

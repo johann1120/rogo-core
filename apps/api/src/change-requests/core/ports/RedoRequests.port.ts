@@ -56,7 +56,7 @@ export interface NewRedoRequest {
 
 // The stamps prepareRedo writes, and the outcome the api writes when the signal fails.
 export interface RedoStamp {
-  clear?: { prefixes: string[]; recordIds: string[] };
+  clear?: { prefixes: string[]; recordIds: string[]; phaseIds?: string[] };
   resetTo?: string;
   baseAfter?: string;
   conflict?: string[];

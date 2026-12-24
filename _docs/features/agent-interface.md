@@ -964,9 +964,34 @@ workflow.
    id) and prepared (the branch back to before the step; at or before the phases, the phases
    superseded; inside a phase, that phase and every later one reset), the state cleared from that
    step on (`clearFor`'s `recover_restart`) and reserved as the next generation's seed, and a new
-   run started at that step with every step before it kept. Redo clears the replaced attempts, their documents and review rounds. The step starts at round 1. A failed or cancelled change request
+   run started at that step with every step before it kept. A failed or cancelled change request
    comes back active this way. A redo interrupted between its reservation and its run's start is
    finished by the next call.
+
+**What a redo deletes and what a restart keeps.**
+
+- A redo from a later step carries on in the current run and deletes what it replaces: every
+  attempt from that step on, with its transcripts, turns, documents and tickets, and the run
+  steps and review rounds that held them. The step starts again at round 1. From a step inside a
+  phase that is the rest of that phase, every later phase and the CR steps after the phases — the
+  list `redo_preview` shows (`replayedSteps`). Example: design, plan review and implementation
+  have run; redo plan review. Design keeps its attempts and turns; plan review and implementation
+  have none until they run again.
+- A redo from the first step — Restart, `restart_cr`, `recover_cr`'s restart — opens a new run and
+  deletes nothing. The earlier run is closed and kept with its attempts and transcripts
+  (`closeEarlierRuns`); the page shows only the current run and opens the earlier one as an
+  earlier run. A restart whose update from the base conflicts opens no run, so it clears as a redo
+  does.
+- The steps of the next run are built from the definition it starts on (`clearFor`'s
+  `recover_restart` with that definition's rows): a step id today's definition gives another kind
+  starts as that kind, a step it no longer has is dropped. The dropped step's attempts go with
+  it: the redo names the current run's steps its seed no longer holds (`droppedRunSteps`, read
+  from the store), so a repeat after a crash between the seed and the redo stamp names them again.
+- The store picks the attempts to delete inside the write that removes their rounds
+  (`redoClearedAttemptIds`): those of a removed round, those with no round filed under a cleared
+  step key, those of a superseded phase. An attempt start checks its run and round and inserts
+  under the same lock, so a late retry of a deleted attempt is refused. An earlier run's attempts
+  and the intake's are never among them.
 
 **Restart** is Redo from the first CR step (`POST /:id/restart`, `restart_cr`), for any started
 change request that is not completed. The route takes an optional `{ expectedRunId }` (the run

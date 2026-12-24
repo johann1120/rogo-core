@@ -80,6 +80,7 @@ const REASON_MAX = 600;
 
 export interface PrepareRedoInput {
   clearStepPrefixes?: string[];
+  keepRunWhenApplied?: boolean;
   changeRequestId: string;
   stepIndex: number;
   phaseId: string | null;
@@ -148,6 +149,19 @@ function redoesADesign(on: { definition: RecordedDefinition; target: RedoTarget 
   return type === 'solution_architect' || type === 'detailed_design' || type === 'design_triage';
 }
 
+function clearOf(input: PrepareRedoInput): {
+  clear: NonNullable<RedoStamp['clear']>;
+  clearApplied: RedoStamp['clear'];
+} {
+  const phaseIds = [...(input.phaseEffects?.supersededPhaseIds ?? [])];
+  const clear = {
+    prefixes: input.clearStepPrefixes ?? [],
+    recordIds: [],
+    ...(phaseIds.length > 0 && { phaseIds }),
+  };
+  return { clear, clearApplied: input.keepRunWhenApplied === true ? undefined : clear };
+}
+
 export async function prepareRedo(
   input: PrepareRedoInput,
   deps: PrepareRedoDeps,
@@ -172,30 +186,18 @@ export async function prepareRedo(
     return { outcome: 'failed', ...done };
   }
 
-  const prefixes = input.clearStepPrefixes ?? [];
   const records = await currentRunRecordsOf(input.changeRequestId, {
     records: deps.records,
     history: deps.runs,
   });
-  const recordIds = records
-    .filter((record) => {
-      const key = stepKeyOf(record);
-      return (
-        (key !== null && prefixes.some((prefix) => key.startsWith(`${prefix}--`))) ||
-        (prefixes.length > 0 &&
-          record.phaseId !== null &&
-          input.phaseEffects?.supersededPhaseIds.includes(record.phaseId))
-      );
-    })
-    .map((record) => record.id);
-  const clear = { prefixes, recordIds };
+  const { clear, clearApplied } = clearOf(input);
   const on = await branchOf(request, deps);
   if (on === null) {
     // No branch or no worktree: nothing on disk to reset. The step runs as before 9a.
     await deps.requests.stamp(request.id, {
       appliedAt: new Date(),
       outcome: 'applied',
-      clear,
+      ...(clearApplied && { clear: clearApplied }),
       reason: 'no worktree: the branch was not reset',
     });
     return { outcome: 'applied', ...done };
@@ -230,7 +232,7 @@ export async function prepareRedo(
   if (redoesADesign(on)) await refreshParallelWork(on.cr);
 
   // 6. Applied.
-  await markApplied(request, on.cr.id, deps, clear);
+  await markApplied(request, on.cr.id, deps, clearApplied);
   getLogger().info({ redoNumber: request.number, headBefore, outcome: 'applied' }, 'redo.prepared');
   return { outcome: 'applied', ...done };
 }

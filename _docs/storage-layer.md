@@ -340,7 +340,12 @@ and a round a redo opened names a redo of the document (`runPlaced`). Only the i
 run and no round.
 
 A restart keeps every earlier run. Its records, tickets, asks, step-ins, sessions, transcripts and
-document revisions are closed and kept; its live phases are superseded. `produced_documents`
+document revisions are closed and kept; its live phases are superseded. A redo from a later step
+stays in the current run and deletes what it replaces: the `redoStamped` change's `clear` removes
+the run steps under its prefixes, and in the same write the store deletes the attempts of the
+removed rounds, the attempts with no round filed under a cleared step key and those of the
+superseded phases (`redoClearedAttemptIds`), with their documents, transcripts, tickets and turns.
+`attempts.start` checks and inserts under the change request's lock, in one transaction. `produced_documents`
 stays the latest-by-path index of the current tree, rebuilt from the paths the restart carries.
 
 The tables `cr_runs`, `run_steps`, `step_rounds`, `implementation_phases`, `phase_changes` and the

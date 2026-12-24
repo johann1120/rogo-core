@@ -22,6 +22,9 @@ function wire(type: string, data: Record<string, unknown> = {}): WorkflowEventOn
     occurredAt: '2026-06-01T00:00:00Z',
   };
 }
+function at(ev: WorkflowEventOnWire, occurredAt: string): WorkflowEventOnWire {
+  return { ...ev, occurredAt };
+}
 describe('checkpoint and history boundaries', () => {
   it.each([
     'cr.state.changed',
@@ -122,6 +125,42 @@ describe('checkpoint and history boundaries', () => {
     expect(adopted.state.crActivityRecords[0]?.id).toBe('new');
     expect(adopted.state.projection).toBe(s.projection);
     expect(adopted.state.changeRequest.status).toBe(s.changeRequest.status);
+  });
+  it('a snapshot read after a redo drops the old attempt, in whatever order its events and the replacement’s arrive', () => {
+    const afterRedo = snapshot({
+      changeRequest: changeRequest({ updatedAt: '2026-06-01T00:00:10Z' }),
+      crActivityRecords: [record({ id: 'earlier-step', status: 'success' })],
+    });
+    const oldStart = at(
+      wire('cr.activity.started', { activityRecordId: 'old', activityType: 'plan_review' }),
+      '2026-06-01T00:00:01Z',
+    );
+    const oldDone = at(
+      wire('cr.activity.completed', {
+        activityRecordId: 'old',
+        activityType: 'plan_review',
+        status: 'success',
+      }),
+      '2026-06-01T00:00:09Z',
+    );
+    const freshStart = at(
+      wire('cr.activity.started', { activityRecordId: 'fresh', activityType: 'plan_review' }),
+      '2026-06-01T00:00:12Z',
+    );
+    for (const buffered of [
+      [oldStart, oldDone, freshStart],
+      [freshStart, oldDone, oldStart],
+      [oldDone, freshStart, oldStart],
+    ]) {
+      const adopted = adoptServerSnapshot(afterRedo, buffered);
+      expect(adopted.state.crActivityRecords.map((row) => row.id)).toEqual([
+        'earlier-step',
+        'fresh',
+      ]);
+    }
+    expect(adoptServerSnapshot(afterRedo, [oldStart, oldDone]).state.crActivityRecords).toEqual(
+      afterRedo.crActivityRecords,
+    );
   });
   it('compares generation before sequence, with no timestamp ordering', () => {
     const identity = { generation: 2, seq: 10 };

@@ -552,6 +552,7 @@ import {
   portUnblockFactsDeps,
 } from '../change-requests/core/unblock/read-facts.js';
 import { UnblockService } from '../change-requests/core/unblock/UnblockService.js';
+import { verifySampleRegression } from '../change-requests/core/verification/sample-regression.js';
 // The agent interface's act tools register their approval executors here (3.4).
 import { registerCrToolset } from '../change-requests/features/agent-interface/mcp.routes.js';
 import { registerActExecutors } from '../change-requests/features/agent-interface/tools.js';
@@ -2113,6 +2114,21 @@ function wireSettings(prisma: PrismaClient, log: ReturnType<typeof getLogger>): 
   return { service, overrides };
 }
 
+function wireSampleRegression(
+  systemHandlers: Map<string, SystemHandler>,
+  verificationRunner: ChildProcessVerificationRunner,
+) {
+  if (env.NODE_ENV === 'development' && env.ROGO_STACK === 'rogo-core-develop') {
+    systemHandlers.set('remote_ci', async (ctx) =>
+      verifySampleRegression(
+        ctx,
+        await getRepositoryService().findById(ctx.repositoryId),
+        verificationRunner,
+      ),
+    );
+  }
+}
+
 export async function wireSharedPorts(
   processName: 'api' | 'worker' = 'api',
   suggest: typeof suggestFunctionalAreas = suggestFunctionalAreas,
@@ -2805,6 +2821,7 @@ export async function wireSharedPorts(
     ['phase_closer', (ctx) => closePhaseHandler(ctx)],
     ['cr_closer', (ctx) => closeCrHandler(ctx, integratorResolver)],
   ]);
+  wireSampleRegression(systemHandlers, verificationRunner);
   agentFactory.registerCreator('system', (config) => new SystemAgent(config, systemHandlers));
   // A person runs no model, so they are keyed on type — there is no mode or
   // harness to key on. Same announce agent; its ticket kind is `human` because

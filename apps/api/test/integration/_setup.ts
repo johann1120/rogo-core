@@ -1523,6 +1523,9 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   // Phase 4 (G1) — the per-turn agent trace store the executor capture seam writes.
   const agentTraces = new FakeAgentTraceRepository();
   registerAgentTraceRepository(agentTraces);
+  store.activityRecordsDeleted = (ids) => {
+    agentTraces.forgetActivities(ids);
+  };
   // K2 — the Operator's remediation catalog (fake) + in-memory proposal store.
   const remediation = new FakeRemediation();
   registerRemediation(remediation);

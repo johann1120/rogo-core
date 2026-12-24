@@ -40,6 +40,10 @@ import {
   crExportEntrySchema,
   exportOpId,
 } from '../../../../change-requests/core/domain/cr-store/export.js';
+import {
+  type RedoClear,
+  redoClearedAttemptIds,
+} from '../../../../change-requests/core/domain/cr-store/redo-clear.js';
 import { emptyCrView } from '../../../../change-requests/core/domain/cr-store/view.js';
 import type { PlacedRecord } from '../../../../change-requests/core/domain/run-history.js';
 import { NO_STOP_RELEASE } from '../../../../change-requests/core/domain/stop-point.js';
@@ -168,8 +172,27 @@ export function startFakeRecovery(
   );
 }
 
-function clearRedoRecords(store: InMemoryStore, crId: string, recordIds: string[]): void {
-  const ids = new Set(recordIds);
+function clearRedoRecords(
+  store: InMemoryStore,
+  crId: string,
+  clear: RedoClear,
+  prior: CrView,
+  next: CrView,
+): void {
+  const attempts = [...store.activityRecords.values()]
+    .filter((record) => record.changeRequestId === crId)
+    .map((record) => {
+      const placement = store.attemptPlacements.get(record.id);
+      const key = record.inputData?.['stepKey'];
+      return {
+        id: record.id,
+        runId: placement?.runId ?? record.runId ?? null,
+        roundId: placement?.roundId ?? null,
+        phaseId: record.phaseId ?? null,
+        inputStepKey: typeof key === 'string' ? key : null,
+      };
+    });
+  const ids = new Set(redoClearedAttemptIds(prior, next, clear, attempts));
   for (const id of ids) {
     if (store.activityRecords.get(id)?.changeRequestId !== crId) continue;
     store.activityRecords.delete(id);
@@ -187,6 +210,7 @@ function clearRedoRecords(store: InMemoryStore, crId: string, recordIds: string[
   store.crTranscripts = store.crTranscripts.filter(
     (row) => row.crId !== crId || !ids.has(row.activityRecordId),
   );
+  store.activityRecordsDeleted?.(ids);
 }
 
 // As `indexEffectsIn`: the change request's stop columns, and the columns its progress keeps.
@@ -196,9 +220,10 @@ function fakeIndexEffects(
   change: CrChange,
   now: Date,
   next: CrView,
+  prior: CrView,
 ): void {
   if (change.kind === 'redoStamped' && change.clear) {
-    clearRedoRecords(store, crId, change.clear.recordIds);
+    clearRedoRecords(store, crId, change.clear, prior, next);
     return;
   }
   const cr = store.changeRequests.get(crId);
@@ -366,7 +391,7 @@ export function applyFakeCrChanges(
         parkRecordIds: parkRecordIdsOf(step.next, fakePlacedRecords(store, crId)),
       }),
     });
-    fakeIndexEffects(store, crId, step.change, now, step.next);
+    fakeIndexEffects(store, crId, step.change, now, step.next, step.prior);
     store.crOutbox.push({
       crId,
       version,

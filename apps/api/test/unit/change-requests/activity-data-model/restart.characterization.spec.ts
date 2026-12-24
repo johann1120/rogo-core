@@ -23,9 +23,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getConversations } from '../../../../src/agent-execution/core/ports/Conversations.port.js';
 import { registerConversationWorkspaces } from '../../../../src/agent-execution/core/ports/ConversationWorkspaces.port.js';
 import { requirementsPathRel } from '../../../../src/change-requests/core/deliverables/layout.js';
+import { currentRunRecordsOf } from '../../../../src/change-requests/core/domain/run-history-scope.js';
 import { closeEarlierRuns } from '../../../../src/change-requests/core/pipeline/redo/close-earlier-runs.js';
 import type { FakeRestartCloser } from '../../../../src/change-requests/core/ports/__fakes__/FakeRestartCloser.js';
 import { getChangeRequestService } from '../../../../src/change-requests/core/ports/ChangeRequestService.port.js';
+import { getCrStore } from '../../../../src/change-requests/core/ports/CrStore.port.js';
 import { getPhaseService } from '../../../../src/change-requests/core/ports/PhaseService.port.js';
 import { getRestartCloser } from '../../../../src/change-requests/core/ports/RestartCloser.port.js';
 import { worktreeKey } from '../../../../src/shared/core/ports/__fakes__/store.js';
@@ -155,6 +157,10 @@ describe('characterization (activity-data-model 0.2, inverted by Phase 6): a res
   it('a stranded restart keeps the run’s records, phases and tickets: the phases superseded, the pending ticket cancelled', async () => {
     const id = await startedCr(harness, 'Stranded with a run');
     await aRunOn(harness, id);
+    const ranIn = (await getCrStore().read(id))?.view.currentRunId ?? null;
+    const design = harness.store.activityRecords.get('old-design');
+    if (ranIn === null || design === undefined) throw new Error('expected a run and its design');
+    harness.store.activityRecords.set('old-design', { ...design, runId: ranIn });
     strand(harness, id);
     expect(await getPhaseService().findByCrId(id)).toHaveLength(1);
 
@@ -166,6 +172,10 @@ describe('characterization (activity-data-model 0.2, inverted by Phase 6): a res
     );
     expect(records.map((r) => r.activityType)).toContain('solution_architect');
     expect(harness.store.activityRecords.has('old-design')).toBe(true);
+    const view = (await getCrStore().read(id))?.view;
+    expect(view?.currentRunId).not.toBe(ranIn);
+    expect(view?.runs?.find((run) => run.id === ranIn)?.endedAt).toEqual(expect.any(String));
+    expect((await currentRunRecordsOf(id)).map((r) => r.activityType)).toEqual(['request_intake']);
     const phases = [...harness.store.implementationPhases.values()].filter(
       (p) => p.changeRequestId === id,
     );

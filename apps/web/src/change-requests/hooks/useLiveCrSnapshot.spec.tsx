@@ -14,6 +14,7 @@ import { reportClientEvent } from '../../platform/lib/clientTelemetry';
 import {
   changeRequest,
   definition,
+  record,
   snapshot,
   ticket,
 } from '../../shared/lib/__fixtures__/snapshot';
@@ -525,6 +526,54 @@ describe('useLiveCrSnapshot', () => {
       rerender({ snap: withIdentity(pipeline(), 1, 0) });
       rerender({ snap: withIdentity(pipeline(), 0, 999) });
       expect(result.current.state.projection.generation).toBe(1);
+    });
+
+    it('after a redo the refetched snapshot drops the replaced attempt; a late event of it does not bring it back and the replacement’s stays', async () => {
+      const kept = record({ id: 'design', activityType: 'solution_architect', status: 'success' });
+      const replaced = record({ id: 'old-review', activityType: 'plan_review', status: 'success' });
+      const { result } = mount(
+        withIdentity(pipeline({ crActivityRecords: [kept, replaced] }), 0, 10),
+      );
+      connectAndJoin();
+      api.snapshots = [
+        withIdentity(
+          pipeline({
+            changeRequest: changeRequest({
+              status: 'design',
+              revision: 4,
+              updatedAt: '2026-01-01T00:00:10Z',
+            }),
+            crActivityRecords: [kept],
+          }),
+          1,
+          0,
+        ),
+      ];
+      fire('cr.changed', event({ type: 'cr.changed', data: { revision: 4 } }));
+      await tick(DEBOUNCE_MAX);
+      const ids = () => result.current.state.crActivityRecords.map((row) => row.id);
+      expect(ids()).toEqual(['design']);
+
+      fire(
+        'cr.activity.completed',
+        event({
+          type: 'cr.activity.completed',
+          occurredAt: '2026-01-01T00:00:09Z',
+          data: { activityRecordId: 'old-review', activityType: 'plan_review', status: 'success' },
+        }),
+      );
+      expect(ids()).toEqual(['design']);
+      fire(
+        'cr.activity.started',
+        event({
+          type: 'cr.activity.started',
+          occurredAt: '2026-01-01T00:00:12Z',
+          data: { activityRecordId: 'new-review', activityType: 'plan_review' },
+        }),
+      );
+      expect(ids()).toEqual(['design', 'new-review']);
+      await tick(DEBOUNCE_MAX);
+      expect(ids()).toEqual(['design', 'new-review']);
     });
 
     it('raises the watermark off a server snapshot too', async () => {

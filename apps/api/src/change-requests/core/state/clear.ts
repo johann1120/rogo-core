@@ -5,7 +5,9 @@ import type {
   CrProgressStep,
   CrStateInput,
 } from '@rogo/api-schemas';
+import type { WorkflowStepRow } from '../domain/workflow.js';
 import { CrStateInvariantError } from './assert.js';
+import { pendingStep } from './create.js';
 import { overrideCorrectionReview } from './design-correction-progress.js';
 import { answersFinding } from './input.js';
 import { type CrPipeline, pipelineOf } from './pipeline.js';
@@ -19,7 +21,12 @@ export type CrClearOperation =
   | { kind: 'pause'; inputId: string; at: string }
   | { kind: 'unpause'; inputId: string }
   | { kind: 'redo'; targetStepKey: string; inputId?: string }
-  | { kind: 'recover_restart'; targetStepKey: string; reservedGeneration: number }
+  | {
+      kind: 'recover_restart';
+      targetStepKey: string;
+      reservedGeneration: number;
+      crSteps?: readonly WorkflowStepRow[];
+    }
   | {
       kind: 'terminal';
       outcome: 'completed' | 'failed' | 'cancelled';
@@ -267,6 +274,8 @@ function clearSuffix(
         supersedesPhases,
         operation.kind === 'redo' ? operation.inputId : undefined,
       );
+      if (operation.kind === 'recover_restart' && operation.crSteps !== undefined)
+        rebuildCrSuffix(candidate, invalidated, target, operation.crSteps);
       const targetStep =
         new Map(Object.entries(candidate.steps)).get(target.key) ??
         fail('clearing target has no step metadata');
@@ -317,6 +326,26 @@ function clearSuffix(
     },
   );
   return { state: next, effects };
+}
+
+function rebuildCrSuffix(
+  candidate: CrProgressState,
+  invalidated: ReadonlySet<string>,
+  target: CrPipeline['steps'][number],
+  rows: readonly WorkflowStepRow[],
+): void {
+  if (target.phaseId !== null) return;
+  const from = rows.findIndex((row) => `cr/${row.id}` === target.key);
+  if (from === -1) fail('clearing target is not in the definition the next run starts on');
+  const kept = Object.entries(candidate.steps).filter(
+    ([key]) => !key.startsWith('cr/') || !invalidated.has(key),
+  );
+  const rebuilt = rows
+    .slice(from)
+    .map((row): [string, CrProgressStep] => [`cr/${row.id}`, pendingStep(row)]);
+  if (rebuilt.some(([key]) => kept.some(([held]) => held === key)))
+    fail('the definition repeats a step the restart keeps');
+  candidate.steps = Object.fromEntries([...kept, ...rebuilt]);
 }
 
 function terminate(

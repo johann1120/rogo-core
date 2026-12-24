@@ -83,9 +83,23 @@ describe('the redo target', () => {
       'default-cr-13--',
     ]);
     const inPhase = replayedSteps(DEF, phaseTarget(DEF, 2, { id: 'p', phaseNumber: 1 }), [1, 2]);
-    expect(inPhase.map((s) => s.prefix)).toEqual(
-      [2, 3, 4, 5].map((k) => `phase-1--default-phase-${k}--`),
-    );
+    expect(inPhase.map((s) => s.prefix)).toEqual([
+      ...[2, 3, 4, 5].map((k) => `phase-1--default-phase-${k}--`),
+      ...[0, 1, 2, 3, 4, 5].map((k) => `phase-2--default-phase-${k}--`),
+      'default-cr-10--',
+      'default-cr-11--',
+      'default-cr-12--',
+      'default-cr-13--',
+    ]);
+    const lastPhase = replayedSteps(DEF, phaseTarget(DEF, 4, { id: 'p', phaseNumber: 2 }), [1, 2]);
+    expect(lastPhase.map((s) => s.prefix)).toEqual([
+      'phase-2--default-phase-4--',
+      'phase-2--default-phase-5--',
+      'default-cr-10--',
+      'default-cr-11--',
+      'default-cr-12--',
+      'default-cr-13--',
+    ]);
   });
 
   it('supersedes the phases for a CR-level redo at or before the build only', () => {

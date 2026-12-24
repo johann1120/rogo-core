@@ -110,6 +110,18 @@ export class FakeAgentTraceRepository implements IAgentTraceRepository {
     return Promise.resolve();
   }
 
+  forgetActivities(ids: ReadonlySet<string>): void {
+    const held = (row: { activityRecordId: string | null }) =>
+      row.activityRecordId === null || !ids.has(row.activityRecordId);
+    const rows = this.rows.filter((row) => held(row));
+    const requests = this.requests.filter((row) => held(row));
+    this.rows.length = 0;
+    this.rows.push(...rows);
+    this.requests.length = 0;
+    this.requests.push(...requests);
+    for (const id of ids) this.sessions.delete(id);
+  }
+
   // Sessions a spec says an attempt recorded (`agent_sessions`), keyed by its record's id.
   public readonly sessions = new Map<string, RecordedAgentSession>();
 

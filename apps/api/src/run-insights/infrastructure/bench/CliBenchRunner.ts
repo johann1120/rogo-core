@@ -70,18 +70,23 @@ export type SpawnBench = (args: {
   argv: string[];
   cwd: string;
   env: NodeJS.ProcessEnv;
+  input?: string;
 }) => BenchChild;
 
 /** `child_process.spawn`, leading its own process group. */
-export const spawnDetached: SpawnBench = ({ command, argv, cwd, env }) => {
+export const spawnDetached: SpawnBench = ({ command, argv, cwd, env, input }) => {
   const child: ChildProcess = observeProcessStart('bench', () =>
     spawn(command, argv, {
       cwd,
       env,
       detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     }),
   );
+  if (input !== undefined) {
+    child.stdin?.on('error', () => child.kill());
+    child.stdin?.end(input);
+  }
   return {
     pid: child.pid,
     onOutput(take) {

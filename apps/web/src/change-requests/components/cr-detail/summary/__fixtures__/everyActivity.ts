@@ -115,6 +115,50 @@ export const detailed = made('detailed', 'detailed_design', {
   renderedDocuments: { 'detailed-design.md': '# Detailed design' },
 });
 
+export const testDecision = made('test-decision', 'test_determination', {
+  contractId: 'test_determination@1',
+  payload: {
+    summary: ['The export test already shows the rows.', 'One test is new.'],
+    cases: [
+      {
+        id: 'T1',
+        action: 'add',
+        requirementIds: ['R1'],
+        expected: 'An empty table exports a header only.',
+        spec: 'api/export.spec.ts',
+        title: 'exports a header for an empty table',
+        failure: 'An empty table would crash.',
+      },
+      {
+        id: 'T2',
+        action: 'strengthen',
+        requirementIds: ['R2'],
+        expected: 'The file is UTF-8.',
+        spec: 'api/export.spec.ts',
+        title: 'streams the rows',
+        assertion: 'Asserts the UTF-8 byte order mark. Always.',
+      },
+      {
+        id: 'T3',
+        action: 'reuse',
+        requirementIds: ['R3'],
+        expected: 'The rows stream.',
+        spec: 'api/export.spec.ts',
+        title: 'streams the rows',
+      },
+      {
+        id: 'T4',
+        action: 'non_test',
+        requirementIds: ['R4'],
+        expected: 'The button uses the shared control.',
+        method: 'inspection',
+        how: 'Read the button file. It imports the control.',
+        reason: 'A lint rule holds it.',
+      },
+    ],
+  },
+});
+
 export const planner = made('planner', 'release_planner', {
   payload: {
     summary: 'Back end first. Then the button.',
@@ -261,6 +305,7 @@ export function everyActivity(over?: Partial<CrSnapshot>): CrSnapshot {
       triage,
       architect,
       detailed,
+      testDecision,
       planner,
       preview,
       integration,

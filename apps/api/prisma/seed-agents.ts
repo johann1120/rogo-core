@@ -255,14 +255,9 @@ export function seedAgentFields(seed: SeedAgent) {
   };
 }
 
-// The seed's write of one agent row, keyed on its fixed id (`seed.ts` runs it for every
-// `SEED_AGENTS` row in its one transaction). `update` restates the row's profile, description,
-// model entry and configuration — and, for a model row, its type and lineage — so a re-profiled
-// row is brought up to date on every boot. The budgets (`maxBudgetUsd`, `taskBudgetTokens`) are in
-// `create` only: written when the row is made and never again, so an operator's budget edit on a
-// seeded agent survives a boot (_plans/agent-run-caps-as-settings.md 3.2). Its own function so a
-// spec can run it over a fake `agent` delegate
-// (`test/unit/agent-execution/seed-agent-upsert.spec.ts`).
+// The seed's write of one agent row, keyed on its fixed id. A model row is only created: once it
+// exists its model, effort and fallbacks are the operator's, and a changed default here reaches an
+// existing database through a migration. A row that runs no model is brought up to date.
 export async function upsertSeedAgent(
   db: Pick<Prisma.TransactionClient, 'agent'>,
   a: SeedAgent,
@@ -271,13 +266,15 @@ export async function upsertSeedAgent(
   const configuration = a.configuration as Prisma.InputJsonValue;
   await db.agent.upsert({
     where: { id: a.id },
-    update: {
-      ...(a.type === 'model' && { type: a.type, family: a.family }),
-      description: a.description,
-      ...profileFields,
-      modelEntryId: a.modelEntryId,
-      configuration,
-    },
+    update:
+      a.type === 'model'
+        ? {}
+        : {
+            description: a.description,
+            ...profileFields,
+            modelEntryId: a.modelEntryId,
+            configuration,
+          },
     create: {
       id: a.id,
       type: a.type,

@@ -1283,3 +1283,17 @@ Develop shares local's Prometheus as well as its observability network. The loca
 `api-develop:4502` and `worker-develop:4501`, labelled by their process and stack. Base/prod/copy
 stacks have no attached target file, so the optional discovery job stays empty there. No host
 metrics port is published, and no second sampler is introduced.
+
+## Activity replay evidence
+
+The [activity bench](features/activity-replay-bench.md) stores private per-trial records
+and a batch report beside the cases. The CLI reports elapsed milliseconds, case and Core
+identity, missing inputs and available request fingerprints. Dry preparations and refusals
+do not contribute to model completion rates. Token counts and charges that have no provider
+evidence remain null. A live attempt records each harness drive separately so the
+terminal fallback error cannot hide an earlier failure. Read `drives` for the observed
+model, effort, usage and error class. Network counters describe loopback tunnel
+connections. A connection alone does not establish that a provider answered.
+The shared development database records slot leases. The disposable database
+receives trial cooldowns and usage updates. A capture failure emits `executor.replay.capture_gap` with the
+attempt identity. Keep prompts, session files and customer content out of operational logs.

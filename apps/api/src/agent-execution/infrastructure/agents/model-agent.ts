@@ -2,18 +2,17 @@ import { getSessionTracker } from '../../core/ports/SessionTracker.port.js';
 import type { BudgetHostOptions } from './harnesses/claude-code/budget-continuation.js';
 import { aggregateContinuationRuns } from './harnesses/claude-code/continuation-accounting.js';
 import { priceRun } from './pricing/price-run.js';
+
 // Real AI agent (Phase 7). Resolves the activity prompt, builds a user
 // message from the gathered context, invokes Claude Code in the worktree via
 // IHeadlessAgentRunner, and parses the result into AgentResult. BaseAgent owns
 // session tracking + retry; this class only implements doExecute (LSP — it is
 // substitutable for NullAgent behind IAgent).
 
-import { EFFORT_RUNGS } from '@rogo/api-schemas';
 import {
   completionHandoffReason,
   completionParkOf,
 } from '../../../change-requests/core/doer-reviewer/completion-routing.js';
-import { toldAssuranceLevel } from '../../../change-requests/core/domain/assurance-level.js';
 import { findPersonAskService } from '../../../change-requests/core/human-loop/asks/PersonAskService.js';
 import { getActivityHeartbeat } from '../../../change-requests/core/ports/ActivityHeartbeat.port.js';
 import { getArtifactPersister } from '../../../change-requests/core/ports/ArtifactPersister.port.js';
@@ -55,6 +54,7 @@ import type {
 import type { ProfileAuthMode } from '../../core/domain/execution-profile.js';
 import { harnessCapabilities } from '../../core/domain/execution-profile.js';
 import { effectiveMaxTurns, maxTurnsSettingOf } from '../../core/domain/run-caps.js';
+import { effortForRun } from '../../core/domain/run-effort.js';
 import type {
   IHeadlessAgentRunner,
   RunDecisionContext,
@@ -164,16 +164,7 @@ export class ClaudeCodeHeadlessAgent extends BaseAgent {
       // left it unset would hand an unattended run more authority than it was
       // configured with.
       permissionMode: (this.config.permissionMode ?? undefined) as RunPermissionMode | undefined,
-      // How hard the model thinks. TWO sources, one documented precedence and
-      // no guessing: the AGENT names the baseline (its own `effort` column,
-      // picked by the operator on the agents page), and a step that TOLD this
-      // run it is an L3 one RAISES it to at least `xhigh` (review-levels Phase
-      // 6 — effort is raised there and nowhere else, because L3 is the only
-      // level with a refutation stage able to absorb the extra candidates).
-      // Raises, never replaces: an agent deliberately configured at `max` is
-      // not quietly stepped down to `xhigh` because the step is an L3 one.
-      // Absent from both = the harness's own default.
-      effort: effortForRun(this.config.effort, context.stepParameters),
+      effort: effortForRun(this.config.effort),
       // The agent's fallback chain (D7); the runner fails over along it.
       ...(this.config.fallbackEntryIds.length > 0 && {
         fallbackEntryIds: this.config.fallbackEntryIds,
@@ -201,7 +192,6 @@ export class ClaudeCodeHeadlessAgent extends BaseAgent {
   private subscriptionContext(context: AgentContext, family?: RunFamily): SubscriptionRunContext {
     const { links, unresolved } = resolveLinks(
       this.config.subscriptionFallbacks ?? [],
-      context.stepParameters,
       context.caps ?? defaultHeadlessRunCaps(),
     );
     const excluded = context.excludeFamilies ?? [];
@@ -631,19 +621,6 @@ function decisionContextOf(context: AgentContext): RunDecisionContext {
     customerId: null,
     clientId: null,
   };
-}
-
-// The agent's configured effort, raised to `xhigh` for an L3 run. L3 only:
-// every other level, and every run outside a level-selecting gate, uses the
-// agent's own effort — or, when it names none, the harness's own default
-// rather than a number this codebase invented.
-function effortForRun(
-  configured: NonNullable<RunParams['effort']> | null,
-  stepParameters: Record<string, unknown>,
-): RunParams['effort'] | undefined {
-  if (toldAssuranceLevel(stepParameters) !== 3) return configured ?? undefined;
-  if (configured === null) return 'xhigh';
-  return EFFORT_RUNGS.indexOf(configured) > EFFORT_RUNGS.indexOf('xhigh') ? configured : 'xhigh';
 }
 
 type RunPermissionMode = 'default' | 'acceptEdits' | 'plan' | 'bypassPermissions';

@@ -297,6 +297,8 @@ const envSchema = z
     // stay in memory (zero Loki cost) and are flushed to pino only on a trigger.
     FLIGHT_RECORDER_BUFFER: z.coerce.number().int().positive().default(500),
 
+    ROGO_REPLAY_CAPTURE_CR: unsetWhenEmpty,
+
     // G7 — capture governance. Default-OFF: the agent-turn trace (G1) stores
     // METADATA ONLY (tool name, input field names + sizes, basenames, token
     // counts) — never raw prompt/response/tool-result content. Set true

@@ -78,8 +78,6 @@ function codeReviewer(type: string, displayName: string): ActivityTypeDefinition
     // not re-derived per prompt) and grounding, because a review finding that
     // cites code nobody read is worse than no finding. `parallel-tools`
     // because a reviewer's whole job is reading.
-    // `delegation` rides along because L3 runs at raised effort, and raised
-    // effort is exactly where an unchecked reviewer fans out over the repo.
     leadBlocks: ['deliver-by-submitting.md'],
     promptBlocks: [
       'severity.md',

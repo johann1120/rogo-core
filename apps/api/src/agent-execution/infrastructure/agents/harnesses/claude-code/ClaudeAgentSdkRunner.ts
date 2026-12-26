@@ -172,6 +172,7 @@ export class ClaudeAgentSdkRunner implements IHeadlessAgentRunner {
       cwd: string,
       sessionId: string,
     ) => Promise<boolean> = claudeTranscriptSaved,
+    private readonly credentials: NodeJS.ProcessEnv = process.env,
   ) {}
 
   // Every failure leaves as a `HeadlessRunError` carrying its class and what
@@ -308,7 +309,7 @@ export class ClaudeAgentSdkRunner implements IHeadlessAgentRunner {
           use: params.apiKeyUse,
           credential: acc.credential,
         });
-        const env = buildSubprocessEnv(await subagentCaps(), acc.credential);
+        const env = buildSubprocessEnv(await subagentCaps(), acc.credential, this.credentials);
         // Hand the agent subprocess the active trace context (W3C TRACEPARENT).
         injectTraceContextIntoEnv(env);
 

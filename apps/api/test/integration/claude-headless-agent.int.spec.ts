@@ -107,39 +107,27 @@ describe('ClaudeCodeHeadlessAgent', () => {
       expect(runner.calls[0]?.model).toBe('claude-opus-5');
     });
 
-    // The gate TELLS an L3 run it is one, so the agent's standing baseline is
-    // RAISED to `xhigh` for that run.
-    it("raises the agent's baseline to xhigh for an L3 step", async () => {
-      const lowered: AgentConfig = { ...config, effort: 'low' };
+    it.each([
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+      'max',
+      null,
+    ] as const)('preserves configured effort %s for an L3 step', async (effort) => {
+      const configured: AgentConfig = { ...config, effort };
       const runner = new FakeClaudeCodeRunner(() => ({ finalText: '# Design' }));
-      const agent = new ClaudeCodeHeadlessAgent(lowered, new FakePromptResolver(), runner);
+      const agent = new ClaudeCodeHeadlessAgent(configured, new FakePromptResolver(), runner);
       await agent.execute(
         ctx({
-          agentConfig: lowered,
+          agentConfig: configured,
           activityRole: 'designer',
           activityOutputShape: 'document',
           stepParameters: { assuranceLevel: 3 },
         }),
       );
-      expect(runner.calls[0]?.effort).toBe('xhigh');
-    });
-
-    // Raises, never replaces. An operator who configured this agent at `max`
-    // asked for more than L3's floor, and stepping it back down to `xhigh`
-    // would silently ignore the value they set on the agents page.
-    it('leaves an agent configured above xhigh alone at L3', async () => {
-      const maxed: AgentConfig = { ...config, effort: 'max' };
-      const runner = new FakeClaudeCodeRunner(() => ({ finalText: '# Design' }));
-      const agent = new ClaudeCodeHeadlessAgent(maxed, new FakePromptResolver(), runner);
-      await agent.execute(
-        ctx({
-          agentConfig: maxed,
-          activityRole: 'designer',
-          activityOutputShape: 'document',
-          stepParameters: { assuranceLevel: 3 },
-        }),
-      );
-      expect(runner.calls[0]?.effort).toBe('max');
+      expect(runner.calls).toHaveLength(1);
+      expect(runner.calls[0]?.effort).toBe(effort ?? undefined);
     });
 
     // The whole point of the column: an agent created at `high` on the agents

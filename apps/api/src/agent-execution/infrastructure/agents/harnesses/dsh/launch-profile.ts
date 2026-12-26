@@ -150,9 +150,6 @@ function styleOf(route: ModelRoute): ReasoningStyle {
   return route.reasoning;
 }
 
-// The effort dsh is told: the one asked for when the model takes it, else the
-// highest rung it takes below it — an L3 raise to `xhigh` on a model that
-// stops at `high` runs at `high` — else its lowest.
 export function effortFor(asked: Effort, levels: readonly Effort[]): Effort {
   if (levels.includes(asked)) return asked;
   const below = EFFORT_RUNGS.slice(0, EFFORT_RUNGS.indexOf(asked)).filter((rung) =>

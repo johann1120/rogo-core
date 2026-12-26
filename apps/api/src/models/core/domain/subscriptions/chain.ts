@@ -98,16 +98,10 @@ function linkRefusal(link: SubscriptionLink, mode: string, seen: Set<string>): s
   return null;
 }
 
-// The effort a link runs at: its own, raised to at least `xhigh` on an L3 run
-// as the main's is (review-levels Phase 6), capped at the highest its harness
-// takes — a raise never sends a harness an effort it cannot express (review
-// #4).
-export function linkEffort(own: Effort, raiseTo: Effort | null, harness: HarnessId): Effort {
+export function linkEffort(own: Effort, harness: HarnessId): Effort {
   const efforts = harnessCapabilities(harness).efforts;
-  const wanted =
-    raiseTo !== null && EFFORT_RUNGS.indexOf(raiseTo) > EFFORT_RUNGS.indexOf(own) ? raiseTo : own;
-  if (efforts.includes(wanted)) return wanted;
-  const below = EFFORT_RUNGS.slice(0, EFFORT_RUNGS.indexOf(wanted)).filter((rung) =>
+  if (efforts.includes(own)) return own;
+  const below = EFFORT_RUNGS.slice(0, EFFORT_RUNGS.indexOf(own)).filter((rung) =>
     efforts.includes(rung),
   );
   return below.at(-1) ?? own;

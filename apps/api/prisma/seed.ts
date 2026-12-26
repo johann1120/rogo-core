@@ -13,16 +13,9 @@ import { PrismaPeopleStore } from '../src/organization/infrastructure/data/prism
 //    changed on a seeded row — must survive a boot untouched. That is why
 //    every org-tree upsert has an empty `update`, and why activity→agent
 //    defaults are FILLED IN where no global assignment exists and never
-//    overwritten. The one trade-off: a seeded AGENT row is the seed's — its
-//    profile fields, configuration and `description` are rewritten from
-//    `seed-agents.ts` on every boot, so an operator's edit to any of them on a
-//    seeded agent does not survive one (its subscription chain does, where the
-//    seed states none). Its budgets are the exception: `maxBudgetUsd` and
-//    `taskBudgetTokens` are written when the row is created and never again, so
-//    an operator's budget edit on a seeded agent survives a boot. Its turn cap is
-//    no column at all — it is a setting (`harnesses.headless.maxTurns` /
-//    `maxToolCalls`, `sessions.maxTurns` / `maxToolCalls`), which the seed never
-//    writes (_plans/agent-run-caps-as-settings.md 3.2).
+//    overwritten, globally and per repository. A model agent's row is created
+//    and never changed again: its model, effort, fallbacks and budgets are the
+//    operator's. Only the rows that run no model are brought up to date.
 //
 //   pnpm --filter @rogo/api db:seed
 
@@ -74,8 +67,8 @@ import {
   ensureAskPersonActivities,
   ensureGlobalAssignment,
   ensureGlobalDefaults,
+  ensureRepositoryAssignment,
   ensureStopPoint,
-  setRepositoryAssignment,
 } from './seed-assignments.js';
 import { OPS_HOOK_RECEIVER_URL, seedOpsHook } from './seed-ops-hook.js';
 import { type SeededPreset, syncSeededPresets } from './seed-presets.js';
@@ -802,15 +795,8 @@ async function readSupportedAtBoot(): Promise<void> {
 async function seedAgents(): Promise<void> {
   await seedProvidersAndEntries();
   await seedSubscriptions();
-  // Every agent row is keyed on its own fixed id (`seed-agents.ts`). `update`
-  // on purpose, not `{}`: it brings a row seeded under older rules up to date —
-  // a Null row from before the structured path carries no `nullScenario`, and a
-  // structured activity on that row throws rather than guessing. A model row's
-  // `update` restates its type and lineage as well, and every row's
-  // `description`, so a re-profiled row never keeps describing its old model
-  // (an operator's description edit on a seeded row does not survive a boot —
-  // the header's trade-off). The budgets go in `create` only: an operator's
-  // edit to them stands.
+  // Model agents are created once and then left to the operator; the rows that run no
+  // model are brought up to date (`upsertSeedAgent`).
   for (const a of SEED_AGENTS) await upsertSeedAgent(db, a);
   log.info(
     `  agents: ${String(SEED_AGENTS.length)} rows — Null, System, a person, and Opus 5.5 ⇄ GPT-6.3 Astra, GPT-6.3 Astra low for the fast steps (per repository too where ${SUBSCRIPTION_ASSIGNMENTS_VAR} is on)`,
@@ -819,12 +805,8 @@ async function seedAgents(): Promise<void> {
 
 // The Claude ⇄ GPT pairs on the governed repository
 // (`subscription-chain-policy.ts`), where the environment switches them on.
-// Enforced, unlike the global defaults: the table is the source, so a row that
-// names another agent or other panel members — an earlier table's, or one the
-// operator changed on the Activities page — is set back to the table's on every
-// boot (four-subscription-pairs.md, review-panels 6.2). Rows the table does not
-// name are left alone. The same switch lists the design consolidators and developer in the
-// repository's `workflow.askPerson.activities`.
+// Filled in like the global defaults: a row that exists is never changed. The same switch lists
+// the design consolidators and developer in the repository's `workflow.askPerson.activities`.
 async function seedSubscriptionAssignments(repositoryId: string): Promise<void> {
   // eslint-disable-next-line security/detect-object-injection -- a literal constant
   if (!readSubscriptionAssignments(process.env[SUBSCRIPTION_ASSIGNMENTS_VAR])) {
@@ -833,12 +815,14 @@ async function seedSubscriptionAssignments(repositoryId: string): Promise<void> 
     );
     return;
   }
-  const counts = { created: 0, changed: 0, unchanged: 0 };
+  let created = 0;
+  let kept = 0;
   for (const row of subscriptionChainAssignments()) {
-    counts[await setRepositoryAssignment(db, row, repositoryId)] += 1;
+    if (await ensureRepositoryAssignment(db, row, repositoryId)) created += 1;
+    else kept += 1;
   }
   log.info(
-    `  activity_agents: Claude ⇄ GPT on repository ${repositoryId} — ${String(counts.created)} created, ${String(counts.changed)} set back to the table, ${String(counts.unchanged)} unchanged`,
+    `  activity_agents: Claude ⇄ GPT on repository ${repositoryId} — ${String(created)} filled in, ${String(kept)} existing kept`,
   );
   // The design consolidators and developer may ask the person: a union
   // on every boot; `workflow.askPerson.maxPerStep = 0` is the operator's off switch.

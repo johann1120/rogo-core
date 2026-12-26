@@ -1,8 +1,3 @@
-// The agent's side of a subscription chain (_plans/subscription-fallback/design.md, D4, D6, D9):
-// its fallbacks reach the gate resolved — each link's own profile model and caps, its effort raised
-// for an L3 run and capped at what its harness takes — a failed-over attempt is filed as its own
-// session row, and the link that ran is written onto the activity record's execution.
-
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentConfig, AgentContext } from '../../src/agent-execution/core/domain/agent.js';
 import type {
@@ -88,8 +83,8 @@ function contextOf(stepParameters: Record<string, unknown>): AgentContext {
 describe('resolving a chain for a run', () => {
   // The link's cap is the setting in its own harness's unit — tool calls over ACP — at the
   // default here (_plans/agent-run-caps-as-settings.md 2.2).
-  it('each link runs its own profile; an L3 run raises its effort, capped at its harness', () => {
-    const plain = resolveLinks(CONFIG.subscriptionFallbacks ?? [], {});
+  it('each link uses its own effort within its harness limits', () => {
+    const plain = resolveLinks(CONFIG.subscriptionFallbacks ?? []);
     expect(plain.links).toEqual([
       {
         index: 1,
@@ -120,11 +115,8 @@ describe('resolving a chain for a run', () => {
         detail: "no profile 'headless-gone' in the catalog",
       },
     ]);
-    const l3 = resolveLinks([{ profile: 'headless-grok-4-6', effort: 'max' }], {
-      [ASSURANCE_LEVEL_KEY]: 3,
-    });
-    // Raised to at least xhigh; grok takes nothing above it.
-    expect(l3.links[0]?.effort).toBe('xhigh');
+    const capped = resolveLinks([{ profile: 'headless-grok-4-6', effort: 'max' }]);
+    expect(capped.links[0]?.effort).toBe('xhigh');
   });
 });
 
@@ -211,14 +203,17 @@ describe('a chained run, from the agent', () => {
     };
 
     const result = await new ClaudeCodeHeadlessAgent(CONFIG, prompts, runner).execute(
-      contextOf({}),
+      contextOf({ [ASSURANCE_LEVEL_KEY]: 3 }),
     );
 
     expect(result.status).toBe('success');
     expect(seen?.subscription).toMatchObject({
       holder: 'rec-1',
       excludeFamilies: ['anthropic'],
-      links: [{ harness: 'codex' }, { harness: 'grok' }],
+      links: [
+        { harness: 'codex', effort: 'high' },
+        { harness: 'grok', effort: 'high' },
+      ],
       unresolved: [{ reason: 'unknown_profile' }],
     });
     // The run's own session opened first; the failed attempt's row beside it.

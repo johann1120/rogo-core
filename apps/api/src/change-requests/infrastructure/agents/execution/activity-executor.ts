@@ -85,6 +85,7 @@ import {
 import { getFrozenSettings } from '../../../../platform/core/ports/FrozenSettings.port.js';
 import { runWithCustomer } from '../../../../platform/infrastructure/otel/customerContext.js';
 import { withRunContext } from '../../../../run-context.js';
+import type { CaptureStart } from '../../../../run-insights/core/activity-replay/attempt-start.js';
 import {
   ChangeRequestNotFoundError,
   IndependenceViolationError,
@@ -388,7 +389,21 @@ interface AttemptProgress {
 }
 
 export class ActivityExecutor implements IActivityExecutor {
-  constructor(private readonly eventPublisher: IEventPublisher) {}
+  constructor(
+    private readonly eventPublisher: IEventPublisher,
+    private readonly captureStart?: CaptureStart,
+  ) {}
+
+  private async preserveStart(facts: Parameters<CaptureStart>[0]): Promise<void> {
+    try {
+      await this.captureStart?.(facts);
+    } catch {
+      getLogger().warn(
+        { activityRecordId: facts.record, attempt: facts.input.attempt ?? 1 },
+        'executor.replay.capture_gap',
+      );
+    }
+  }
 
   execute(
     input: ExecuteActivityInput,
@@ -596,6 +611,7 @@ export class ActivityExecutor implements IActivityExecutor {
     // `execution` (admin-ui-execution-and-defaults Phase 6) is what actually
     // ran — the CR Execution tab's locked rows read it to say "on what",
     // since the assignment that resolved it may change before anyone looks.
+    const execution = executionOf(agent.id, agentConfig, agent.family);
     const inputData: Prisma.InputJsonValue = {
       activityType: input.activityType,
       changeRequestId: input.changeRequestId,
@@ -603,11 +619,7 @@ export class ActivityExecutor implements IActivityExecutor {
       stepKey,
       ...continuationInputData(input),
       parameters: stepParametersOf(input) as Prisma.InputJsonObject,
-      execution: executionOf(
-        agent.id,
-        agentConfig,
-        agent.family,
-      ) as unknown as Prisma.InputJsonObject,
+      execution: execution as unknown as Prisma.InputJsonObject,
       // A panel run's seat (review-panels 3.2); a single run has no key.
       ...(panelRecordFields(input) as { panel?: Prisma.InputJsonObject }),
       // A revise turn's failed list (obligation-list-review-and-scoped-revision 2.2): the CR page
@@ -645,6 +657,15 @@ export class ActivityExecutor implements IActivityExecutor {
       taskQueue: env.TEMPORAL_TASK_QUEUE,
       startedAt: new Date(),
     };
+    if (this.captureStart)
+      await this.preserveStart({
+        worktree: cr.worktreePath,
+        record: recordId,
+        repository: cr.repositoryId,
+        head: headAtStart,
+        input,
+        execution,
+      });
     // Its place in the run history (activity-data-model 3.2): the run, the innermost round and the
     // seat, written in the insert. A retry keeps the place its record already has.
     const placed = await placeRecord(input, { activityRecordId: recordId, stepKey }, isRetry);

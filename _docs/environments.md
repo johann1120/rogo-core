@@ -912,8 +912,8 @@ fallback (`_plans/subscription-fallback/four-subscription-pairs.md`):
 
 Pair 3–4 was Sonnet ⇄ GPT-6 Luna `high` (`…04b`) until 2026-10-07; that row stays registered,
 assigned nowhere, because history references it. Sol runs at `medium` everywhere since
-2026-10-10, at every level (pair 1–2's was `high`, pair 3–4's `low`); a step told L3 is still
-raised to at least `xhigh`. The two Sol rows stay apart: 4 takes the triages and the L1 design
+2026-10-10, at every level (pair 1–2's was `high`, pair 3–4's `low`); a step told L3 runs
+at its agent's configured effort, never raised. The two Sol rows stay apart: 4 takes the triages and the L1 design
 and plan reviews, 2 the developer and the L2 and L3 design and plan reviews.
 
 With `ROGO_SEED_SUBSCRIPTION_ASSIGNMENTS=true` in the environment's env file (declared in the
@@ -963,12 +963,12 @@ and `execution.family` show that it did. How much independence each level enforc
 CR's panel whose members all ended up on one family says so on the CR page's Panel section, and
 the run audit counts it (`panels.one_family`).
 
-The seed **enforces** the table: on every boot with the switch on, each of its 19 repository
-rows is created or set back to the table's agent and members — one agent for every row but the
-two design panels — so a review panel seeded before becomes one reviewer on the next boot, and
-a design panel changed on the Activities page comes back. The ask setting is enforced as a
-union: types the operator listed beside the two designs stay. An edit on the Activities page to one of them
-lasts until the next restart — change the table to change a row for good. A review takes no new
+The seed **fills in** the table: on every boot with the switch on, each of its repository rows
+that is missing is created, and a row that exists is never changed — an edit on the Activities page
+stays, and so does an edit to a model agent's model, effort or fallbacks on the Agents page. A
+changed default in code reaches an existing database only through a migration. A row you delete is
+filled in again on the next boot. The ask setting is a union: types the operator listed beside the
+seeded ones stay. A review takes no new
 panel at any scope (422 `PANEL_REFUSED`); a review panel saved before, at any scope, runs as its
 consolidator alone. Rows the table does not name are left alone; the design-lens rows a stack
 seeded before still had were deleted with the lenses (migration
@@ -1138,6 +1138,28 @@ dies on a second copy of the source. See `_docs/deploy.md`.
 Every stack — local, develop, prod, e2e and every CR preview — runs in **one OrbStack VM, on one
 Docker daemon**, and the VM's disk is a file on the Mac's disk. What any stack leaves behind
 fills the disk prod runs on.
+
+### Activity replay storage
+
+The [activity bench](features/activity-replay-bench.md) keeps private Core data under
+`$SOURCE_ROOT/shyfox/rogo/_local/rogo-core/data/activity-replay/`. This is outside the
+checkout and the copy project. Each case version has an independent Git pack, scoped
+facts, manifest and checksums. Captured development starts can each contain another
+workspace. The bench reports free bytes on list and payload bytes on save.
+
+Disable capture and stop active trials before removal. Verify the exact version with
+`pnpm activity:bench -- verify NAME@VERSION` and inspect saved scenario and plan references.
+Remove only that version's `case-NAME@VERSION` directory after confirming it is disposable.
+Retire dependent scenarios and plans separately. The same rule applies to `run-` entries
+and their individual trial records. Delete a CR's `starts/<uuid>` only after verifying its
+import. The bench has no automatic retention period. Copy teardown leaves this bank intact.
+Offline historical images live in `reconstructions/<digest>`. Each restored
+`restored/offline-*` directory is an independent copy. The three initial CR-8
+images total 522,480,963 bytes before extra restores. Retire a restored directory
+only after checking that its worktree is idle and disposable. Retire the named
+image separately when its digest is no longer needed.
+For interrupted imports, inspect unreferenced `.pending-` directories and confirm ownership
+and inactivity before removing them.
 
 ### What happens when it fills
 

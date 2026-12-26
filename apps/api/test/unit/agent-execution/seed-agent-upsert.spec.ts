@@ -2,10 +2,8 @@
 // every `SEED_AGENTS` row on every container start), over a fake `agent` delegate that upserts the
 // way Prisma does: `create` when the id is new, `update` merged over the row when it exists.
 //
-// A seeded agent's budgets are written when the row is created and never again, so an operator's
-// edit survives a boot; its profile fields and description are the seed's and come back
-// (_plans/agent-run-caps-as-settings.md 3.2; formerly the seed-idempotent e2e on Postgres). The turn
-// cap is no column (it is a setting) — `run-caps.spec.ts` holds that half.
+// A model agent is created once and never changed again, so every edit an operator makes to it
+// survives a boot. A row that runs no model is brought up to date.
 
 import { describe, expect, it } from 'vitest';
 
@@ -39,12 +37,6 @@ async function seedAll(db: Parameters<typeof upsertSeedAgent>[0]) {
   for (const a of SEED_AGENTS) await upsertSeedAgent(db, a);
 }
 
-const seedOf = (id: string) => {
-  const a = SEED_AGENTS.find((s) => s.id === id);
-  if (a === undefined) throw new Error(`no seeded agent ${id}`);
-  return a;
-};
-
 describe('the seed’s agent upsert', () => {
   it('creates every seeded agent keyed on its fixed id, budgets included', async () => {
     const { db, rows } = fakeDb();
@@ -64,52 +56,37 @@ describe('the seed’s agent upsert', () => {
     }
   });
 
-  it('never writes the budgets on update — only on create', async () => {
-    const { db, calls } = fakeDb();
-    await seedAll(db);
-    for (const call of calls) {
-      expect(call.update).not.toHaveProperty('maxBudgetUsd');
-      expect(call.update).not.toHaveProperty('taskBudgetTokens');
-      expect(call.create).toHaveProperty('maxBudgetUsd');
-      expect(call.create).toHaveProperty('taskBudgetTokens');
-    }
-  });
-
-  it("keeps a seeded agent's budgets the operator changed, and sets its profile back", async () => {
+  it('keeps every edit an operator made to a model agent', async () => {
     const id = CATALOG_AGENT_IDS.claudeChain;
     const { db, rows } = fakeDb();
     await seedAll(db);
     const seeded = rows.get(id);
     if (seeded === undefined) throw new Error(`no seeded agent ${id}`);
-    const harness = seeded['harness'];
-
-    // The operator edits the budgets, and (a trade-off the header names) the description.
-    rows.set(id, {
+    const edited = {
       ...seeded,
+      model: 'claude-sonnet-5-5',
+      effort: 'low',
+      subscriptionFallbacks: [],
       maxBudgetUsd: 12.34,
       taskBudgetTokens: 123_456,
       description: 'an operator’s note',
-    });
+    };
+    rows.set(id, edited);
+
     await seedAll(db);
 
-    const after = rows.get(id);
-    expect(after?.['maxBudgetUsd']).toBe(12.34);
-    expect(after?.['taskBudgetTokens']).toBe(123_456);
-    expect(after?.['description']).toBe(seedOf(id).description);
-    expect(after?.['harness']).toBe(harness);
-    expect(after?.['harness']).toBe('claude_code');
+    expect(rows.get(id)).toEqual(edited);
   });
 
-  it('restates a model row’s type and lineage on update, and only a model row’s', async () => {
+  it('updates only the rows that run no model', async () => {
     const { db, calls } = fakeDb();
     await seedAll(db);
     for (const [i, a] of SEED_AGENTS.entries()) {
       const update = calls.at(i)?.update;
-      if (a.type === 'model') expect(update).toMatchObject({ type: 'model', family: a.family });
-      else {
-        expect(update).not.toHaveProperty('type');
-        expect(update).not.toHaveProperty('family');
-      }
+      if (a.type === 'model') expect(update).toEqual({});
+      else expect(update).toMatchObject({ configuration: a.configuration });
+      expect(update).not.toHaveProperty('maxBudgetUsd');
+      expect(update).not.toHaveProperty('taskBudgetTokens');
     }
   });
 });

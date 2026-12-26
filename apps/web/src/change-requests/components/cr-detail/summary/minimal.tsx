@@ -435,6 +435,56 @@ const BY_ACTIVITY: ReadonlyMap<string, ActivitySummaries> = new Map(
         ),
     },
 
+    test_determination: {
+      after: ({ record }) => {
+        const p = payload(record);
+        const cases = arr(p['cases']);
+        const why = firstSentence(str(p['summary']));
+        if (cases.length === 0 && why === null) return null;
+        const of = (action: string) => cases.filter((c) => c['action'] === action);
+        const added = of('add');
+        const strengthened = of('strengthen');
+        const reused = of('reuse');
+        const nonTest = of('non_test');
+        const counts = [
+          added.length > 0 ? plural(added.length, 'new test') : null,
+          strengthened.length > 0 ? `${String(strengthened.length)} strengthened` : null,
+          reused.length > 0 ? `${String(reused.length)} already covered` : null,
+          nonTest.length > 0 ? `${String(nonTest.length)} shown without a test` : null,
+        ].filter((part): part is string => part !== null);
+        const changes = added.length + strengthened.length > 0;
+        const covered = counts.join(', ');
+        const none = covered === '' ? 'No new tests needed' : `No new tests needed: ${covered}`;
+        const headline = changes ? covered : none;
+        const named = (c: Json, detail: string | null) => {
+          const title = str(c['title']) ?? str(c['expected']) ?? '';
+          return detail === null ? title : `${title}: ${detail}`;
+        };
+        return (
+          <>
+            <Outcome tone="good" sub={why} subFromAgent>
+              {headline}
+            </Outcome>
+            <ShortList
+              title="New tests"
+              items={added.map((c) => (
+                <>
+                  {named(c, null)} <span className="text-muted-foreground">{str(c['spec'])}</span>
+                </>
+              ))}
+            />
+            <ShortList
+              title="Strengthened"
+              items={strengthened.map((c) => named(c, firstSentence(str(c['assertion']))))}
+            />
+            <ShortList
+              title="Shown without a test"
+              items={nonTest.map((c) => firstSentence(str(c['how'])) ?? str(c['expected']) ?? '')}
+            />
+          </>
+        );
+      },
+    },
     cr_reviewer: {
       after: ({ record }) => {
         const ok = approved(record);

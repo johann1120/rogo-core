@@ -101,12 +101,6 @@ export interface RunParams {
   // The setting `maxTurns` came from (_plans/agent-run-caps-as-settings.md 2.5), for the
   // `harness.run.start` line; null for a profile's fixed cap. Absent where the caller names none.
   maxTurnsSetting?: string | null;
-  // How much reasoning the model puts into the run (review-levels Phase 6).
-  //
-  // Raised at L3 and NOWHERE else, on purpose. Effort without a filter just
-  // moves the operating point down the precision axis — more candidates, more
-  // of them wrong — and L3 is the only level with a killer stage able to
-  // absorb that. Absent = the SDK's own default.
   // The model entries the run fails over to, in order, when its own entry's
   // provider is unreachable, rate-limited, failing or too slow
   // (llm-provider-design D7). A harness that is not pointed at a provider

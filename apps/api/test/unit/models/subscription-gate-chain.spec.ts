@@ -511,7 +511,6 @@ describe('each link’s turn cap, from the run’s caps', () => {
         { profile: GROK, effort: 'medium' },
         { profile: CLAUDE, effort: 'medium' },
       ],
-      {},
       caps,
     );
 
@@ -525,7 +524,7 @@ describe('each link’s turn cap, from the run’s caps', () => {
   });
 
   it('a run with no caps (a legacy context): each uncapped link runs with 1000', () => {
-    const { links, unresolved } = resolveLinks([{ profile: CODEX, effort: 'medium' }], {});
+    const { links, unresolved } = resolveLinks([{ profile: CODEX, effort: 'medium' }]);
 
     expect(unresolved).toEqual([]);
     expect(links[0]).toMatchObject({
@@ -538,7 +537,6 @@ describe('each link’s turn cap, from the run’s caps', () => {
     // The golden eval's 20 tool calls: a fixed-purpose cap Phase 3.1 keeps.
     const { links } = resolveLinks(
       [{ profile: 'headless-dsh-qwen3-8-golden-eval', effort: 'medium' }],
-      {},
       caps,
     );
 
@@ -548,7 +546,6 @@ describe('each link’s turn cap, from the run’s caps', () => {
   it('a missing profile is still unknown_profile', () => {
     const { links, unresolved } = resolveLinks(
       [{ profile: 'headless-gone', effort: 'medium' }],
-      {},
       caps,
     );
 

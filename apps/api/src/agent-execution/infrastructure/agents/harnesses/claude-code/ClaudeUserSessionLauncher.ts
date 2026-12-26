@@ -30,7 +30,11 @@ export class ClaudeUserSessionLauncher implements IUserSessionLauncher {
       // The model the profile names, passed explicitly: the developer's own
       // config would otherwise decide, and then the activity would run on a
       // different model than the one the profile chose.
-      startCommand: profile.model === null ? 'claude' : `claude --model ${profile.model}`,
+      startCommand: [
+        'claude',
+        ...(profile.model === null ? [] : ['--model', profile.model]),
+        ...(profile.effort === null ? [] : ['--effort', profile.effort]),
+      ].join(' '),
       // claude.ai/code is Claude's hosted surface, so this harness — and only
       // this harness — can also be worked without an editor at all.
       hostedWebSession: true,

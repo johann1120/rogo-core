@@ -605,6 +605,7 @@ import {
 } from '../change-requests/infrastructure/data/prisma/PrismaCrStore.js';
 import { PrismaActivityRecordRepository } from '../change-requests/infrastructure/data/prisma/PrismaCrStoreAttemptRows.js';
 import { PrismaCrCheckpointWrites } from '../change-requests/infrastructure/data/prisma/PrismaCrStoreRecords.js';
+import { exportReplayParents } from '../change-requests/infrastructure/data/prisma/PrismaCrStoreReplay.js';
 import { PrismaRedoPhaseEffects } from '../change-requests/infrastructure/data/prisma/PrismaCrStoreRuns.js';
 import { PrismaCrTiming } from '../change-requests/infrastructure/data/prisma/PrismaCrTiming.js';
 import { PrismaCustomerReleaseStore } from '../change-requests/infrastructure/data/prisma/PrismaCustomerReleaseStore.js';
@@ -1335,6 +1336,8 @@ import { runInsightsSubjectResolvers } from '../run-insights/features/bot-tools/
 // The work tracking agent interface's act tools register their approval executors here (1.3).
 import { registerBotCardExecutors } from '../run-insights/features/bot-tools/tools.js';
 import { analysisKinds } from '../run-insights/infrastructure/analysis-kinds.js';
+import { developmentAttemptCapture } from '../run-insights/infrastructure/bench/activity-replay/attempt-start.js';
+import { observeStart } from '../run-insights/infrastructure/bench/activity-replay/observe-start.js';
 import {
   apiDirOf,
   benchChildEnv,
@@ -1441,6 +1444,7 @@ import { fsFallback, noteFsFailure } from '../shared/infrastructure/git/git-fail
 import { ReadOnlyWorktrees } from '../shared/infrastructure/git/ReadOnlyWorktrees.js';
 import { SimpleGitService } from '../shared/infrastructure/git/SimpleGitService.js';
 import { StubGitAuthProvider } from '../shared/infrastructure/git/StubGitAuthProvider.js';
+import { captureWorkspace } from '../shared/infrastructure/git/workspace.js';
 import { TemporalActivityHeartbeat } from '../shared/infrastructure/temporal/heartbeat.js';
 import { TemporalClientAdapter } from '../shared/infrastructure/temporal/TemporalClientAdapter.js';
 import { TemporalWorkflowEngine } from '../shared/infrastructure/temporal/TemporalWorkflowEngine.js';
@@ -1856,13 +1860,31 @@ function subscriptionGate(
   log: ReturnType<typeof getLogger>,
 ): IHeadlessAgentRunner {
   subscriptionRunners.set(harness, runner);
-  return new SubscriptionGate({
+  return observeStart(
+    env,
     harness,
-    runner,
-    runners: () => subscriptionRunners,
-    store: getSubscriptionStore,
-    logger: log,
-  });
+    new SubscriptionGate({
+      harness,
+      runner,
+      runners: () => subscriptionRunners,
+      store: getSubscriptionStore,
+      logger: log,
+    }),
+  );
+}
+
+export function codexConfigForHost(
+  profile: ReturnType<typeof createCodexLaunchProfile>,
+  sessionToolHost: SessionToolHttpHost,
+) {
+  return {
+    profile,
+    ownsModelAccess: ownsModelAccess(harnessCapabilities('codex')),
+    routes: getProviderRegistry(),
+    host: sessionToolHost,
+    dataDir: env.DATA_DIR,
+    workingTreeTools,
+  };
 }
 
 // subscription-fallback D2 — harness `codex`, OpenAI's Codex over ACP
@@ -1886,14 +1908,7 @@ function registerCodexHarness(
     }),
   );
   log.info({ stateDir: codexHome }, 'codex.harness.registered');
-  const config = {
-    profile,
-    ownsModelAccess: ownsModelAccess(harnessCapabilities('codex')),
-    routes: getProviderRegistry(),
-    host: sessionToolHost,
-    dataDir: env.DATA_DIR,
-    workingTreeTools,
-  };
+  const config = codexConfigForHost(profile, sessionToolHost);
   // Hosted only for a person's step-in chat on a Codex run (04-join-any-session, step 8).
   registerSessionRunner('codex', new AcpSessionRunner(config, log));
   return new AcpHeadlessRunner(config, log);
@@ -2976,7 +2991,19 @@ export async function wireSharedPorts(
   // J3 — faultable: fail or delay `execute` to prove a failed step PARKS the
   // CR (e2e failure-parks) and that cancel reaches a running attempt (e2e
   // cancel-mid-activity).
-  registerActivityExecutor(faults.wrap('ActivityExecutor', new ActivityExecutor(eventPublisher)));
+  registerActivityExecutor(
+    faults.wrap(
+      'ActivityExecutor',
+      new ActivityExecutor(
+        eventPublisher,
+        developmentAttemptCapture(
+          env,
+          (cr, agentId, activityType) => exportReplayParents(prisma, cr, agentId, activityType),
+          captureWorkspace,
+        ),
+      ),
+    ),
+  );
 
   log.info('infrastructure.db.wired');
 

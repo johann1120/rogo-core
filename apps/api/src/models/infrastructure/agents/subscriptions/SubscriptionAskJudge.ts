@@ -184,7 +184,7 @@ export class SubscriptionAskJudge implements IAskJudge {
     },
   ): Promise<AskJudgeResult> {
     const { model, cwd, signal } = run;
-    const { links } = resolveLinks(config.subscriptionFallbacks ?? [], {}, run.caps);
+    const { links } = resolveLinks(config.subscriptionFallbacks ?? [], run.caps);
     let last: unknown = null;
     const maxAttempts = request.maxAttempts ?? ASK_PERSON_JUDGE_TRIES.default;
     for (let tries = 1; tries <= maxAttempts; tries += 1) {

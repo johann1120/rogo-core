@@ -9,6 +9,20 @@
 // `<name>.process.spec.ts`, listed here. Each entry says why the real thing is the subject.
 // Paths are relative to apps/api; `test/unit/real-process-specs.spec.ts` guards the list.
 export const REAL_PROCESS_SPEC_REASONS: Readonly<Record<string, string>> = {
+  'test/integration/activity-replay-subscriptions.process.spec.ts':
+    'separate Node permission boundaries over replay session homes',
+  'test/integration/activity-replay-checks.process.spec.ts':
+    'Offline verification against a disposable container',
+  'test/integration/activity-replay-developer.process.spec.ts':
+    'Runs a developer replay against disposable services.',
+  'test/integration/activity-replay-executor.process.spec.ts':
+    'Two isolated executor processes with temporary Git, PostgreSQL, Redis and Temporal',
+  'test/integration/activity-replay-database.process.spec.ts':
+    'migration, exact pre-attempt restoration and cleanup of an isolated temporary PostgreSQL container',
+  'test/integration/activity-replay-workspace.process.spec.ts':
+    'selected Git packs, indexes and future-object isolation in two real temporary repositories',
+  'test/integration/activity-replay-snapshot.process.spec.ts':
+    'Core source snapshots and fresh builds from a real temporary Git checkout',
   'test/integration/git-files-at-revision.process.spec.ts':
     'the shared selected-file batch read contract against a real temporary repository',
   'test/integration/git-blob-batch.process.spec.ts':

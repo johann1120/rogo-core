@@ -186,7 +186,7 @@ describe('a human producer for solution_architect', () => {
     expect(brief).toContain('## Start Claude Code here');
     // The model comes from the profile, not from the developer's own config —
     // otherwise the activity runs on a different model than the one chosen.
-    expect(brief).toContain('claude --model claude-sonnet-5');
+    expect(brief).toContain('claude --model claude-sonnet-5 --effort high');
   });
 
   // dsh-plugin-harness Phase 3 — the same brief for a `dsh` profile names

@@ -52,7 +52,7 @@ export class AgentFeatureHeadlessRuns implements FeatureHeadlessRuns {
     input: FeatureHeadlessRunInput,
     caps: HeadlessRunCaps,
   ): SubscriptionRunContext {
-    const { links, unresolved } = resolveLinks(config.subscriptionFallbacks ?? [], {}, caps);
+    const { links, unresolved } = resolveLinks(config.subscriptionFallbacks ?? [], caps);
     const shape = input.subscription ?? {};
     return {
       holder: `${input.owner.feature}:${input.owner.id}`,

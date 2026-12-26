@@ -18,13 +18,6 @@ import {
   setOverrideInTx,
 } from '../src/platform/infrastructure/data/prisma/PrismaSettingOverrides.js';
 
-// What the write needs of a Prisma client: the seed's transaction, or a
-// spec's.
-export type AssignmentDb = Pick<
-  Prisma.TransactionClient,
-  'activityAgent' | 'activityAgentPanelMember'
->;
-
 export type AssignmentWrite = 'created' | 'changed' | 'unchanged';
 
 /**
@@ -85,30 +78,15 @@ export async function ensureGlobalDefaults(
   return { filled, kept };
 }
 
-function sameOrder(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((id, i) => id === b.at(i));
-}
-
 /**
- * A repository's assignment — every level's, or the one level the row names — made to be the table's row: its
- * agent — one agent, or a panel's consolidator — and its members in position
- * order, none for one agent (_plans/review-panels.md, 6.2).
- *
- * Compares `(agentId, ordered members)`. When either differs it sets the
- * agent and replaces every member with the table's, so a row the operator
- * changed on the Activities page, made a panel or unmade one, comes back to
- * the table's. When both match it writes nothing: the seed runs at every
- * container start under `set -euo pipefail`, and a second insert of a seat
- * would break the members' unique keys and stop api and worker.
- *
- * Run it inside one transaction (the seed's): the members' delete and insert
- * land together or not at all.
+ * A repository's assignment, filled in only where none exists: the table's agent and its panel
+ * members in position order. A row that exists is the operator's and is never changed.
  */
-export async function setRepositoryAssignment(
-  db: AssignmentDb,
+export async function ensureRepositoryAssignment(
+  db: Pick<Prisma.TransactionClient, 'activityAgent'>,
   row: ChainAssignment,
   repositoryId: string,
-): Promise<AssignmentWrite> {
+): Promise<boolean> {
   const existing = await db.activityAgent.findFirst({
     where: {
       activityType: row.activityType,
@@ -116,32 +94,21 @@ export async function setRepositoryAssignment(
       scopeId: repositoryId,
       assuranceLevel: row.assuranceLevel ?? null,
     },
-    include: { panelMembers: { orderBy: { position: 'asc' }, select: { agentId: true } } },
   });
+  if (existing !== null) return false;
   const seats = row.members.map((agentId, position) => ({ position, agentId }));
-  const panelMembers = seats.length > 0 ? { panelMembers: { create: seats } } : {};
-  if (existing === null) {
-    await db.activityAgent.create({
-      data: {
-        activityType: row.activityType,
-        agentId: row.agentId,
-        scopeLevel: 'repository',
-        scopeId: repositoryId,
-        repositoryId,
-        ...(row.assuranceLevel !== undefined && { assuranceLevel: row.assuranceLevel }),
-        ...panelMembers,
-      },
-    });
-    return 'created';
-  }
-  const members = existing.panelMembers.map((member) => member.agentId);
-  if (existing.agentId === row.agentId && sameOrder(members, row.members)) return 'unchanged';
-  await db.activityAgentPanelMember.deleteMany({ where: { activityAgentId: existing.id } });
-  await db.activityAgent.update({
-    where: { id: existing.id },
-    data: { agentId: row.agentId, ...panelMembers },
+  await db.activityAgent.create({
+    data: {
+      activityType: row.activityType,
+      agentId: row.agentId,
+      scopeLevel: 'repository',
+      scopeId: repositoryId,
+      repositoryId,
+      ...(row.assuranceLevel !== undefined && { assuranceLevel: row.assuranceLevel }),
+      ...(seats.length > 0 && { panelMembers: { create: seats } }),
+    },
   });
-  return 'changed';
+  return true;
 }
 
 /**

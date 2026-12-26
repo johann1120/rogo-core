@@ -32,7 +32,7 @@ export const SEED_SUBSCRIPTION_ASSIGNMENTS = defineSetting({
   formerly: ['who-does-each-step.seedSubscriptionAssignments'],
   kind: 'boolean',
   description:
-    "Whether the seed enforces the subscription table's assignments on every governed " +
+    "Whether the seed fills in the subscription table's missing assignments on every governed " +
     'repository at every start. Read from the env variable alone: a database override is refused.',
   default: false,
   scopes: [],

@@ -26,7 +26,7 @@ import { PLAN_FILE_SUMMARY_MAX, PLAN_FILE_VERSION, planFileSchema } from '@rogo/
 import { stringify } from 'yaml';
 import type { AgentArtifact } from '../../../../agent-execution/core/domain/agent.js';
 import { CLAIMS_SECTION } from '../../../../shared/core/domain/citation/index.js';
-import { crPlanFileRel, crSubdirRel } from '../../deliverables/index.js';
+import { crPlanFileRel, crSubdirRel } from '../../deliverables/layout.js';
 import { cutJoined } from '../../structured-contract/prose-cut.js';
 import { renderClaimsTable } from '../render.js';
 

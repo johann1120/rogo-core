@@ -605,6 +605,7 @@ export function isCreditBalanceLow(...texts: readonly (string | undefined)[]): b
 export function buildSubprocessEnv(
   caps: SubagentCaps,
   credential: ClaudeCredential = 'subscription',
+  credentials: NodeJS.ProcessEnv = process.env,
 ): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = {
     ...inheritedEnv(process.env),
@@ -621,7 +622,7 @@ export function buildSubprocessEnv(
   };
 
   if (credential === 'api_key') {
-    const key = process.env['ANTHROPIC_API_KEY'];
+    const key = credentials['ANTHROPIC_API_KEY'];
     if (!key) {
       throw new Error(
         'harnesses.claudeCode.useApiKey is on, but ANTHROPIC_API_KEY is not set in the API environment.',
@@ -630,7 +631,7 @@ export function buildSubprocessEnv(
     env['ANTHROPIC_API_KEY'] = key;
     return env;
   }
-  const token = process.env['CLAUDE_CODE_OAUTH_TOKEN'];
+  const token = credentials['CLAUDE_CODE_OAUTH_TOKEN'];
   if (!token) {
     throw new Error(
       'authMode="subscription" requires CLAUDE_CODE_OAUTH_TOKEN, but it is not set in the API environment.',

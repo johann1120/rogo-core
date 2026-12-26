@@ -241,6 +241,7 @@ const NEXT_ACTION_PRODUCERS = [];
 // only name it. A new hit is either a legitimate addition here or a second, ad hoc reader of the
 // file — the one thing the rule is for. Moved from plan-file-invariants.spec.ts's walk.
 const PLAN_FILE_OWNERS = [
+  'apps/api/src/run-insights/core/activity-replay/historical-image.ts',
   'apps/api/src/change-requests/core/deliverables/layout.ts',
   'apps/api/src/change-requests/core/seeds/quality.ts',
   'apps/api/src/change-requests/core/activities/release-plan/renderers.ts',
@@ -843,5 +844,13 @@ export default [
       'rogo/sweeps-through-runner': 'error',
       'rogo/no-ambient-access': 'error',
     },
+  },
+  {
+    files: [
+      'apps/api/scripts/activity-bench/bank.ts',
+      'apps/api/src/shared/infrastructure/git/{workspace,workspace-lfs}.ts',
+      'apps/api/test/integration/activity-replay-*.process.spec.ts',
+    ],
+    rules: { 'security/detect-non-literal-fs-filename': 'off' },
   },
 ];

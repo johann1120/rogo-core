@@ -110,6 +110,36 @@ configured pre-deploy retention (default 10), and drive copies under the configu
 (default 90 days). Removing live content does not rewrite existing backups. Per-role growth
 and retention are listed in `_docs/environments.md`, "What grows, and what keeps it down".
 
+## Activity replay start evidence
+
+Run Insights owns an optional private development export. Set
+`ROGO_REPLAY_CAPTURE_CR` to one CR UUID on the Core worker before it starts.
+Only `NODE_ENV=development` on `rogo-core-local` or `rogo-core-develop` enables
+capture. Remove the setting and restart the worker to stop recording.
+
+Before placing or opening the selected attempt, the executor supplies the
+scheduled input, starting HEAD, repository ID and resolved assignment. Run
+Insights reads the CR document, version, generation and earlier attempt rows
+and their placements through `ICrStore`. The CR store adapter exports the
+selected CR’s historical parent rows for isolated restoration. Run Insights
+captures the Git index, tracked files and visible untracked files when the worktree
+is available, checks the fence and attempt inventory for movement, scrubs sensitive
+values and records redaction gaps. Ignored files, external caches and private
+provider session state require separate evidence.
+
+Each version 1 JSON file lives at
+`$DATA_DIR/activity-replay/starts/<cr UUID>/<record UUID>.<attempt>.json`.
+The writer publishes a private file once per key. The opt-in subscription
+observer records one private, checksum-named file per invocation in the adjacent
+`<record UUID>.<attempt>.json.requests/` directory. These files contain the attempt
+key, harness, fresh or continued session flag and hashes of the resolved inputs.
+Their ownership and retention follow the corresponding start. Readers validate its scope,
+schema and digest. A failed capture logs `executor.replay.capture_gap` without
+payloads and leaves the activity result unchanged. No schema or blob role changes.
+Files remain until the operator removes the selected CR directory after disabling
+capture and verifying the saved case. The run record purge and copy teardown
+leave these files alone. Keep the directory private even after redaction.
+
 ## Sweep coordination — release A
 
 `ISweepLeases.acquire(key, holder, ttlMs)` admits one holder, permits same-holder re-entry and

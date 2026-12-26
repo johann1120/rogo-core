@@ -307,7 +307,6 @@ export class AssignedAgentCompletion implements IModelCompletion {
     const primary = executionLimitOf(config, caps, config.contextWindow);
     const resolved = resolveLinks(
       config.subscriptionFallbacks ?? [],
-      {},
       caps === undefined ? undefined : { ...defaultHeadlessRunCaps(), ...caps },
     );
     const limits = primary === null ? [] : [primary];

@@ -13,12 +13,10 @@ import { randomUUID } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 import {
-  type AssignmentDb,
-  type AssignmentWrite,
   ensureAskPersonActivities,
   ensureGlobalDefaults,
+  ensureRepositoryAssignment,
   ensureStopPoint,
-  setRepositoryAssignment,
 } from '../../../prisma/seed-assignments.js';
 import {
   CATALOG_AGENT_IDS,
@@ -30,6 +28,8 @@ import {
 } from '../../../src/agent-execution/core/assignments/subscription-chain-policy.js';
 import { activitySeedRows } from '../../../src/change-requests/core/activities/activity-types.js';
 import { transactionalEventLog } from '../../_helpers/transactional-event-log.js';
+
+type AssignmentDb = Parameters<typeof ensureRepositoryAssignment>[0];
 
 const RETIRED = [
   'design_review_security',
@@ -61,8 +61,7 @@ interface Seat {
   agentId: string;
 }
 
-// The `activityAgent` and `activityAgentPanelMember` delegates the fill and the repository rows
-// use, over in-memory tables. A member's `(activityAgentId, position)` is unique, as the table's
+// The `activityAgent` delegate the fill and the repository rows use, over in-memory tables. A member's `(activityAgentId, position)` is unique, as the table's
 // key is: a second insert of a seat throws, as Postgres would. `writes` counts every write.
 function fakeDb(existing: Row[] = []) {
   const rows: Row[] = existing.map((row) => ({ id: randomUUID(), ...row }));
@@ -78,13 +77,7 @@ function fakeDb(existing: Row[] = []) {
       .filter((m) => m.activityAgentId === activityAgentId)
       .toSorted((a, b) => a.position - b.position);
   const activityAgent = {
-    findFirst: ({
-      where,
-      include,
-    }: {
-      where: Partial<Row>;
-      include?: { panelMembers?: unknown };
-    }) => {
+    findFirst: ({ where }: { where: Partial<Row> }) => {
       const found = rows.find(
         (r) =>
           r.activityType === where.activityType &&
@@ -92,12 +85,7 @@ function fakeDb(existing: Row[] = []) {
           (!('scopeId' in where) || (r.scopeId ?? null) === where.scopeId) &&
           r.assuranceLevel === (where.assuranceLevel ?? null),
       );
-      if (found === undefined) return Promise.resolve(null);
-      return Promise.resolve(
-        include?.panelMembers === undefined
-          ? { ...found }
-          : { ...found, panelMembers: membersOf(found.id).map((m) => ({ agentId: m.agentId })) },
-      );
+      return Promise.resolve(found === undefined ? null : { ...found });
     },
     create: ({
       data,
@@ -114,32 +102,9 @@ function fakeDb(existing: Row[] = []) {
       for (const seat of panelMembers?.create ?? []) insertSeat(row.id ?? '', seat);
       return Promise.resolve(row);
     },
-    update: ({
-      where,
-      data,
-    }: {
-      where: { id: string };
-      data: { agentId?: string | null; panelMembers?: { create: Seat[] } };
-    }) => {
-      writes += 1;
-      const row = rows.find((r) => r.id === where.id);
-      if (row === undefined) throw new Error(`no activity_agents row ${where.id}`);
-      if (data.agentId !== undefined) row.agentId = data.agentId;
-      for (const seat of data.panelMembers?.create ?? []) insertSeat(where.id, seat);
-      return Promise.resolve(row);
-    },
-  };
-  const activityAgentPanelMember = {
-    deleteMany: ({ where }: { where: { activityAgentId: string } }) => {
-      writes += 1;
-      const kept = members.filter((m) => m.activityAgentId !== where.activityAgentId);
-      const count = members.length - kept.length;
-      members.splice(0, members.length, ...kept);
-      return Promise.resolve({ count });
-    },
   };
   return {
-    db: { activityAgent, activityAgentPanelMember } as unknown as AssignmentDb,
+    db: { activityAgent } as unknown as AssignmentDb,
     rows,
     members,
     insertSeat,
@@ -335,14 +300,8 @@ describe('the stop point on rogo-mvp', () => {
 
 // ── A repository's rows from the subscription table (review-panels 6.2) ─────
 //
-// `setRepositoryAssignment` writes the table's agent and ordered panel members, writes nothing on
-// a second boot, and sets a row the operator changed — its agent, its members or their order —
-// back to the table's. The seed runs at every container start under `set -euo pipefail`, so a
-// second write that broke the members' unique keys would stop api and worker. Every row of the
-// table is one agent since one reviewer per level (obligation-list-review-and-scoped-revision
-// 1.4), apart from the two design rows' panels (mvp-rework 09): a stack seeded with the review
-// panels has them unmade on its next boot, and a design lens row it was seeded with is left as it
-// is (formerly seed-assignments.prisma.e2e).
+// `ensureRepositoryAssignment` creates the table's missing rows and never changes one that exists:
+// an agent or panel the operator set on the Activities page survives every boot.
 
 function keyOf(row: { activityType: string; assuranceLevel?: number | null }): string {
   return row.assuranceLevel === undefined || row.assuranceLevel === null
@@ -350,16 +309,16 @@ function keyOf(row: { activityType: string; assuranceLevel?: number | null }): s
     : `${row.activityType}@L${String(row.assuranceLevel)}`;
 }
 
-describe('setRepositoryAssignment', () => {
+describe('ensureRepositoryAssignment', () => {
   const REPO = 'repo-seed-assignments';
   const TABLE = subscriptionChainAssignments();
-  const everyType = (write: AssignmentWrite): Record<string, AssignmentWrite> =>
-    Object.fromEntries(TABLE.map((row) => [keyOf(row), write]));
+  const everyType = (created: boolean): Record<string, boolean> =>
+    Object.fromEntries(TABLE.map((row) => [keyOf(row), created]));
 
-  async function seedTable(db: AssignmentDb): Promise<Record<string, AssignmentWrite>> {
-    const writes: [string, AssignmentWrite][] = [];
+  async function seedTable(db: AssignmentDb): Promise<Record<string, boolean>> {
+    const writes: [string, boolean][] = [];
     for (const row of TABLE) {
-      writes.push([keyOf(row), await setRepositoryAssignment(db, row, REPO)]);
+      writes.push([keyOf(row), await ensureRepositoryAssignment(db, row, REPO)]);
     }
     return Object.fromEntries(writes);
   }
@@ -391,7 +350,7 @@ describe('setRepositoryAssignment', () => {
   it('writes the table — agents and ordered members — and nothing on a second seed', async () => {
     const fake = fakeDb();
 
-    expect(await seedTable(fake.db)).toEqual(everyType('created'));
+    expect(await seedTable(fake.db)).toEqual(everyType(true));
     const first = stored(fake);
     expect(first.size).toBe(TABLE.length);
     for (const row of TABLE) {
@@ -405,97 +364,33 @@ describe('setRepositoryAssignment', () => {
     const written = fake.writes();
 
     // The second boot: every row as it was — the same row ids, the same member rows, no write.
-    expect(await seedTable(fake.db)).toEqual(everyType('unchanged'));
+    expect(await seedTable(fake.db)).toEqual(everyType(false));
     expect(stored(fake)).toEqual(first);
     expect(fake.writes()).toBe(written);
   });
 
-  it('sets back a stack seeded with review panels: every panel unmade, the lens rows left alone', async () => {
+  it('keeps an agent and a panel the operator changed, and fills in only a missing row', async () => {
     const fake = fakeDb();
     await seedTable(fake.db);
     const seeded = stored(fake);
-    const {
-      claudeChain: OPUS,
-      gptChain: SOL,
-      sonnetChain: SONNET,
-      solLowChain: SOL_LOW,
-    } = CATALOG_AGENT_IDS;
-
-    // The rows as the review-panels table seeded them: design_review_l2 a Sonnet + Sol panel
-    // under Sonnet, code_review_l3 an Opus + Sol-low panel under Opus.
-    const design = storedOf(seeded, 'design_review_l2');
-    const designRow = fake.rows.find((r) => r.id === design.id);
-    if (designRow === undefined) throw new Error('no design row');
-    designRow.agentId = SONNET;
-    fake.insertSeat(design.id, { position: 0, agentId: SONNET });
-    fake.insertSeat(design.id, { position: 1, agentId: SOL });
-    const code = storedOf(seeded, 'code_review_l3');
-    fake.insertSeat(code.id, { position: 0, agentId: OPUS });
-    fake.insertSeat(code.id, { position: 1, agentId: SOL_LOW });
-    // cr_reviewer, one agent, made a panel on the Activities page.
-    const cr = storedOf(seeded, 'cr_reviewer');
-    fake.insertSeat(cr.id, { position: 0, agentId: OPUS });
-    fake.insertSeat(cr.id, { position: 1, agentId: SOL_LOW });
-    // A design lens row the old table seeded.
-    const lensId = randomUUID();
-    fake.rows.push({
-      id: lensId,
-      activityType: 'design_review_security',
-      agentId: SOL_LOW,
-      scopeLevel: 'repository',
-      scopeId: REPO,
-      repositoryId: REPO,
-      assuranceLevel: null,
-    });
-
-    expect(await seedTable(fake.db)).toEqual({
-      ...everyType('unchanged'),
-      design_review_l2: 'changed',
-      code_review_l3: 'changed',
-      cr_reviewer: 'changed',
-    });
-    const after = stored(fake);
-    for (const row of TABLE) {
-      const got = storedOf(after, keyOf(row));
-      // The same row, set back in place: one agent, or the table's own panel in seat order.
-      expect(got.id, row.activityType).toBe(storedOf(seeded, keyOf(row)).id);
-      expect(got.agentId, row.activityType).toBe(row.agentId);
-      expect(
-        got.members.map((m) => m.agentId),
-        row.activityType,
-      ).toEqual(row.members);
-    }
-    // The lens row stays as it was: no longer the table's, and nothing reads it.
-    expect(storedOf(after, 'design_review_security')).toMatchObject({
-      id: lensId,
-      agentId: SOL_LOW,
-      members: [],
-    });
-    // And the boot after that writes nothing again.
-    const written = fake.writes();
-    expect(await seedTable(fake.db)).toEqual(everyType('unchanged'));
-    expect(fake.writes()).toBe(written);
-  });
-
-  it('sets back a row whose agent the operator changed', async () => {
-    const fake = fakeDb();
-    await seedTable(fake.db);
-    const seeded = stored(fake);
-
-    // plan_review_l2's agent changed on the Activities page.
     const plan = storedOf(seeded, 'plan_review_l2');
     const planRow = fake.rows.find((r) => r.id === plan.id);
     if (planRow === undefined) throw new Error('no plan row');
     planRow.agentId = CATALOG_AGENT_IDS.claudeChain;
+    const review = storedOf(seeded, 'cr_reviewer');
+    fake.insertSeat(review.id, { position: 0, agentId: CATALOG_AGENT_IDS.claudeChain });
+    const missing = fake.rows.findIndex(
+      (r) => r.activityType === 'developer' && r.scopeId === REPO,
+    );
+    fake.rows.splice(missing, 1);
+    const edited = stored(fake);
 
-    expect(await seedTable(fake.db)).toEqual({
-      ...everyType('unchanged'),
-      plan_review_l2: 'changed',
-    });
-    expect(storedOf(stored(fake), 'plan_review_l2')).toMatchObject({
-      id: plan.id,
-      agentId: plan.agentId,
-      members: [],
-    });
+    expect(await seedTable(fake.db)).toEqual({ ...everyType(false), developer: true });
+
+    const after = stored(fake);
+    for (const [key, row] of edited) expect(after.get(key), key).toEqual(row);
+    expect(storedOf(after, 'developer').agentId).toBe(
+      TABLE.find((row) => row.activityType === 'developer')?.agentId,
+    );
   });
 });

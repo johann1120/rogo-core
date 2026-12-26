@@ -43,7 +43,7 @@ pair and as Claude's fallback; Grok runs only where an agent names it.
 
 **The chain.** An agent names a main profile and up to two subscription fallbacks
 (`subscriptionFallbacks`: profile + effort each), e.g. Claude Opus xhigh → GPT-6.1 Sol medium.
-Each link runs on its own profile's model, caps and effort.
+Each link runs on its own profile's model, caps and effort. Review assurance levels never raise the configured effort of the primary agent or its fallbacks.
 
 **Choosing a link** (`chooseLinks`, `models/core/domain/subscriptions/choose-link.ts`). Before a run,
 each link in order is passed over, named on the step, when:

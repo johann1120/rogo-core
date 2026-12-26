@@ -59,6 +59,7 @@ const ACTIVITIES = [
   'design_triage',
   'solution_architect',
   'detailed_design',
+  'test_determination',
   'release_planner',
   'phase_planner',
   'developer',
@@ -147,6 +148,33 @@ describe('Layout A (minimal.tsx), per activity and moment', () => {
       expectNoEmptyLine(container);
       unmount();
     }
+  });
+
+  it('the test decision: what was decided, then the new, strengthened and untested cases', () => {
+    draw(summaryFor('after', contextOf(snap, 'test_determination')));
+    expect(
+      screen.getByText('1 new test, 1 strengthened, 1 already covered, 1 shown without a test'),
+    ).toBeTruthy();
+    expect(screen.getByText('The export test already shows the rows.')).toBeTruthy();
+    expect(screen.getByText('New tests')).toBeTruthy();
+    expect(screen.getByText('api/export.spec.ts')).toBeTruthy();
+    expect(screen.getByText('streams the rows: Asserts the UTF-8 byte order mark.')).toBeTruthy();
+    expect(screen.getByText('Read the button file.')).toBeTruthy();
+  });
+
+  it('the test decision with nothing new says no new tests are needed', () => {
+    const reuse = record({
+      id: 'reuse-only',
+      activityType: 'test_determination',
+      outputData: {
+        payload: {
+          summary: ['Existing tests show it.'],
+          cases: [{ id: 'T1', action: 'reuse', spec: 'a.spec.ts', title: 'works' }],
+        },
+      },
+    });
+    draw(summaryFor('after', contextOf(snap, 'test_determination', reuse)));
+    expect(screen.getByText('No new tests needed: 1 already covered')).toBeTruthy();
   });
 
   it('a review’s forecast: what the round before asked to be fixed', () => {

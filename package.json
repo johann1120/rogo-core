@@ -69,6 +69,7 @@
     "cr:seed": "scripts/cr-exec.sh cr-seed.ts",
     "temporal:probe": "scripts/cr-exec.sh temporal-limits-probe.ts",
     "ops-hook:secret": "scripts/cr-exec.sh ops-hook-secret.ts",
+    "activity:bench": "pnpm --filter @rogo/api exec node --import tsx scripts/activity-bench.ts",
     "repeat:test": "docker compose exec -T -e NODE_OPTIONS= api pnpm --filter @rogo/api exec tsx scripts/repeatability.ts",
     "review:bench": "apps/api/scripts/review-bench/run.sh",
     "design:bench": "scripts/design-bench.sh",

@@ -17,9 +17,8 @@
 // `seed-assignments.ts`).
 //
 // The seed writes the table as repository-scope rows on the environment's
-// governed repository when ROGO_SEED_SUBSCRIPTION_ASSIGNMENTS is `true`, and
-// rewrites them — agent and members — on every boot: the table is the source,
-// and an edit on the Activities page lasts until the next restart.
+// governed repository when ROGO_SEED_SUBSCRIPTION_ASSIGNMENTS is `true`,
+// only where a row is missing: an edit on the Activities page stays.
 //
 // Pure: no database, no `process.env`.
 

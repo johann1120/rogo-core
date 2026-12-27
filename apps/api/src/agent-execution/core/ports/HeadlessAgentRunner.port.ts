@@ -107,6 +107,7 @@ export interface RunParams {
   // ignores it.
   fallbackEntryIds?: readonly string[];
   effort?: Effort;
+  fast?: boolean;
   // Hard USD ceiling for the run, from the agent's `maxBudgetUsd` config.
   // A headless run is unattended inside a Temporal activity, so `maxTurns`
   // alone bounds the WRONG axis — a single turn that reads half the repo

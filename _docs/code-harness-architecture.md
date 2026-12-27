@@ -44,6 +44,7 @@ pair and as Claude's fallback; Grok runs only where an agent names it.
 **The chain.** An agent names a main profile and up to two subscription fallbacks
 (`subscriptionFallbacks`: profile + effort each), e.g. Claude Opus xhigh → GPT-6.1 Sol medium.
 Each link runs on its own profile's model, caps and effort. Review assurance levels never raise the configured effort of the primary agent or its fallbacks.
+An agent's `fast` setting (off by default, separate from effort) asks for a harness's faster speed on every link that has one: Codex runs at its Fast service tier, which uses more of the plan; a harness without one ignores it. It is part of the agent's name (`…-medium-fast`).
 
 **Choosing a link** (`chooseLinks`, `models/core/domain/subscriptions/choose-link.ts`). Before a run,
 each link in order is passed over, named on the step, when:
@@ -159,7 +160,7 @@ Every harness has exactly these, and nothing else.
 | # | Part | Where |
 |---|---|---|
 | 1 | **Id** — the closed set, written once | `harnessIdSchema` in `packages/api-schemas/src/agent-execution/agent.ts`; `HarnessId` in core is inferred from it |
-| 2 | **Declaration** — modes, efforts, authModes, modelApis, usdMetered, family, readOnly, concurrencyNote, displayName | `CAPABILITIES` in `apps/api/src/agent-execution/core/domain/execution-profile.ts` |
+| 2 | **Declaration** — modes, efforts, fast, authModes, modelApis, usdMetered, family, readOnly, concurrencyNote, displayName | `CAPABILITIES` in `apps/api/src/agent-execution/core/domain/execution-profile.ts` |
 | 3 | **Catalog entries** — its legal profiles | `apps/api/src/agent-execution/core/domain/profile-catalog.ts` |
 | 4 | **Runtime** — a pinned package, when it ships one | `harness-runtimes/<id>/` |
 | 5 | **Adapter** — a launch profile (ACP) or SDK adapters (Claude Code), plus a user-session launcher | `apps/api/src/agent-execution/infrastructure/agents/harnesses/<folder>/` (`claude-code/`, `dsh/`, `codex/`, `grok/`) |
@@ -203,7 +204,7 @@ What the wire gives and what the profile is left to say:
 | resume after idle reclaim | `session/load` or `session/resume`, whichever the harness declares | which |
 | permission asks to the UI | `session/request_permission` | — |
 | Rogo's tools in the loop | `mcpServers` → the loopback MCP host: the session's own server, and in a hosted conversation one more per mounted Rogo toolset (`rogo-cr`, `rogo-work`, `rogo`, `rogo-ops`), each with its own token | a `mcpInConfig` profile (Codex) refuses a hosted session with toolsets |
-| model, effort | `session/set_config_option`, where advertised | which option ids |
+| model, effort, fast | `session/set_config_option`, where advertised | which option ids |
 | permissionMode, tools, systemPromptAppend, settingSources | no field | a flag, env, a patch, or a file in the run's temp dir |
 | maxTurns | Rogo counts `tool_call` updates and cancels at the cap — the harness's `turnCapUnit` is `tool_calls`, so the cap is `harnesses.headless.maxToolCalls` (headless) or `sessions.maxToolCalls` (hosted) | — |
 | usage, cost | `usage_update` where sent; otherwise "not priced" | — |

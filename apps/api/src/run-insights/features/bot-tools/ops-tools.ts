@@ -256,6 +256,7 @@ async function agentsList(
       subscriptionFallbacks: [...(agent.subscriptionFallbacks ?? [])],
       mode: agent.mode,
       effort: agent.effort,
+      fast: agent.fast ?? false,
       // The cap its runs are held to at global scope, and the setting it comes from (3.3).
       ...capOf(agent),
       isActive: agent.isActive,

@@ -223,6 +223,22 @@ describe('a chained run that fails over', () => {
     expect((await store.get('codex'))?.leases).toEqual([]);
   });
 
+  it('carries the agent’s fast setting onto the link it falls over to', async () => {
+    const behaviour = {
+      claude_code: () => Promise.reject(exhausted('claude-sonnet-5-5')),
+      codex: () => Promise.resolve(result('gpt-6.1-sol')),
+    };
+    const fast = await rig(behaviour);
+    await fast.gate.run(params({ fast: true }));
+    expect(fast.calls.map((c) => [c.harness, c.params.fast])).toEqual([
+      ['claude_code', true],
+      ['codex', true],
+    ]);
+    const standard = await rig(behaviour);
+    await standard.gate.run(params());
+    expect(standard.calls[1]?.params).not.toHaveProperty('fast');
+  });
+
   it('moves along the whole chain, and a read-only run never touches the workspace', async () => {
     const restore = vi.fn(() => Promise.resolve());
     const { calls, gate } = await rig({
@@ -501,7 +517,7 @@ it('rechecks durable acceptance after filing the failed attempt and before resto
 describe('each link’s turn cap, from the run’s caps', () => {
   const CODEX = 'headless-codex-gpt-6-1-sol';
   const GROK = 'headless-grok-4-6';
-  const CLAUDE = 'headless-claude-opus-5-5';
+  const CLAUDE = 'headless-claude-opus-5-6';
   const caps = { ...defaultHeadlessRunCaps(), maxTurns: 7, maxToolCalls: 50 };
 
   it('a link with no cap of its own reads the setting in its own harness’s unit, and names it', () => {

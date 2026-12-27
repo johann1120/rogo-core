@@ -468,6 +468,7 @@ export async function factAttemptsIn(
           model: true,
           mode: true,
           effort: true,
+          fast: true,
           modelEntry: AGENT_ENTRY_SELECT,
         },
       },

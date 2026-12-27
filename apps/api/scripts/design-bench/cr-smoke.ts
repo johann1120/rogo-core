@@ -11,7 +11,6 @@ import { sampleAssessment } from './sample-assessment.js';
 import type { Api } from './stack.js';
 
 interface Fixture {
-  name: string;
   url: string;
   clonePath: string;
   verify(crNumber: number): Promise<string>;
@@ -47,14 +46,16 @@ interface Assignment {
 
 const SHYFOX_CLIENT_ID = '00000000-0000-4000-8000-000000000101';
 
-async function shyfoxCustomer(api: Api, signal: AbortSignal): Promise<string> {
-  const { data } = await api<{ data: { id: string; name: string }[] }>(
-    `/clients/${SHYFOX_CLIENT_ID}/customers`,
-    { signal },
-  );
-  const customer = data.find((row) => row.name === 'shyfox');
-  if (!customer) throw new Error('The shyfox customer is missing');
-  return customer.id;
+async function testProject(api: Api, signal: AbortSignal): Promise<string> {
+  const child = async (route: string, name: string) => {
+    const { data } = await api<{ data: { id: string; name: string }[] }>(route, { signal });
+    const row = data.find((entry) => entry.name === name);
+    if (!row) throw new Error(`Missing ${name} at ${route}`);
+    return row.id;
+  };
+  const customerId = await child(`/clients/${SHYFOX_CLIENT_ID}/customers`, 'shyfox');
+  const productId = await child(`/customers/${customerId}/products`, 'rogo-mvp-test');
+  return child(`/products/${productId}/projects`, 'rogo-mvp-test');
 }
 
 async function verifyAssignments(api: Api, repositoryId: string, signal: AbortSignal) {
@@ -210,11 +211,7 @@ export async function runCrSmoke(
   let stage = 'fixture';
   try {
     signal.throwIfAborted();
-    const name = fixture.name;
-    const customerId = await shyfoxCustomer(api, signal);
-    const productId = await create('/products', { name, customerId });
-    cleanup.push(() => remove(`/products/${productId}`));
-    const projectId = await create('/projects', { name, productId });
+    const projectId = await testProject(api, signal);
     const repositoryId = await create('/repositories', {
       name: 'sample-repo',
       projectId,
@@ -222,6 +219,7 @@ export async function runCrSmoke(
       clonePath: fixture.clonePath,
       defaultBranch: 'develop',
     });
+    cleanup.push(() => remove(`/repositories/${repositoryId}`));
     await verifyAssignments(api, repositoryId, signal);
     stage = 'create';
     const assessment = submitAssessmentSchema.parse(sampleAssessment);

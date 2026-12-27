@@ -31,6 +31,7 @@ export interface LaunchRun {
   readonly route: ModelRoute | null;
   readonly contextWindow: number | null;
   readonly effort: Effort | null;
+  readonly fast?: boolean;
   readonly permissionMode: 'default' | 'acceptEdits' | 'plan' | 'bypassPermissions';
   readonly authMode: 'subscription' | 'api_key' | 'none';
   // `[]` means the workspace's own instructions (AGENTS.md, CLAUDE.md) are

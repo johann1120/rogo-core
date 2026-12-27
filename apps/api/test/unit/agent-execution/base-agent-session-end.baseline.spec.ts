@@ -330,7 +330,7 @@ describe('baseline 0.3 — BaseAgent session end on success', () => {
 // ADDED by CR-17 (D4): the row keeps how its link reached the model from the moment it opens, and
 // the cached share of its input from whatever usage the run reported.
 describe('CR-17 — the auth mode and the cached count on the session row', () => {
-  const subscribed = agentConfigFromProfile('headless-claude-opus-5-5', {
+  const subscribed = agentConfigFromProfile('headless-claude-opus-5-6', {
     id: 'agent-2',
     name: 'agent-2',
     type: 'model',
@@ -426,7 +426,7 @@ describe('CR-17 — the auth mode and the cached count on the session row', () =
     await stampSessionLink('session-1', {
       index: 0,
       harness: 'claude_code',
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       authMode: 'subscription',
     });
     await stampSessionLink('session-1', {

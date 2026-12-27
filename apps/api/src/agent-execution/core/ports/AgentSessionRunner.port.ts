@@ -127,6 +127,7 @@ export interface AgentSessionParams {
   // so changing it mid-conversation invalidates the prompt cache, and an
   // interactive session is exactly the long conversation that cache is for.
   effort?: Effort;
+  fast?: boolean;
   // Provider session id to resume (crash / idle-reclaim survival, §10).
   resume?: string;
   // Resume `resume` as a FORK: the transcript copied to a new provider session, the original

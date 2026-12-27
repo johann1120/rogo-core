@@ -5,7 +5,7 @@ import type {
   HarnessCapabilitiesDto,
   Provider,
 } from '@rogo/api-schemas';
-import { budgetWords, runLine } from '@/agent-execution/lib/agents';
+import { budgetWords, fastUse, runLine } from '@/agent-execution/lib/agents';
 import { AdminPage } from '@/shared/components/admin/AdminPage';
 import { Pill } from '@/shared/components/ui/pill';
 import { serverFetch } from '@/shared/lib/serverFetch';
@@ -14,6 +14,7 @@ import { createAgentAction } from './actions';
 import { DeleteAgentButton } from './DeleteAgentButton';
 import { EffortCell } from './EffortCell';
 import { fallbackLine } from './entries';
+import { FastCell } from './FastCell';
 import { TurnCapNote } from './TurnCapNote';
 
 interface ListEnvelope<T> {
@@ -86,6 +87,7 @@ export default async function AgentsPage() {
               <th>Harness</th>
               <th>Model</th>
               <th>Effort</th>
+              <th>Fast</th>
               <th>Used by</th>
               <th />
             </tr>
@@ -121,6 +123,17 @@ export default async function AgentsPage() {
                       levels={
                         agent.modelEntryId ? levelsByEntry.get(agent.modelEntryId) : undefined
                       }
+                    />
+                  </td>
+                  <td className="pr-4">
+                    <FastCell
+                      agent={agent}
+                      use={fastUse(
+                        agent.harness,
+                        agent.subscriptionFallbacks ?? [],
+                        profilesRes.data,
+                        harnessesRes.data,
+                      )}
                     />
                   </td>
                   <td className="pr-4 tabular-nums">

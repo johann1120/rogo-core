@@ -101,6 +101,7 @@ export const agentSchema = z.object({
   // (`claude-session-system-sonnet-5-high`). null = send none and let the harness
   // use its own default.
   effort: effortSchema.nullable(),
+  fast: z.boolean().optional(),
   // The turn cap the agent's runs are held to at global scope, in its setting's unit (model turns
   // or tool calls): the row owns none, so it is read from `maxTurnsSetting`
   // (_plans/agent-run-caps-as-settings.md, 3.3). A change request or a customer or repository
@@ -155,6 +156,7 @@ export const harnessCapabilitiesSchema = z.object({
   displayName: z.string(),
   modes: z.array(z.enum(['auto_session', 'user_session', 'headless'])),
   efforts: z.array(effortSchema),
+  fast: z.boolean(),
   authModes: z.array(z.enum(['subscription', 'api_key', 'none'])),
   usdMetered: z.boolean(),
   // The wires the harness drives (D6) — empty for one that reaches its model
@@ -174,6 +176,7 @@ export const agentNamePreviewQuerySchema = z.object({
   type: agentTypeSchema,
   profile: z.string().min(1),
   effort: effortSchema.optional(),
+  fast: z.stringbool().optional(),
   modelEntryId: z.uuid().optional(),
   // The subscription chain, JSON-encoded (a GET carries no body): a list of
   // `{profile, effort}` (subscription-fallback D4).
@@ -193,6 +196,7 @@ export const createAgentBodySchema = z.object({
   // carries. Omitted = take the profile's; explicit `null` = run with none.
   // Refused by the API when the profile's harness cannot express it.
   effort: effortSchema.nullish(),
+  fast: z.boolean().optional(),
   configuration: z.record(z.string(), z.unknown()).optional(),
   isActive: z.boolean().optional(),
 });
@@ -202,6 +206,7 @@ export const updateAgentBodySchema = z.object({
   description: z.string().max(2000).nullish(),
   type: agentTypeSchema.optional(),
   effort: effortSchema.nullish(),
+  fast: z.boolean().optional(),
   configuration: z.record(z.string(), z.unknown()).optional(),
   isActive: z.boolean().optional(),
 });

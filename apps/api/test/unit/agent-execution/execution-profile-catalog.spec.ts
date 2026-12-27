@@ -158,8 +158,8 @@ describe('shipped catalog', () => {
   // The Ask chain's two profiles declare their windows: with none, the Ask evidence
   // budget assumed 128 000 tokens and refused every prod change_impact ask as
   // context_limit (2026-11-23/24).
-  it('declares the windows of the headless Opus 5.5 and GPT-6.1 Sol profiles', () => {
-    expect(executionProfile('headless-claude-opus-5-5').contextWindow).toBe(1_000_000);
+  it('declares the windows of the headless Opus 5.6 and GPT-6.1 Sol profiles', () => {
+    expect(executionProfile('headless-claude-opus-5-6').contextWindow).toBe(1_000_000);
     expect(executionProfile('headless-codex-gpt-6-1-sol').contextWindow).toBe(475_000);
   });
 
@@ -224,9 +224,9 @@ describe('shipped catalog', () => {
     expect(nameOf(reviewer)).not.toBe(nameOf(producer));
   });
 
-  // Sonnet 5.5 and Opus 5.5 are offered in every mode Claude Code runs.
-  it('offers Sonnet 5.5 and Opus 5.5 in every Claude mode', () => {
-    for (const model of ['claude-sonnet-5-5', 'claude-opus-5-5']) {
+  // Sonnet 5.5 and Opus 5.6 are offered in every mode Claude Code runs.
+  it('offers Sonnet 5.5 and Opus 5.6 in every Claude mode', () => {
+    for (const model of ['claude-sonnet-5-5', 'claude-opus-5-6']) {
       const modes = allExecutionProfiles()
         .filter((p) => p.harness === 'claude_code' && p.model === model)
         .map((p) => p.mode);

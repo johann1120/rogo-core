@@ -64,6 +64,7 @@ describe('mapAgentToConfig', () => {
       fallbackEntryIds: [],
       subscriptionFallbacks: [],
       effort: null,
+      fast: false,
       // A row carries no turn cap and is never fixed-purpose, so its config has none: the run
       // reads the harness's setting (_plans/agent-run-caps-as-settings.md 3.2).
       maxTurns: null,

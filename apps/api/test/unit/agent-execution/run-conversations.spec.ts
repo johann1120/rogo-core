@@ -220,7 +220,7 @@ describe('a conversation about runs', () => {
   it('opens a read-only hosted session on the conversation agent, relayed', async () => {
     const { conversation } = await opened();
     expect(runner.opened[0]).toMatchObject({
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       authMode: 'subscription',
       tools: ['Read', 'Grep', 'Glob'],
       sessionTools: { serverName: 'run_record' },

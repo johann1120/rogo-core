@@ -40,6 +40,7 @@ export function requestFingerprint(p: RunParams) {
     settings: hash({
       model: p.model,
       effort: p.effort,
+      fast: p.fast,
       auth: p.authMode,
       turns: p.maxTurns,
       budget: p.maxBudgetUsd,

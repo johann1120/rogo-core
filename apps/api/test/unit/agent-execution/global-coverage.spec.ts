@@ -191,7 +191,7 @@ describe('globalDefaultPolicy', () => {
       ),
     ).toMatchInlineSnapshot(`
       [
-        "design_triage → gptFast",
+        "design_triage → gptChain",
         "solution_architect → claudeChain",
         "design_review_l1 → gptChain",
         "design_review_l2 → gptChain",
@@ -201,7 +201,7 @@ describe('globalDefaultPolicy', () => {
         "detailed_design_review_l2 → gptChain",
         "detailed_design_review_l3 → gptChain",
         "test_determination → gptChain",
-        "planning_triage → gptFast",
+        "planning_triage → gptChain",
         "release_planner → gptChain",
         "plan_review_l1 → gptChain",
         "plan_review_l2 → gptChain",
@@ -225,8 +225,8 @@ describe('globalDefaultPolicy', () => {
         "run_conversation → runConversation",
         "target_chat → runConversation",
         "merge_resolution → gptChain",
-        "ask_judge → gptFast",
-        "ask → gptFast",
+        "ask_judge → gptChain",
+        "ask → gptChain",
         "assist → runConversation",
         "claim_verifier → gptChain",
         "intake_needs → claudeChain",

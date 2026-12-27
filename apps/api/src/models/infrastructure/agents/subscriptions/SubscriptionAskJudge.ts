@@ -22,7 +22,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import type { Logger } from 'pino';
-
 import type {
   AgentConfig,
   HeadlessRunCaps,
@@ -30,6 +29,7 @@ import type {
 import type { HarnessId } from '../../../../agent-execution/core/domain/execution-profile.js';
 import { agentConfigForAssignment } from '../../../../agent-execution/core/domain/mapAgentToConfig.js';
 import { effectiveMaxTurns } from '../../../../agent-execution/core/domain/run-caps.js';
+import { fastForRun } from '../../../../agent-execution/core/domain/run-effort.js';
 import type {
   IHeadlessAgentRunner,
   SubscriptionRunLink,
@@ -247,6 +247,7 @@ export class SubscriptionAskJudge implements IAskJudge {
         // A judge (claude-api-key-per-use, 3.4): on ANTHROPIC_API_KEY when `apiKeyFor` lists it.
         apiKeyUse: 'judges',
         ...(config.effort !== null && { effort: config.effort }),
+        ...fastForRun(config),
         ...(config.maxTurns !== null && { maxTurns: config.maxTurns }),
         // No built-in tools and no project settings: the answer comes from the prompt and, where
         // they are mounted, the read-only facts.

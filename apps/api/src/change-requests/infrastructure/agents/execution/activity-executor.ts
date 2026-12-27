@@ -72,6 +72,7 @@ import {
   effectiveMaxTurns,
   maxTurnsSettingOf,
 } from '../../../../agent-execution/core/domain/run-caps.js';
+import { fastRan } from '../../../../agent-execution/core/domain/run-effort.js';
 import {
   type RoundSessions,
   type SessionSeat,
@@ -1291,6 +1292,7 @@ export class ActivityExecutor implements IActivityExecutor {
         model,
         provider,
         effort: agentConfig.effort,
+        ...fastRan(agentConfig, agentConfig.harness),
         authMode: agentConfig.authMode,
         // The ceilings, so "was this run cut short by its own cap" is a query
         // rather than a guess — the first question when a step returns thin.
@@ -1863,6 +1865,7 @@ function executionOf(
     harness: config.harness,
     model: config.model,
     effort: config.effort,
+    ...fastRan(config, config.harness),
     // The lineage that runs (subscription-fallback D9), and the main link: a
     // chained run that moves on rewrites both after it ran.
     family,
@@ -1886,6 +1889,7 @@ function logAgentResolved(
       harness: config.harness,
       model: config.model,
       effort: config.effort,
+      ...fastRan(config, config.harness),
       family: agent.family,
       caps: context.caps ?? null,
       maxBudgetUsd: config.maxBudgetUsd,

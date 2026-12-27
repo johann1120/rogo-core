@@ -164,6 +164,7 @@ export function mapAgent(row: {
   model: string | null;
   mode: string | null;
   effort: string | null;
+  fast?: boolean;
   maxBudgetUsd: unknown;
   taskBudgetTokens: number | null;
   permissionMode: string | null;
@@ -202,6 +203,7 @@ export function mapAgent(row: {
     disabledReason: disabledReasonOf(row.modelEntry),
     mode: row.mode as Mode | null,
     effort: row.effort as Effort | null,
+    fast: row.fast ?? false,
     maxBudgetUsd: row.maxBudgetUsd === null ? null : Number(row.maxBudgetUsd),
     taskBudgetTokens: row.taskBudgetTokens,
     permissionMode: row.permissionMode,

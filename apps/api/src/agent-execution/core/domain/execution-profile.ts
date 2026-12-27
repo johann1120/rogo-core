@@ -190,6 +190,7 @@ export interface HarnessCapabilities {
   // may name `maxBudgetUsd` only when it can: a ceiling nothing measures is a
   // promise nobody keeps, and the catalog refuses it at load.
   readonly usdMetered: boolean;
+  readonly fast: boolean;
   // The unit a run's runaway stop counts on this harness — which turn-cap setting it reads
   // (_plans/agent-run-caps-as-settings.md, 1.2): `model_turns` (`harnesses.headless.maxTurns`,
   // `sessions.maxTurns`) where the harness counts model turns, `tool_calls`
@@ -264,6 +265,7 @@ const CAPABILITIES: readonly HarnessCapabilities[] = Object.freeze<HarnessCapabi
     modelApis: Object.freeze([] as const),
     settingsModes: Object.freeze([] as const),
     usdMetered: true,
+    fast: false,
     turnCapUnit: 'model_turns',
     restrictedSessionTools: true,
     family: 'anthropic',
@@ -308,6 +310,7 @@ const CAPABILITIES: readonly HarnessCapabilities[] = Object.freeze<HarnessCapabi
     // `run.yml` for it, so no setting reaches its requests.
     settingsModes: Object.freeze(['headless', 'auto_session'] as const),
     usdMetered: false,
+    fast: false,
     turnCapUnit: 'tool_calls',
     restrictedSessionTools: true,
     family: null,
@@ -346,6 +349,7 @@ const CAPABILITIES: readonly HarnessCapabilities[] = Object.freeze<HarnessCapabi
     settingsModes: Object.freeze([] as const),
     // A plan's quota, not dollars.
     usdMetered: false,
+    fast: true,
     turnCapUnit: 'tool_calls',
     restrictedSessionTools: true,
     family: 'openai',
@@ -383,6 +387,7 @@ const CAPABILITIES: readonly HarnessCapabilities[] = Object.freeze<HarnessCapabi
     modelApis: Object.freeze([] as const),
     settingsModes: Object.freeze([] as const),
     usdMetered: false,
+    fast: false,
     turnCapUnit: 'tool_calls',
     restrictedSessionTools: true,
     family: 'xai',
@@ -412,6 +417,7 @@ const CAPABILITIES: readonly HarnessCapabilities[] = Object.freeze<HarnessCapabi
     modelApis: Object.freeze([] as const),
     settingsModes: Object.freeze([] as const),
     usdMetered: false,
+    fast: false,
     turnCapUnit: null,
     restrictedSessionTools: false,
     family: null,

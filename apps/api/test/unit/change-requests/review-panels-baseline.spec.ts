@@ -86,8 +86,8 @@ const RECORD_ID = 'a0000000-0000-4000-8000-0000000000a1';
 // The seeded agents the runs below use, by id (prisma/seed-agents.ts).
 // The seed holds one Anthropic headless agent (Opus ⇄ Sol, operator directive 2026-10-19): the
 // reviewer is a test-only twin of it under its own id, so producer and reviewer stay two agents.
-const REVIEWER = '00000000-0000-4000-8000-0000000000f2'; // twin of headless-claude-opus-5-5
-const CLAUDE_PRODUCER = '00000000-0000-4000-8000-000000000048'; // headless-claude-opus-5-5
+const REVIEWER = '00000000-0000-4000-8000-0000000000f2'; // twin of headless-claude-opus-5-6
+const CLAUDE_PRODUCER = '00000000-0000-4000-8000-000000000048'; // headless-claude-opus-5-6
 const GPT_PRODUCER = '00000000-0000-4000-8000-000000000049'; // headless-codex-gpt-6-1-sol
 const TWIN_OF: ReadonlyMap<string, string> = new Map([[REVIEWER, CLAUDE_PRODUCER]]);
 
@@ -384,7 +384,7 @@ describe('(e) producerFromRecord, through the executor', () => {
       record: execution({
         agentId: GPT_PRODUCER,
         harness: 'claude_code',
-        model: 'claude-opus-5-5',
+        model: 'claude-opus-5-6',
         family: 'anthropic',
         link: 1,
       }),

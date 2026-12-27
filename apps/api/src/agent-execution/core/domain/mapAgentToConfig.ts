@@ -28,6 +28,7 @@ export function mapAgentToConfig(agent: Agent): AgentConfig {
     fallbackEntryIds: agent.fallbackEntryIds ?? [],
     subscriptionFallbacks: agent.subscriptionFallbacks ?? [],
     effort: agent.effort,
+    fast: agent.fast ?? false,
     // An agent row carries no turn cap (_plans/agent-run-caps-as-settings.md, 3.2): a row is never
     // fixed-purpose, so its run takes the harness's setting (`effectiveMaxTurns`).
     maxTurns: null,

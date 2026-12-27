@@ -186,6 +186,7 @@ export function launchRunFor(
     | 'model'
     | 'contextWindow'
     | 'effort'
+    | 'fast'
     | 'permissionMode'
     | 'authMode'
     | 'settingSources'
@@ -203,6 +204,7 @@ export function launchRunFor(
     mcp,
     contextWindow: params.contextWindow ?? null,
     effort: params.effort ?? null,
+    fast: params.fast ?? false,
     permissionMode: params.permissionMode,
     authMode: params.authMode,
     settingSources: params.settingSources ?? ['project'],

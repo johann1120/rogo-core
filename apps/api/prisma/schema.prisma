@@ -238,6 +238,7 @@ model Agent {
   model                 String?  @db.VarChar(255)
   mode                  String?  @db.VarChar(50) // headless | auto_session | user_session
   effort                String?  @db.VarChar(20)
+  fast                  Boolean  @default(false)
   maxBudgetUsd          Decimal? @map("max_budget_usd") @db.Decimal(10, 2)
   taskBudgetTokens      Int?     @map("task_budget_tokens")
   permissionMode        String?  @map("permission_mode") @db.VarChar(50)

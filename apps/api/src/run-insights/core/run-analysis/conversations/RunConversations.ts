@@ -13,10 +13,10 @@
 // follow-up it answers.
 
 import { randomUUID } from 'node:crypto';
-
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import type { Logger } from 'pino';
 import { agentConfigForAssignment } from '../../../../agent-execution/core/domain/mapAgentToConfig.js';
+import { fastForRun } from '../../../../agent-execution/core/domain/run-effort.js';
 import {
   sessionCapScope,
   sessionTurnCapAt,
@@ -439,6 +439,7 @@ export class RunConversations {
           settingSources: [],
           ...(maxTurns !== null && { maxTurns }),
           ...(config.effort !== null && { effort: config.effort }),
+          ...fastForRun(config),
         },
         mounted,
       ),

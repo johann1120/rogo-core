@@ -477,7 +477,7 @@ describe('a member run (3.2)', () => {
       agentId: REVIEWER,
       mode: 'headless',
       harness: 'claude_code',
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       effort: 'medium',
       family: 'anthropic',
       link: 0,

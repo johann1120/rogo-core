@@ -55,7 +55,7 @@ import type {
 import type { ProfileAuthMode } from '../../core/domain/execution-profile.js';
 import { harnessCapabilities } from '../../core/domain/execution-profile.js';
 import { effectiveMaxTurns, maxTurnsSettingOf } from '../../core/domain/run-caps.js';
-import { effortForRun } from '../../core/domain/run-effort.js';
+import { effortForRun, fastForRun, fastRan } from '../../core/domain/run-effort.js';
 import type {
   IHeadlessAgentRunner,
   RunDecisionContext,
@@ -230,6 +230,7 @@ export class ClaudeCodeHeadlessAgent extends BaseAgent {
         harness: ran.harness,
         model: ran.model,
         effort: ran.effort ?? null,
+        ...fastRan(this.config, ran.harness),
         family: ran.family,
         link: ran.link,
       })
@@ -346,6 +347,7 @@ export class ClaudeCodeHeadlessAgent extends BaseAgent {
         settingSources,
         tools,
         effort,
+        ...fastForRun(this.config),
       }),
       12,
     )}`;
@@ -362,6 +364,7 @@ export class ClaudeCodeHeadlessAgent extends BaseAgent {
       maxTurns,
       maxTurnsSetting: maxTurnsSettingOf(this.config),
       ...(effort !== undefined && { effort }),
+      ...fastForRun(this.config),
       ...(maxBudgetUsd !== undefined && { maxBudgetUsd }),
       ...(taskBudgetTokens !== undefined && { taskBudgetTokens }),
       ...(permissionMode !== undefined && { permissionMode }),

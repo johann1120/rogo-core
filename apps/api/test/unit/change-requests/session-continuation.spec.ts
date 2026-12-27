@@ -157,7 +157,7 @@ describe('the shared core: carrying a stepped-in session on', () => {
   it('01’s match failing starts fresh: its own prompt and the fresh section, resumed false', async () => {
     const runner = new FakeClaudeCodeRunner();
     await steppedInRun(runner);
-    const other: AgentConfig = agentConfigFromProfile('headless-claude-opus-5-5', {
+    const other: AgentConfig = agentConfigFromProfile('headless-claude-opus-5-6', {
       id: '00000000-0000-4000-8000-000000000012',
       name: 'designer-opus',
       type: 'model',

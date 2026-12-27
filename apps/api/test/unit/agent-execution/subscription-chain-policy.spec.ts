@@ -4,7 +4,6 @@ import { SEED_AGENTS, SEED_MODEL_ENTRIES, seedAgentFields } from '../../../prism
 import { subscriptionLinkFamilies } from '../../../src/agent-execution/core/assignments/family-rule.js';
 import {
   CATALOG_AGENT_IDS,
-  FAST_STEPS,
   HEADLESS_ACTIVITIES,
 } from '../../../src/agent-execution/core/assignments/global-default-policy.js';
 import {
@@ -72,7 +71,6 @@ function withLinks(id: string): AgentWithLinkFamilies {
 
 const OPUS = CATALOG_AGENT_IDS.claudeChain;
 const SOL = CATALOG_AGENT_IDS.gptChain;
-const FAST = CATALOG_AGENT_IDS.gptFast;
 
 const EVERY_LEVEL = subscriptionChainAssignments().filter(
   (row) => row.assuranceLevel === undefined,
@@ -127,7 +125,7 @@ function producerOf(review: string): string {
 
 function expectedOf(type: string): string {
   if (ON_OPUS.has(type)) return OPUS;
-  return FAST_STEPS.has(type) ? FAST : SOL;
+  return SOL;
 }
 
 describe('the subscription assignment table', () => {
@@ -140,7 +138,7 @@ describe('the subscription assignment table', () => {
   });
 
   it('names each activity once, every agent one of the chained agents', () => {
-    expect([...SUBSCRIPTION_CHAIN_AGENT_IDS]).toEqual([OPUS, SOL, FAST]);
+    expect([...SUBSCRIPTION_CHAIN_AGENT_IDS]).toEqual([OPUS, SOL]);
     const types = rows.map((row) => row.activityType);
     expect(new Set(types).size).toBe(types.length);
     for (const row of rows) {
@@ -255,7 +253,7 @@ describe('the chained agents, as seeded', () => {
   const seeds = SUBSCRIPTION_CHAIN_AGENT_IDS.map((id) => seedOf(id));
 
   it('are two families, each a chain the agents API would accept', () => {
-    expect(seeds.map((s) => s.family)).toEqual(['anthropic', 'openai', 'openai']);
+    expect(seeds.map((s) => s.family)).toEqual(['anthropic', 'openai']);
     for (const seed of seeds) {
       const fields = seedAgentFields(seed);
       const refusal = chainRefusal(
@@ -272,28 +270,22 @@ describe('the chained agents, as seeded', () => {
     }
   });
 
-  it('fall back to each other at medium; the fast agent is GPT-6.3 Astra at low', () => {
-    const [opus, sol, fast] = seeds.map((seed) => seedAgentFields(seed));
+  it('fall back to each other at medium', () => {
+    const [opus, sol] = seeds.map((seed) => seedAgentFields(seed));
     expect([opus?.model, opus?.effort, opus?.subscriptionFallbacks]).toEqual([
-      'claude-opus-5-5',
+      'claude-opus-5-6',
       'medium',
       [{ profile: 'headless-codex-gpt-6-3-astra', effort: 'medium' }],
     ]);
     expect([sol?.model, sol?.effort, sol?.subscriptionFallbacks]).toEqual([
       'gpt-6.3-astra',
       'medium',
-      [{ profile: 'headless-claude-opus-5-5', effort: 'medium' }],
-    ]);
-    expect([fast?.model, fast?.effort, fast?.subscriptionFallbacks]).toEqual([
-      'gpt-6.3-astra',
-      'low',
-      [{ profile: 'headless-claude-opus-5-5', effort: 'medium' }],
+      [{ profile: 'headless-claude-opus-5-6', effort: 'medium' }],
     ]);
   });
 
   it('are named by model, effort and fallback link, and no two seeded agents share a name', () => {
-    expect(nameOf(SOL)).toBe('codex-headless-gpt-6-3-astra-medium+claude-opus-5-5-medium');
-    expect(nameOf(FAST)).toBe('codex-headless-gpt-6-3-astra-low+claude-opus-5-5-medium');
+    expect(nameOf(SOL)).toBe('codex-headless-gpt-6-3-astra-medium+claude-opus-5-6-medium');
     // The agents API refuses a row whose name another row computes; no two
     // seeded agents may compute the same one.
     const names = SEED_AGENTS.map((seed) => seedName(seed));

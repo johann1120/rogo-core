@@ -64,7 +64,7 @@ function agent(over: Partial<Agent> = {}): Agent {
     harness: 'codex',
     model: 'gpt-6.1-sol',
     subscriptionFallbacks: [
-      { profile: 'headless-claude-opus-5-5', effort: 'high' },
+      { profile: 'headless-claude-opus-5-6', effort: 'high' },
       { profile: 'headless-claude-sonnet-5-5', effort: 'high' },
       { profile: 'headless-claude-sonnet-5-5-review', effort: 'high' },
     ],
@@ -219,7 +219,7 @@ describe('SubscriptionAskJudge', () => {
     expect(params?.cwd).toMatch(/rogo-ask-judge-/);
     expect(params?.subscription?.slotWaitMs).toBe(0);
     expect(params?.subscription?.links?.map((link) => link.profile)).toEqual([
-      'headless-claude-opus-5-5',
+      'headless-claude-opus-5-6',
       'headless-claude-sonnet-5-5',
     ]);
     expect(params?.prompt).toContain('Which retry policy?');
@@ -337,7 +337,7 @@ describe('SubscriptionAskJudge', () => {
     for (const call of r.calls) {
       expect(call.subscription?.slotWaitMs).toBe(17);
       expect(call.subscription?.links?.map((link) => link.profile)).toEqual([
-        'headless-claude-opus-5-5',
+        'headless-claude-opus-5-6',
       ]);
     }
   });

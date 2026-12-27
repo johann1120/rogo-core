@@ -72,6 +72,21 @@ describe('computeAgentName', () => {
     );
   });
 
+  it('says fast after the effort, and nothing when the agent runs at the standard speed', () => {
+    const codex = {
+      type: 'model',
+      harness: 'codex',
+      mode: 'headless',
+      model: 'gpt-6.3-astra',
+      effort: 'medium',
+    };
+    expect(computeAgentName({ ...codex, fast: true })).toBe(
+      'codex-headless-gpt-6-3-astra-medium-fast',
+    );
+    expect(computeAgentName({ ...codex, fast: false })).toBe('codex-headless-gpt-6-3-astra-medium');
+    expect(computeAgentName(codex)).toBe('codex-headless-gpt-6-3-astra-medium');
+  });
+
   it('the three kinds that run no model are named after their type', () => {
     const noModel = { harness: 'none', model: null, mode: null, effort: null };
     expect(computeAgentName({ ...noModel, type: 'human' })).toBe('human');

@@ -8,6 +8,7 @@ import { scrubSecretsInValue } from '../../../../agent-execution/core/domain/age
 import { harnessCapabilities } from '../../../../agent-execution/core/domain/execution-profile.js';
 import { agentConfigForAssignment } from '../../../../agent-execution/core/domain/mapAgentToConfig.js';
 import { effectiveMaxTurns } from '../../../../agent-execution/core/domain/run-caps.js';
+import { fastForRun } from '../../../../agent-execution/core/domain/run-effort.js';
 import { getHeadlessRunner } from '../../../../agent-execution/core/ports/HeadlessAgentRunner.port.js';
 import { responseLimitOf } from '../../../../agent-execution/core/ports/session-tool-pager.js';
 import {
@@ -165,6 +166,7 @@ export async function gatherExperiments(
         authMode,
         apiKeyUse: 'judges',
         ...(config.effort !== null && { effort: config.effort }),
+        ...fastForRun(config),
         ...(maxTurns !== null && { maxTurns }),
         ...(config.maxBudgetUsd !== null && { maxBudgetUsd: config.maxBudgetUsd }),
         ...(config.taskBudgetTokens !== null && { taskBudgetTokens: config.taskBudgetTokens }),

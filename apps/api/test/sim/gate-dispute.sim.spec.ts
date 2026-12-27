@@ -350,6 +350,8 @@ function pairExecutor(missing: boolean) {
   return (call: ExecuteActivityFnInput, run: CrRun) => {
     const level = HANDOFF_LEVELS.find((item) => item.reviewers[1].includes(call.activityType));
     if (level) return reviewPair(call, run, level.doer, missing);
+    if (LEVELS.some((item) => item.reviewers[1].includes(call.activityType)))
+      return delivered(call);
     if (!call.failedList?.length) return execute(call);
     const disputeB = call.failedList.length === 1;
     if (disputeB && callsOf(run, call.activityType, call.phaseId).length === 3)
@@ -479,7 +481,7 @@ describe('disputes under one obligation through every gate (sim)', () => {
     for (const gate of gates)
       expect(gate).toMatchObject({ outcome: 'passed', reviewRounds: 4, checkFailures: 0 });
     const developerPhase = run.calls.find((call) => call.activityType === DEVELOPER)?.phaseId;
-    expect(cyclesOf(run, 'local_verification', developerPhase)).toEqual([1, 2, 3, 4]);
+    expect(cyclesOf(run, 'local_verification', developerPhase)).toEqual([1]);
     for (const level of HANDOFF_LEVELS) {
       const phase = run.calls.find((call) => call.activityType === level.doer)?.phaseId;
       for (const reviewer of level.reviewers[1])

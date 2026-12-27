@@ -47,6 +47,7 @@ export interface Agent {
   disabledReason?: string | null;
   mode: Mode | null;
   effort: Effort | null;
+  fast?: boolean;
   maxBudgetUsd: number | null;
   taskBudgetTokens: number | null;
   permissionMode: string | null;

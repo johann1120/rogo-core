@@ -137,6 +137,11 @@ describe('runLine', () => {
     });
   });
 
+  it('says fast beside the effort when the agent runs fast', () => {
+    expect(runLine({ ...profile({ effort: 'medium' }), fast: true }).effort).toBe('medium fast');
+    expect(runLine({ ...profile({ effort: 'medium' }), fast: false }).effort).toBe('medium');
+  });
+
   it('effort is blank, not a placeholder, when the profile names none', () => {
     expect(runLine(profile({ effort: null })).effort).toBeNull();
   });

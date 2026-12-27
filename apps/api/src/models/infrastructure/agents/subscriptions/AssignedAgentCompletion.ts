@@ -1,5 +1,6 @@
 // Ask on the global `ask` assignment. Preparing a question pins its configuration and the
 // effective per-harness operator caps for both the substantive answer and its shape repair.
+
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
@@ -17,6 +18,7 @@ import {
 import { agentConfigForAssignment } from '../../../../agent-execution/core/domain/mapAgentToConfig.js';
 import { executionProfile } from '../../../../agent-execution/core/domain/profile-catalog.js';
 import type { TurnCapCaps } from '../../../../agent-execution/core/domain/run-caps.js';
+import { fastForRun } from '../../../../agent-execution/core/domain/run-effort.js';
 import type {
   IHeadlessAgentRunner,
   SubscriptionRunContext,
@@ -189,6 +191,7 @@ export class AssignedAgentCompletion implements IModelCompletion {
         model: config.model ?? '',
         authMode: config.authMode ?? 'subscription',
         ...(config.effort !== null && { effort: config.effort }),
+        ...fastForRun(config),
         ...this.evidenceBudgets(request, config),
         ...(maxTurns !== null && { maxTurns }),
         ...(request.executionBudget !== undefined &&

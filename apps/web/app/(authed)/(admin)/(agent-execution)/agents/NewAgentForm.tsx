@@ -16,7 +16,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import type { SyntheticEvent } from 'react';
 import { useState } from 'react';
-import { effortsFor, effortWord, readBudget, sessionKind } from '@/agent-execution/lib/agents';
+import {
+  effortsFor,
+  effortWord,
+  fastUse,
+  readBudget,
+  sessionKind,
+} from '@/agent-execution/lib/agents';
 import {
   type NamePreviewQuery,
   namePreviewParams,
@@ -24,6 +30,7 @@ import {
 } from '@/agent-execution/lib/agentsClient';
 import { wireWords } from '@/models/lib/providerWords';
 import { Button } from '@/shared/components/ui/button';
+import { Checkbox } from '@/shared/components/ui/checkbox';
 import { Field, FieldHint } from '@/shared/components/ui/field';
 import { Input } from '@/shared/components/ui/input';
 import { Label } from '@/shared/components/ui/label';
@@ -50,6 +57,7 @@ interface Picks {
   readonly kind: string;
   readonly model: string;
   readonly effort: string;
+  readonly fast: boolean;
   readonly fallbacks: readonly string[];
   readonly budget: string | null;
   // The subscription chain's fallbacks, in order (subscription-fallback D4).
@@ -137,12 +145,15 @@ function resolve(catalog: Catalog, picks: Picks) {
   const chosen = chosenEffort(efforts, picks.effort, template);
   // The subscription chain, on a headless agent of a subscription harness.
   const chain = chainState(template, picks.links, catalog.profiles, catalog.harnesses);
+  const fastOn = fastUse(picks.harness, chain.links, catalog.profiles, catalog.harnesses);
+  const fast = fastOn !== 'none' && picks.fast;
   const query: NamePreviewQuery | null =
     template === null || model === ''
       ? null
       : {
           profile: template.id,
           effort: chosen,
+          ...(fast && { fast }),
           ...(routed && { modelEntryId: model }),
           ...(chain.links.length > 0 && { subscriptionFallbacks: chain.links }),
         };
@@ -162,6 +173,8 @@ function resolve(catalog: Catalog, picks: Picks) {
     template,
     efforts,
     chosen,
+    fastOn,
+    fast,
     query,
     fallback,
     chain,
@@ -177,6 +190,7 @@ function settled(catalog: Catalog, picks: Picks): Picks {
   return {
     ...picks,
     effort: run.chosen ?? '',
+    fast: run.fast,
     fallbacks: run.fallback.chain.map((ref) => ref.entry.id),
     links: run.chain.links,
     // Hidden is cleared: shown again, it starts from the template's.
@@ -364,7 +378,16 @@ export function NewAgentForm({
   const [picks, setPicks] = useState<Picks>(() =>
     withHarness(
       catalog,
-      { harness: '', kind: '', model: '', effort: '', fallbacks: [], budget: null, links: [] },
+      {
+        harness: '',
+        kind: '',
+        model: '',
+        effort: '',
+        fast: false,
+        fallbacks: [],
+        budget: null,
+        links: [],
+      },
       harnessIds[0] ?? '',
     ),
   );
@@ -386,6 +409,7 @@ export function NewAgentForm({
         type: 'model',
         profile: run.query.profile,
         effort: run.chosen,
+        ...(run.fast && { fast: true }),
         ...(run.query.modelEntryId !== undefined && { modelEntryId: run.query.modelEntryId }),
         ...(run.fallback.chain.length > 0 && {
           fallbackEntryIds: run.fallback.chain.map((ref) => ref.entry.id),
@@ -521,6 +545,22 @@ export function NewAgentForm({
           {run.routed ? ' Only the levels the model takes.' : ''}
         </FieldHint>
       </Field>
+
+      {run.fastOn === 'none' ? null : (
+        <Field>
+          <Checkbox
+            checked={run.fast}
+            onCheckedChange={(fast) => {
+              setPicks({ ...picks, fast });
+            }}
+            label="Fast"
+          />
+          <FieldHint>
+            Faster answers that use more of the plan. Separate from effort. Part of the name.
+            {run.fastOn === 'fallback' ? ' Applies only when the run falls back to Codex.' : ''}
+          </FieldHint>
+        </Field>
+      )}
 
       <Field>
         <Label htmlFor="new-agent-description">Description</Label>

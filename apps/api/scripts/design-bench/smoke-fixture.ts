@@ -32,7 +32,6 @@ export async function smokeFixture(dataDir: string, sourceRoot: string) {
     });
     const base = await git('rev-parse', 'develop');
     return {
-      name,
       url: pathToFileURL(bare).href,
       clonePath: `${name}/sample/_repos/sample-repo`,
       dispose,

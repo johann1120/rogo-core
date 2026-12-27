@@ -4,8 +4,8 @@
   "description": "Design-bench scenario (_plans/design-review-rework/design-levels-adoption.md 0.3): a full-depth change whose design must handle a side effect — an outbound call to a mail provider that can fail, time out or be retried — so the design's error handling (the failure matrix, a must-hold case as a D-id), retry safety and how a failure is seen are all exercised, alongside a persisted-shape change and an API contract. Ledgerly gains a reminder for an overdue invoice: sent through a provider over HTTP with an idempotency key, recorded on the invoice, never sent twice in 24 hours, a failed send visible on the invoice. Not bigger than that: no scheduler, no new dependency, no CI change.",
   "targetRepo": "rogo-mvp-test",
   "headless": {
-    "producer": "claude-headless-opus-5-5-medium+codex-gpt-6-1-sol-medium",
-    "reviewer": "codex-headless-gpt-6-1-sol-medium+claude-opus-5-5-medium"
+    "producer": "claude-headless-opus-5-5-medium+codex-gpt-6-3-astra-medium",
+    "reviewer": "codex-headless-gpt-6-3-astra-medium+claude-opus-5-6-medium"
   },
   "assuranceLevelPin": 2,
   "repin": [

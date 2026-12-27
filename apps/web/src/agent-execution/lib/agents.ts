@@ -1,4 +1,9 @@
-import type { Effort, ExecutionProfileDto } from '@rogo/api-schemas';
+import type {
+  Effort,
+  ExecutionProfileDto,
+  HarnessCapabilitiesDto,
+  SubscriptionLink,
+} from '@rogo/api-schemas';
 
 // Operator-words vocabulary for "who works a step, on what" — shared by the
 // Activities page and the Agents roster (admin-ui-execution-and-defaults
@@ -71,6 +76,7 @@ export interface ProfileFields {
   modelLabel?: string | null | undefined;
   mode: ExecutionProfileDto['mode'];
   effort: ExecutionProfileDto['effort'];
+  fast?: boolean | undefined;
 }
 
 // The run's parts, as separate cell values for `RunLine.tsx` — harness,
@@ -95,7 +101,7 @@ export function runLine(profile?: ProfileFields | null): RunLine {
     // The api's word for the model, never one derived here (D12): the entry's
     // label, else the model id as the row carries it.
     model: profile.modelLabel ?? profile.model,
-    effort: profile.effort,
+    effort: profile.fast === true ? `${profile.effort ?? ''} fast`.trim() : profile.effort,
   };
 }
 
@@ -155,4 +161,20 @@ export function turnCapWords(maxTurns: number | null, setting: string | null): s
   if (maxTurns === null || setting === null) return null;
   const unit = setting.endsWith('maxToolCalls') ? 'tool calls' : 'model turns';
   return `≤ ${String(maxTurns)} ${unit}`;
+}
+
+export type FastUse = 'main' | 'fallback' | 'none';
+
+export function fastUse(
+  harness: string,
+  links: readonly SubscriptionLink[],
+  profiles: readonly ExecutionProfileDto[],
+  harnesses: readonly HarnessCapabilitiesDto[],
+): FastUse {
+  const takesFast = (id: string | undefined) => harnesses.find((h) => h.id === id)?.fast === true;
+  if (takesFast(harness)) return 'main';
+  const onLink = links.some((link) =>
+    takesFast(profiles.find((profile) => profile.id === link.profile)?.harness),
+  );
+  return onLink ? 'fallback' : 'none';
 }

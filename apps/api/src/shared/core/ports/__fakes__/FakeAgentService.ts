@@ -32,6 +32,7 @@ function profileFieldPatch(fields: AgentProfileFields): Partial<Agent> {
   if (fields.model !== undefined) patch.model = fields.model;
   if (fields.mode !== undefined) patch.mode = fields.mode as Agent['mode'];
   if (fields.effort !== undefined) patch.effort = fields.effort as Agent['effort'];
+  if (fields.fast !== undefined) patch.fast = fields.fast;
   if (fields.maxBudgetUsd !== undefined) patch.maxBudgetUsd = fields.maxBudgetUsd;
   if (fields.taskBudgetTokens !== undefined) patch.taskBudgetTokens = fields.taskBudgetTokens;
   if (fields.permissionMode !== undefined) patch.permissionMode = fields.permissionMode;
@@ -91,6 +92,7 @@ export class FakeAgentService implements IAgentService {
       model: null,
       mode: null,
       effort: null,
+      fast: false,
       maxBudgetUsd: null,
       taskBudgetTokens: null,
       permissionMode: null,

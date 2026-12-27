@@ -116,7 +116,7 @@ describe('/api/agents', () => {
   // an L3 independence check like a seeded one.
   it('takes the family of a Claude or Codex agent from its harness', async () => {
     const families = new Map<string, unknown>();
-    for (const profile of ['headless-claude-opus-5-5', 'headless-codex-gpt-6-1-sol']) {
+    for (const profile of ['headless-claude-opus-5-6', 'headless-codex-gpt-6-1-sol']) {
       const res = await request(harness.app)
         .post('/api/agents')
         .set(auth)
@@ -125,7 +125,7 @@ describe('/api/agents', () => {
       families.set(profile, res.body.data.family);
     }
     expect(Object.fromEntries(families)).toEqual({
-      'headless-claude-opus-5-5': 'anthropic',
+      'headless-claude-opus-5-6': 'anthropic',
       'headless-codex-gpt-6-1-sol': 'openai',
     });
   });
@@ -322,6 +322,74 @@ describe('/api/agents', () => {
     expect(res.status).toBe(400);
     expect(res.body.error.message).toContain('cannot express effort');
     expect(res.body.error.message).toContain('low, medium, high, xhigh, max');
+  });
+
+  describe('fast', () => {
+    const codex = 'headless-codex-gpt-6-1-sol';
+
+    it('is off unless asked for, and names the agent when it is on', async () => {
+      const standard = await postAgent(harness, { profile: codex });
+      expect(standard.status).toBe(201);
+      expect(standard.body.data.fast).toBe(false);
+      expect(standard.body.data.name).toBe('codex-headless-gpt-6-1-sol-high');
+      const fast = await request(harness.app)
+        .post('/api/agents')
+        .set(auth)
+        .send({ type: 'model', fast: true, configuration: { profile: codex } });
+      expect(fast.status).toBe(201);
+      expect(fast.body.data.fast).toBe(true);
+      expect(fast.body.data.name).toBe('codex-headless-gpt-6-1-sol-high-fast');
+    });
+
+    it('is switched on an existing agent, and keeps when another field changes', async () => {
+      const created = await postAgent(harness, { profile: codex });
+      const url = `/api/agents/${String(created.body.data.id)}`;
+      const on = await request(harness.app).put(url).set(auth).send({ fast: true });
+      expect(on.status).toBe(200);
+      expect(on.body.data.name).toBe('codex-headless-gpt-6-1-sol-high-fast');
+      const effort = await request(harness.app).put(url).set(auth).send({ effort: 'low' });
+      expect(effort.body.data.fast).toBe(true);
+      expect(effort.body.data.name).toBe('codex-headless-gpt-6-1-sol-low-fast');
+      const off = await request(harness.app).put(url).set(auth).send({ fast: false });
+      expect(off.body.data.fast).toBe(false);
+      expect(off.body.data.name).toBe('codex-headless-gpt-6-1-sol-low');
+    });
+
+    it('409s when switching it would make two agents the same', async () => {
+      const first = await postAgent(harness, { profile: codex });
+      const second = await request(harness.app)
+        .post('/api/agents')
+        .set(auth)
+        .send({ type: 'model', fast: true, configuration: { profile: codex } });
+      expect(second.status).toBe(201);
+      const res = await request(harness.app)
+        .put(`/api/agents/${String(first.body.data.id)}`)
+        .set(auth)
+        .send({ fast: true });
+      expect(res.status).toBe(409);
+    });
+
+    it('is previewed in the name', async () => {
+      const names: string[] = [];
+      for (const asked of [{ fast: 'true' }, { fast: 'false' }, {}]) {
+        const res = await request(harness.app)
+          .get('/api/agents/name-preview')
+          .query({ type: 'model', profile: codex, ...asked })
+          .set(auth);
+        names.push(res.body.data.name as string);
+      }
+      expect(names).toEqual([
+        'codex-headless-gpt-6-1-sol-high-fast',
+        'codex-headless-gpt-6-1-sol-high',
+        'codex-headless-gpt-6-1-sol-high',
+      ]);
+    });
+
+    it('is a speed only Codex has', async () => {
+      const res = await request(harness.app).get('/api/agents/harnesses').set(auth);
+      const fast = (res.body.data as { id: string; fast: boolean }[]).filter((h) => h.fast);
+      expect(fast.map((h) => h.id)).toEqual(['codex']);
+    });
   });
 
   it('serves what each harness can express', async () => {

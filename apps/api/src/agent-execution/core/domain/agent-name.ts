@@ -45,6 +45,7 @@ export interface AgentNameAttributes {
   model: string | null;
   mode: string | null;
   effort: string | null;
+  fast?: boolean | undefined;
   // The model entry's label. Absent or null: the word falls back to the id. Not
   // a stored column on the agent: the caller looks it up beside the row, so
   // relabelling an entry renames every agent running it.
@@ -62,6 +63,7 @@ const KNOWN_MODEL_NAME = new Map<string, string>([
   ['claude-opus-5', 'Opus 5'],
   ['claude-sonnet-5-5', 'Sonnet 5.5'],
   ['claude-opus-5-5', 'Opus 5.5'],
+  ['claude-opus-5-6', 'Opus 5.6'],
   ['claude-fable-5-1', 'Fable 5.1'],
 ]);
 
@@ -122,6 +124,7 @@ export function computeAgentName(attrs: AgentNameAttributes): string {
     modelWord(attrs.model, attrs.modelLabel, attrs.modelProvider),
   ];
   if (attrs.effort) parts.push(attrs.effort);
+  if (attrs.fast === true) parts.push('fast');
   const links = parseSubscriptionLinks(attrs.subscriptionFallbacks).map(
     (link) => `+${linkNameSegment(link)}`,
   );

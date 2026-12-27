@@ -143,7 +143,7 @@ const PROFILES: readonly ExecutionProfile[] = Object.freeze<ExecutionProfile[]>(
   //
   // Kept so a scope can still put an agent on Fable; no seeded row runs these
   // any more — `cr_intake` and the escalated `solution_architect` moved to
-  // Opus 5.5 (_plans/high-level-design/plan.md, Phase 1). Session-only: there
+  // Opus (_plans/high-level-design/plan.md, Phase 1). Session-only: there
   // is no headless Fable entry.
   Object.freeze({
     id: 'auto-session-claude-fable',
@@ -173,14 +173,12 @@ const PROFILES: readonly ExecutionProfile[] = Object.freeze<ExecutionProfile[]>(
     authMode: null,
     contextWindow: null,
   }),
-  // ── Sonnet 5.5 and Opus 5.5 — every mode ──────────────────────────────────
+  // ── Sonnet 5.5 and Opus 5.6 — every mode ──────────────────────────────────
   //
   // One entry per (mode, model): the agents page offers a model for a mode
   // only when the catalog holds that pair, and the effort is the agent row's
-  // own choice. The seeded rows that run them: the intake session
-  // (`auto-session-claude-opus-5-5` at `xhigh`), the run conversation (the same
-  // profile at `high`), the target chat (the Sonnet medium entry) and the
-  // escalated architect's own editor (`user-session-claude-opus-5-5`).
+  // own choice. The seeded rows run Opus 5.6 at medium: the headless Claude agent and the hosted
+  // conversations (`auto-session-claude-opus-5-6`).
   Object.freeze({
     id: 'auto-session-claude-sonnet-5-5',
     description: 'Claude Code session on Sonnet 5.5, platform-driven; the human answers in the UI.',
@@ -196,12 +194,12 @@ const PROFILES: readonly ExecutionProfile[] = Object.freeze<ExecutionProfile[]>(
     contextWindow: null,
   }),
   Object.freeze({
-    id: 'auto-session-claude-opus-5-5',
-    description: 'Claude Code session on Opus 5.5, platform-driven; the human answers in the UI.',
+    id: 'auto-session-claude-opus-5-6',
+    description: 'Claude Code session on Opus 5.6, platform-driven; the human answers in the UI.',
     mode: 'auto_session',
     harness: 'claude_code',
-    model: 'claude-opus-5-5',
-    effort: 'high',
+    model: 'claude-opus-5-6',
+    effort: 'medium',
     maxTurns: null,
     maxBudgetUsd: 10,
     taskBudgetTokens: null,
@@ -242,12 +240,12 @@ const PROFILES: readonly ExecutionProfile[] = Object.freeze<ExecutionProfile[]>(
     contextWindow: null,
   }),
   Object.freeze({
-    id: 'user-session-claude-opus-5-5',
-    description: 'The developer runs Claude Code on Opus 5.5 themselves in their own editor.',
+    id: 'user-session-claude-opus-5-6',
+    description: 'The developer runs Claude Code on Opus 5.6 themselves in their own editor.',
     mode: 'user_session',
     harness: 'claude_code',
-    model: 'claude-opus-5-5',
-    effort: 'high',
+    model: 'claude-opus-5-6',
+    effort: 'medium',
     maxTurns: null,
     maxBudgetUsd: null,
     taskBudgetTokens: null,
@@ -297,12 +295,12 @@ const PROFILES: readonly ExecutionProfile[] = Object.freeze<ExecutionProfile[]>(
     contextWindow: null,
   }),
   Object.freeze({
-    id: 'headless-claude-opus-5-5',
-    description: 'Claude Code, headless, Opus 5.5 on the subscription — for the hard steps.',
+    id: 'headless-claude-opus-5-6',
+    description: 'Claude Code, headless, Opus 5.6 on the subscription — for the hard steps.',
     mode: 'headless',
     harness: 'claude_code',
-    model: 'claude-opus-5-5',
-    effort: 'high',
+    model: 'claude-opus-5-6',
+    effort: 'medium',
     maxTurns: null,
     maxBudgetUsd: null,
     taskBudgetTokens: null,
@@ -311,7 +309,7 @@ const PROFILES: readonly ExecutionProfile[] = Object.freeze<ExecutionProfile[]>(
     // Declared for Rogo's own budgeting (the Ask evidence budget,
     // execution-budget.ts), which otherwise assumes 128 000 tokens and refused
     // every prod change_impact ask as context_limit (2026-11-23/24). Claude Code
-    // sizes its own context and its launch never reads this. 1M: Opus 5.5's
+    // sizes its own context and its launch never reads this. 1M: Opus 5.6's
     // window, and a prod Claude Code turn read 983 580 input tokens (2026-11).
     contextWindow: 1_000_000,
   }),

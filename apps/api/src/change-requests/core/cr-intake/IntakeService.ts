@@ -21,6 +21,7 @@ import {
 } from '@rogo/api-schemas';
 import { truncate } from '@rogo/api-schemas/primitives';
 import { agentConfigForAssignment } from '../../../agent-execution/core/domain/mapAgentToConfig.js';
+import { fastForRun } from '../../../agent-execution/core/domain/run-effort.js';
 import {
   sessionCapScope,
   sessionTurnCapAt,
@@ -488,6 +489,7 @@ export class IntakeService {
           settingSources: [],
           ...(maxTurns !== null && { maxTurns }),
           ...(config.effort !== null && { effort: config.effort }),
+          ...fastForRun(config),
         },
         mounted,
       ),

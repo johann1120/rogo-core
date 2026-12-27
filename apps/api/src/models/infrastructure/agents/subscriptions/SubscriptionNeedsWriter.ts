@@ -3,10 +3,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { Logger } from 'pino';
-
 import type { HarnessId } from '../../../../agent-execution/core/domain/execution-profile.js';
 import { agentConfigForAssignment } from '../../../../agent-execution/core/domain/mapAgentToConfig.js';
 import { effectiveMaxTurns } from '../../../../agent-execution/core/domain/run-caps.js';
+import { fastForRun } from '../../../../agent-execution/core/domain/run-effort.js';
 import type { IHeadlessAgentRunner } from '../../../../agent-execution/core/ports/HeadlessAgentRunner.port.js';
 import {
   type NeedsWriter,
@@ -58,6 +58,7 @@ export class SubscriptionNeedsWriter implements NeedsWriter {
         authMode: config.authMode,
         apiKeyUse: 'intake',
         ...(config.effort !== null && { effort: config.effort }),
+        ...fastForRun(config),
         ...(maxTurns !== null && { maxTurns }),
         tools: [],
         settingSources: [],

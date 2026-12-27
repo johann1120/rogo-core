@@ -15,7 +15,10 @@ import { runLine } from '@/agent-execution/lib/agents';
 export function RunLine({
   agent,
 }: {
-  readonly agent: Pick<Agent, 'harness' | 'model' | 'modelLabel' | 'mode' | 'effort'> | null;
+  readonly agent: Pick<
+    Agent,
+    'harness' | 'model' | 'modelLabel' | 'mode' | 'effort' | 'fast'
+  > | null;
 }) {
   const cells = runLine(agent);
   return (

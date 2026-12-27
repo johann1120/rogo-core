@@ -95,6 +95,7 @@ import {
   isSessionKind,
 } from '../../../core/domain/interactive-ticket.js';
 import { agentConfigForAssignment } from '../../../core/domain/mapAgentToConfig.js';
+import { fastRan } from '../../../core/domain/run-effort.js';
 import { sessionCapScope, sessionTurnCapAt } from '../../../core/domain/session-caps.js';
 import { ticketIdOfSessionKey } from '../../../core/domain/session-key.js';
 import { getAgentService } from '../../../core/ports/AgentService.port.js';
@@ -148,6 +149,7 @@ interface ResolvedSessionConfig {
   // From the agent's execution profile (execution-profiles Phase 3). null =
   // send none and let the harness use its own default.
   effort: Effort | null;
+  fast: boolean;
   // Carried only so `startForTicket` can record what actually ran
   // (admin-ui-execution-and-defaults Phase 6) — this resolution happens at
   // session-start time, which can be well after the record was first
@@ -300,6 +302,7 @@ export class AgentSessionService implements IAgentSessionService {
         harness: config.harness,
         model: config.model,
         effort: config.effort,
+        ...fastRan(config, config.harness),
         family: config.family,
         link: 0,
       })
@@ -411,6 +414,7 @@ export class AgentSessionService implements IAgentSessionService {
     if (config.maxTurns !== null) extras.maxTurns = config.maxTurns;
     // Constant for the life of the session — see the note on the adapter.
     if (config.effort !== null) extras.effort = config.effort;
+    if (config.fast) extras.fast = true;
 
     // If the activity declares a structured contract, the interactive session
     // composes it exactly as the headless path does.
@@ -965,6 +969,7 @@ export class AgentSessionService implements IAgentSessionService {
       maxTurns: await sessionTurnCapAt(config, sessionCapScope(ticket.repositoryId, null)),
       maxBudgetUsd: config.maxBudgetUsd,
       effort: config.effort,
+      fast: config.fast === true,
       agentId: agent.id,
       mode: config.mode,
       family: agent.family,

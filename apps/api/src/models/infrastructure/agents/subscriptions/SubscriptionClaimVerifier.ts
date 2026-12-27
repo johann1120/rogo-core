@@ -26,8 +26,8 @@
 import { randomUUID } from 'node:crypto';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import type { Logger } from 'pino';
-
 import { agentConfigForAssignment } from '../../../../agent-execution/core/domain/mapAgentToConfig.js';
+import { fastForRun } from '../../../../agent-execution/core/domain/run-effort.js';
 import {
   getHeadlessRunner,
   type RunResult,
@@ -161,6 +161,7 @@ export class SubscriptionClaimVerifier implements IClaimVerifier {
       // A verifier is a judge as far as ANTHROPIC_API_KEY goes (claude-api-key-per-use 3.4).
       apiKeyUse: 'judges',
       ...(profile.effort !== null && { effort: profile.effort }),
+      ...fastForRun(profile),
       maxTurns,
       // Read tools only, and no project settings: it reads the code, not the repo's instructions.
       tools: [...CLAIM_VERIFIER_TOOLS],

@@ -214,9 +214,9 @@ import {
 
 // ── The profiles, as data ───────────────────────────────────────────────────
 
-const OPUS = 'headless-claude-opus-5-5';
+const OPUS = 'headless-claude-opus-5-6';
 const SOL = 'headless-codex-gpt-6-3-astra';
-const HOSTED_OPUS = 'auto-session-claude-opus-5-5';
+const HOSTED_OPUS = 'auto-session-claude-opus-5-6';
 const HOSTED_SONNET_MEDIUM = 'auto-session-claude-sonnet-5-5-medium';
 
 // ── TODAY: the baseline ─────────────────────────────────────────────────────
@@ -368,17 +368,16 @@ const configOf = (profile: HeadlessProfile): AgentConfig =>
 withSessionTestGrants();
 
 describe('the seeded agents this baseline covers', () => {
-  it('the seeded headless agents are the Opus 5.5 ⇄ GPT-6.3 Astra pair and GPT-6.3 Astra low', () => {
+  it('the seeded headless agents are the Opus 5.6 ⇄ GPT-6.3 Astra pair', () => {
     // A new seeded headless agent needs its own row in `TODAY`.
     const headless = SEED_AGENTS.filter((seed) => seedAgentFields(seed).mode === 'headless');
     expect(headless.map((seed) => [seed.id, seed.profile])).toEqual([
       [CATALOG_AGENT_IDS.claudeChain, OPUS],
       [CATALOG_AGENT_IDS.gptChain, SOL],
-      [CATALOG_AGENT_IDS.gptFast, SOL],
     ]);
   });
 
-  it('the seeded hosted agent is Opus 5.5 in a session Rogo hosts', () => {
+  it('the seeded hosted agent is Opus 5.6 in a session Rogo hosts', () => {
     const hosted = SEED_AGENTS.filter((seed) => seedAgentFields(seed).mode === 'auto_session');
     expect(hosted.map((seed) => [seed.id, seed.profile])).toEqual([
       [CATALOG_AGENT_IDS.runConversation, HOSTED_OPUS],
@@ -1353,7 +1352,7 @@ function runAnchor(): HostedSessionRow {
     tuple: {
       agentId: CATALOG_AGENT_IDS.claudeChain,
       harness: 'claude_code',
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       cwd: '/data/worktrees/cr-7',
       lookOnly: false,
     },

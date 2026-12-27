@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CATALOG_AGENT_IDS } from '../../src/agent-execution/core/assignments/global-default-policy.js';
 import { SUBSCRIPTION_ASK_PERSON_ACTIVITIES } from '../../src/agent-execution/core/assignments/subscription-chain-policy.js';
 import {
   reviewAndDoPrompt,
@@ -22,11 +21,12 @@ import {
   type Script,
   SOL,
   SUBMIT_REVIEW,
+  seededAgent,
 } from '../_helpers/doer-flow-executor.js';
 
 const L2 = 'detailed_design_review_l2';
 const L3 = 'detailed_design_review_l3';
-const FAST = CATALOG_AGENT_IDS.gptFast;
+const OTHER = '00000000-0000-4000-8000-0000000000f1';
 const CORRECTED = 'Corrected by the reviewer.';
 const ASK_WIRE = 'mcp__rogo_detailed_design_review__ask_person';
 
@@ -380,14 +380,15 @@ describe('review and fix through the gate, the executor and the assignments', ()
   describe('no self-approval, through the executor', () => {
     it('refuses a publication by an agent other than the correcting reviewer', async () => {
       const review = await revised();
-      world.assign(L2, FAST);
+      world.store.agents.set(OTHER, { ...seededAgent(SOL), id: OTHER });
+      world.assign(L2, OTHER);
 
       await expect(world.execute(publishInput(L2, review.activityRecordId))).rejects.toThrow(
         'Correction must belong to the reviewer who revised this version',
       );
 
       expect(refusedPublications()).toEqual([
-        [FAST, 'failed', 'Correction must belong to the reviewer who revised this version'],
+        [OTHER, 'failed', 'Correction must belong to the reviewer who revised this version'],
       ]);
       expect(accepted()).toEqual([]);
       expect(world.modelCalls).toHaveLength(1);

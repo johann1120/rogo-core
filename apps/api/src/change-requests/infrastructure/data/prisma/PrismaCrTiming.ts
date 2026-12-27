@@ -315,6 +315,7 @@ async function panelAgentNames(
       model: true,
       mode: true,
       effort: true,
+      fast: true,
       subscriptionFallbacks: true,
       modelEntry: AGENT_ENTRY_SELECT,
     },

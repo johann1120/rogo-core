@@ -268,14 +268,24 @@ describe('the Codex launch profile', () => {
       { id: 'mode', value: 'agent-full-access' },
       { id: 'model', value: 'gpt-6.1-sol' },
       { id: 'reasoning_effort', value: 'high' },
+      { id: 'fast-mode', value: 'off' },
     ]);
     expect(profile.configOptions(run({ permissionMode: 'acceptEdits' }))[0]?.value).toBe(
       'workspace-write',
     );
-    expect(profile.configOptions(run({ effort: null }))).toHaveLength(2);
+    expect(profile.configOptions(run({ effort: null }))).toHaveLength(3);
     expect(codexEffort('max', 'gpt-5.5')).toBe('xhigh');
     expect(codexEffort('none', 'gpt-6-luna')).toBe('low');
     expect(codexEffort('xhigh', 'gpt-6-luna')).toBe('xhigh');
+  });
+
+  it('asks for the fast speed only when the run does, whatever its effort', () => {
+    const asked = [run(), run({ fast: false }), run({ fast: true, effort: 'medium' })];
+    expect(asked.map((one) => profile.configOptions(one).at(-1))).toEqual([
+      { id: 'fast-mode', value: 'off' },
+      { id: 'fast-mode', value: 'off' },
+      { id: 'fast-mode', value: 'fast' },
+    ]);
   });
 
   // model-step-tools 12.3: Codex 0.159.3 has command rules (execpolicy `prefix_rule`), but loads

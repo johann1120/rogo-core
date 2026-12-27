@@ -28,9 +28,11 @@ function sessionOf(state: string, activityType: string) {
   return none ? null : { model: 'live' };
 }
 
-function customersOf(state: string) {
-  return state === 'no-customer' ? [] : [{ id: 'shyfox-customer', name: 'shyfox' }];
-}
+const TREE = new Map([
+  ['/clients/00000000-0000-4000-8000-000000000101/customers', { id: 'c', name: 'shyfox' }],
+  ['/customers/c/products', { id: 'p', name: 'rogo-mvp-test' }],
+  ['/products/p/projects', { id: 'existing-project', name: 'rogo-mvp-test' }],
+]);
 
 function harness(state: string) {
   const { defaultAgentFor } = globalDefaultPolicy('dsh');
@@ -69,7 +71,8 @@ function harness(state: string) {
       removed.push(route);
       return;
     }
-    if (route.endsWith('/customers')) return customersOf(state);
+    const existing = TREE.get(route);
+    if (existing) return state === 'no-project' ? [] : [existing];
     if (route.endsWith('/resolve')) {
       approvals.push([route, bodyOf(init)]);
       return {};
@@ -130,14 +133,12 @@ function harness(state: string) {
       return {};
     }
     created.push(route);
-    if (route === '/products')
-      expect(bodyOf(init)).toMatchObject({ customerId: 'shyfox-customer' });
+    expect(bodyOf(init)).toMatchObject({ projectId: 'existing-project' });
     return { id: route.slice(1) };
   };
   const api: Api = <T>(route: string, init?: RequestInit) =>
     Promise.resolve({ data: reply(route, init) } as T);
   const fixture = {
-    name: 'fixture',
     url: 'file:///sample-repo.git',
     clonePath: 'fixture/sample-repo',
     verify: (n: number) => Promise.resolve(`merge-${String(n)}`),
@@ -208,13 +209,13 @@ describe('sample CR', () => {
     expect(test.approvals).toEqual([]);
   });
 
-  it('runs under the existing shyfox customer and creates none', async () => {
+  it('runs in the existing shyfox project and creates only its repository', async () => {
     const test = harness('completed');
     await test.run();
-    expect(test.created).toEqual(['/products', '/projects', '/repositories']);
-    const missing = harness('no-customer');
+    expect(test.created).toEqual(['/repositories']);
+    const missing = harness('no-project');
     const result = await missing.run();
-    expect(result.errors[0]).toContain('The shyfox customer is missing');
+    expect(result.errors[0]).toContain('Missing shyfox');
     expect(missing.created).toEqual([]);
     expect(missing.removed).toEqual(['fixture']);
   });
@@ -260,6 +261,10 @@ describe('sample CR', () => {
     expect(test.started()).toBe(state !== 'wrong' && state !== 'cancel');
     expect(result.landed).toBe(state === 'completed' ? 'merge-42' : undefined);
     expect(result.errors.length).toBe(state === 'completed' ? 0 : 1);
-    expect(test.removed).toEqual(['/change-requests/owned', '/products/products', 'fixture']);
+    expect(test.removed).toEqual([
+      '/change-requests/owned',
+      '/repositories/repositories',
+      'fixture',
+    ]);
   });
 });

@@ -75,6 +75,7 @@ const HARNESSES: HarnessCapabilitiesDto[] = [
     efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
     authModes: ['subscription', 'api_key'],
     usdMetered: true,
+    fast: false,
     routed: false,
     wires: [],
   },
@@ -86,6 +87,7 @@ const HARNESSES: HarnessCapabilitiesDto[] = [
     efforts: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
     authModes: ['api_key', 'none'],
     usdMetered: false,
+    fast: false,
     routed: true,
     // dsh drives Chat Completions only, for now (D6).
     wires: ['chat_completions'],
@@ -646,6 +648,7 @@ describe('NewAgentForm — if the subscription runs out', () => {
       efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
       authModes: ['subscription'],
       usdMetered: false,
+      fast: true,
       routed: false,
       wires: [],
     },
@@ -656,6 +659,7 @@ describe('NewAgentForm — if the subscription runs out', () => {
       efforts: ['low', 'medium', 'high', 'xhigh'],
       authModes: ['subscription'],
       usdMetered: false,
+      fast: false,
       routed: false,
       wires: [],
     },
@@ -724,6 +728,41 @@ describe('NewAgentForm — if the subscription runs out', () => {
         subscriptionFallbacks: [{ profile: 'headless-codex-gpt-6-1-sol', effort: 'max' }],
       });
     });
+  });
+
+  it('offers fast for Codex, off until ticked, and sends it', async () => {
+    const onCreate = vi.fn().mockResolvedValue({});
+    renderForm({ profiles: subscriptionProfiles, harnesses: SUBSCRIPTION_HARNESSES, onCreate });
+    expect(screen.queryByLabelText('Fast')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Harness'), { target: { value: 'codex' } });
+    const fast = screen.getByLabelText<HTMLInputElement>('Fast');
+    expect(fast.checked).toBe(false);
+    fireEvent.click(fast);
+    await waitFor(() => {
+      expect(previewCalls().at(-1)?.get('fast')).toBe('true');
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add agent' }));
+    await waitFor(() => {
+      expect(onCreate).toHaveBeenCalledWith({
+        description: '',
+        type: 'model',
+        profile: 'headless-codex-gpt-6-1-sol',
+        effort: 'high',
+        fast: true,
+      });
+    });
+  });
+
+  it('offers fast to a Claude agent that falls back to Codex, and drops it with the link', () => {
+    renderForm({ profiles: subscriptionProfiles, harnesses: SUBSCRIPTION_HARNESSES });
+    addFallback('headless-grok-4-6');
+    expect(screen.queryByLabelText('Fast')).toBeNull();
+    addFallback('headless-codex-gpt-6-1-sol');
+    fireEvent.click(screen.getByLabelText('Fast'));
+    expect(screen.getByText(/only when the run falls back to Codex/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Harness'), { target: { value: 'grok' } });
+    fireEvent.change(screen.getByLabelText('Harness'), { target: { value: 'codex' } });
+    expect(screen.getByLabelText<HTMLInputElement>('Fast')).toBeTruthy();
   });
 
   it('has no chain for a routed harness or a hosted session', () => {

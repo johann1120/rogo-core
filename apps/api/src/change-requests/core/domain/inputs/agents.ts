@@ -15,6 +15,7 @@ export interface AgentProfileFields {
   model?: string | null;
   mode?: string | null;
   effort?: string | null;
+  fast?: boolean;
   maxBudgetUsd?: number | null;
   taskBudgetTokens?: number | null;
   permissionMode?: string | null;

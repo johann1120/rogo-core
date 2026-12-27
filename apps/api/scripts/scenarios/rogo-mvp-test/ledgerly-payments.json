@@ -4,8 +4,8 @@
   "description": "Full-pipeline acceptance scenario big enough to exercise a FULL design (alternatives.md, traceability.md) and a multi-phase plan on the real rig: rogo-mvp-test (Ledgerly) gains payments against invoices \u2014 a persisted-shape change (the one-way door that pushes the triage to full) plus an API contract, a page, the dashboard, and tests (API-first slicing, at least one more phase). Not bigger than that: no auth, no new dependency, no CI change. Reviews run at L2 (assuranceLevelPin + repin) because L3 needs a second model family and the rig has one. They run on the local Qwen reviewer row now that headless Claude is deleted \u2014 that row previously could not get through the review submit schema, so a review step that fails to submit is this scenario's known weak point, not a regression in the code under test.",
   "targetRepo": "rogo-mvp-test",
   "headless": {
-    "producer": "claude-headless-opus-5-5-medium+codex-gpt-6-1-sol-medium",
-    "reviewer": "codex-headless-gpt-6-1-sol-medium+claude-opus-5-5-medium"
+    "producer": "claude-headless-opus-5-5-medium+codex-gpt-6-3-astra-medium",
+    "reviewer": "codex-headless-gpt-6-3-astra-medium+claude-opus-5-6-medium"
   },
   "assuranceLevelPin": 2,
   "repin": [

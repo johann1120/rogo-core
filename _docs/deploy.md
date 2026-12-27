@@ -383,9 +383,9 @@ deployment enabled. Check `rogo-admin builds` for the trigger and `rogo-admin de
 for the image deployment. The GitHub push hook and the admin tip sweep feed the builder.
 
 The admin's design run for a deployed build starts with a sample CR. The API checks the stack,
-namespace and build SHA. It creates a temporary product with a private file-backed sample repository
-under the existing `shyfox` customer (it never creates a client or customer), then creates a draft
-directly through the development CR endpoint. The sample carries the
+namespace and build SHA. It registers a temporary file-backed sample repository in the existing
+`rogo-mvp-test` project of the `shyfox` customer (it never creates a client, customer, product or
+project), then creates a draft directly through the development CR endpoint. The sample carries the
 calculator requirements from an approved assessment. It creates no work item or intake.
 The driver checks the repository's effective assignments against the production policy and
 inherits the model and human assignments. The agents use real subscriptions. Only the

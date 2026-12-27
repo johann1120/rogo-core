@@ -1964,6 +1964,7 @@ function runStartFields(params: RunParams, runLog: RunLogFields): Record<string,
   return {
     ...runLog,
     effort: params.effort ?? null,
+    ...(params.fast === true && { fast: true }),
     authMode: params.authMode,
     promptBytes: Buffer.byteLength(params.prompt, 'utf8'),
     systemPromptBytes:

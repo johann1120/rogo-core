@@ -15,6 +15,7 @@ export interface NamePreviewQuery {
   readonly profile: string;
   /** Null sends none: the harness's own default. */
   readonly effort: Effort | null;
+  readonly fast?: boolean | undefined;
   /** The model entry a routed harness runs; absent for one that is not routed. */
   readonly modelEntryId?: string | undefined;
   /** The subscription chain's fallbacks (subscription-fallback D4); absent or empty: none. */
@@ -25,6 +26,7 @@ export interface NamePreviewQuery {
 export function namePreviewParams(query: NamePreviewQuery): string {
   const params = new URLSearchParams({ type: 'model', profile: query.profile });
   if (query.effort !== null) params.set('effort', query.effort);
+  if (query.fast === true) params.set('fast', 'true');
   if (query.modelEntryId !== undefined) params.set('modelEntryId', query.modelEntryId);
   if (query.subscriptionFallbacks !== undefined && query.subscriptionFallbacks.length > 0) {
     params.set('subscriptionFallbacks', JSON.stringify(query.subscriptionFallbacks));

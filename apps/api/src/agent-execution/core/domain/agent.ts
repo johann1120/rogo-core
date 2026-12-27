@@ -706,6 +706,7 @@ export interface AgentConfig {
   // How much reasoning goes into the run. null = send none, use the harness
   // default.
   effort: Effort | null;
+  fast?: boolean;
   maxTurns: number | null;
   // Hard USD cap for one interactive session; null = uncapped (§9).
   maxBudgetUsd: number | null;
@@ -731,6 +732,7 @@ export interface RecordedExecution {
   harness: HarnessId;
   model: string | null;
   effort: Effort | null;
+  fast?: boolean;
   // The model lineage that ran (subscription-fallback D9). An L3 check of a
   // later step compares the agent row's family, not this one
   // (four-subscription-pairs.md); this says whether a fallback crossed vendors.

@@ -15,6 +15,7 @@ import {
   effectiveMaxTurns,
   maxTurnsSettingOf,
 } from '../../../../agent-execution/core/domain/run-caps.js';
+import { fastForRun } from '../../../../agent-execution/core/domain/run-effort.js';
 import { getAgentService } from '../../../../agent-execution/core/ports/AgentService.port.js';
 import {
   getHeadlessRunner,
@@ -169,6 +170,7 @@ export class AgentFeatureHeadlessRuns implements FeatureHeadlessRuns {
         maxUpstreamRetries: caps.maxUpstreamRetries,
         ...(softDeadlineAt !== undefined && softDeadlineAt > startedAt && { softDeadlineAt }),
         ...(config.effort !== null && { effort: config.effort }),
+        ...fastForRun(config),
         ...(config.maxBudgetUsd !== null && { maxBudgetUsd: config.maxBudgetUsd }),
         ...(config.taskBudgetTokens !== null && { taskBudgetTokens: config.taskBudgetTokens }),
         ...(config.permissionMode !== null && {

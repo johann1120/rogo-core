@@ -290,7 +290,7 @@ describe('independent review evidence', () => {
       readWorking: () => Promise.resolve('append(value)'),
     };
     const agent = verifierAgent({
-      subscriptionFallbacks: [{ profile: 'headless-claude-opus-5-5', effort: 'medium' }],
+      subscriptionFallbacks: [{ profile: 'headless-claude-opus-5-6', effort: 'medium' }],
     });
     const exec = vi.fn(async (params: RunParams) => {
       const tool = params.sessionTools?.tools.find((t) => t.name === 'run_experiment');
@@ -373,7 +373,7 @@ describe('independent review evidence', () => {
     expect(git.lookOnlyCopiesRemoved).toEqual(primary ? [params?.cwd] : []);
     if (primary) expect(params?.lookOnly).toBe('checked');
     expect(params).toMatchObject({
-      model: primary ? agent.model : 'claude-opus-5-5',
+      model: primary ? agent.model : 'claude-opus-5-6',
       effort: 'medium',
       tools: [],
       settingSources: [],

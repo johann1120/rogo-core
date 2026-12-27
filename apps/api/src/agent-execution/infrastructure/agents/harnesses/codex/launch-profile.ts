@@ -322,6 +322,7 @@ export function createCodexLaunchProfile(options: CodexLaunchOptions): LaunchPro
       ...(run.effort === null
         ? []
         : [{ id: 'reasoning_effort', value: codexEffort(run.effort, run.model) }]),
+      { id: 'fast-mode', value: run.fast === true ? 'fast' : 'off' },
     ],
     toolNames: CODEX_TOOL_NAMES,
     untranslatedTools: CODEX_UNTRANSLATED_TOOLS,

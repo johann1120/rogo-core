@@ -58,12 +58,11 @@ export const CATALOG_AGENT_IDS = {
   // references it.
   lunaChain: '00000000-0000-4000-8000-00000000004b',
   // A conversation about runs (_plans/cr-retro/run-analysis-service.md, 7.1): Claude Code on
-  // Opus 5.5, hosted, on the subscription.
+  // Opus 5.6, hosted, on the subscription.
   runConversation: '00000000-0000-4000-8000-00000000004a',
   // The assistant beside a form (_plans/target-chat-and-attachments.md, 3.3): Claude Code on
   // Sonnet 5.5 at medium effort, hosted, on the subscription.
   targetChat: '00000000-0000-4000-8000-00000000004d',
-  gptFast: '00000000-0000-4000-8000-00000000004e',
 } as const;
 
 // Deterministic code, no model behind it. `phase_planner` joined in
@@ -193,7 +192,7 @@ export interface GlobalDefaultPolicy {
   levelledDefaults: readonly { activityType: string; agentId: string; assuranceLevel: 1 | 2 | 3 }[];
 }
 
-// The steps on Opus 5.5 ⇄ GPT-6.3 Astra's Opus side on the rig (operator directive, 2026-10-19): the
+// The steps on Opus 5.6 ⇄ GPT-6.3 Astra's Opus side on the rig (operator directive, 2026-10-19): the
 // designs, the developer and the hosted conversations. Every other step that runs a model is on
 // the Sol side; a person tries the preview. Off the rig each falls through to the Null agent.
 const ON_OPUS: ReadonlySet<string> = new Set([
@@ -206,14 +205,7 @@ const ON_OPUS: ReadonlySet<string> = new Set([
   'assist',
 ]);
 
-export const FAST_STEPS: ReadonlySet<string> = new Set([
-  'design_triage',
-  'planning_triage',
-  'ask_judge',
-  'ask',
-]);
-
-// The steps a person talks to: a session Rogo hosts, on Opus 5.5's hosted agent.
+// The steps a person talks to: a session Rogo hosts, on Opus 5.6's hosted agent.
 const HOSTED_CONVERSATIONS: ReadonlySet<string> = new Set([
   'cr_intake',
   'run_conversation',
@@ -240,7 +232,7 @@ export function globalDefaultPolicy(
     defaultHarness === 'dsh'
       ? {
           agentId: CATALOG_AGENT_IDS.gptChain,
-          label: `Opus 5.5 ⇄ GPT-6.3 Astra, both at medium (${DEFAULT_HARNESS_VAR}=dsh)`,
+          label: `Opus 5.6 ⇄ GPT-6.3 Astra, both at medium (${DEFAULT_HARNESS_VAR}=dsh)`,
         }
       : null;
 
@@ -250,7 +242,6 @@ export function globalDefaultPolicy(
       return CATALOG_AGENT_IDS.gptChain;
     if (activityType === 'claim_verifier') return CATALOG_AGENT_IDS.gptChain;
     if (activityType === 'intake_needs') return CATALOG_AGENT_IDS.claudeChain;
-    if (realRig && FAST_STEPS.has(activityType)) return CATALOG_AGENT_IDS.gptFast;
     if (!realRig) return CATALOG_AGENT_IDS.nullAgent;
     // Someone tries the deployed preview and says whether it works. A model
     // cannot, and the one that pretended to approved CR-8 in three minutes.
@@ -258,7 +249,7 @@ export function globalDefaultPolicy(
     if (!RIG_MODEL_STEPS.has(activityType) && !HEADLESS_ACTIVITIES.has(activityType)) {
       return CATALOG_AGENT_IDS.nullAgent;
     }
-    // The hosted conversations run on Opus 5.5 in a hosted session, which a headless agent cannot.
+    // The hosted conversations run on Opus 5.6 in a hosted session, which a headless agent cannot.
     if (HOSTED_CONVERSATIONS.has(activityType)) return CATALOG_AGENT_IDS.runConversation;
     return ON_OPUS.has(activityType) ? CATALOG_AGENT_IDS.claudeChain : CATALOG_AGENT_IDS.gptChain;
   };

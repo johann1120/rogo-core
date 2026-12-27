@@ -29,6 +29,7 @@ const createSchema = z.object({
   // send none and let the harness use its own default. Always sent, never
   // omitted, so the profile's preset effort can be deliberately cleared.
   effort: effortSchema.nullable(),
+  fast: z.boolean().optional(),
   // The model entry a routed harness runs (llm-provider-design D4): the API
   // takes the model, family, window and credential from it and its provider,
   // the run shape from `profile`. Absent for a harness that owns its model
@@ -47,6 +48,7 @@ export interface NewAgentInput {
   type: string;
   profile: string;
   effort: z.infer<typeof effortSchema> | null;
+  fast?: boolean;
   modelEntryId?: string;
   fallbackEntryIds?: string[];
   subscriptionFallbacks?: SubscriptionLink[];
@@ -69,6 +71,7 @@ export async function createAgentAction(input: NewAgentInput): Promise<Agent> {
     // is what the harness is told at run time and what the computed name ends
     // with (`claude-session-system-sonnet-5-high`).
     effort: parsed.effort,
+    ...(parsed.fast !== undefined && { fast: parsed.fast }),
     // The wire still carries the catalog profile id; the API resolves it into
     // the row's own harness/model/mode/effort columns, the model from the
     // entry when one is named. No name is sent — an agent's name is computed
@@ -110,9 +113,20 @@ export async function setAgentEffortAction(
   effort: string,
 ): Promise<{ error: string | null }> {
   const parsed = z.object({ id: z.uuid(), effort: effortSchema }).parse({ id, effort });
-  const body: UpdateAgentBody = { effort: parsed.effort };
+  return await updateAgent(parsed.id, { effort: parsed.effort });
+}
+
+export async function setAgentFastAction(
+  id: string,
+  fast: boolean,
+): Promise<{ error: string | null }> {
+  const parsed = z.object({ id: z.uuid(), fast: z.boolean() }).parse({ id, fast });
+  return await updateAgent(parsed.id, { fast: parsed.fast });
+}
+
+async function updateAgent(id: string, body: UpdateAgentBody): Promise<{ error: string | null }> {
   try {
-    await serverFetch(`/api/agents/${parsed.id}`, { method: 'PUT', body: JSON.stringify(body) });
+    await serverFetch(`/api/agents/${id}`, { method: 'PUT', body: JSON.stringify(body) });
   } catch (error) {
     if (error instanceof ApiError) return { error: error.message };
     throw error;

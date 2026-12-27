@@ -74,6 +74,7 @@ agentsRouter.get('/harnesses', (_req, res) => {
       displayName: c.displayName,
       modes: c.modes,
       efforts: c.efforts,
+      fast: c.fast,
       authModes: c.authModes,
       usdMetered: c.usdMetered,
       wires: c.modelApis,
@@ -508,6 +509,7 @@ agentsRouter.get(
       type: string;
       profile: string;
       effort?: Effort;
+      fast?: boolean;
       modelEntryId?: string;
       subscriptionFallbacks?: string;
     };
@@ -528,6 +530,7 @@ agentsRouter.get(
       model: resolved.fields.model ?? null,
       mode: resolved.fields.mode ?? null,
       effort: resolved.fields.effort ?? null,
+      fast: query.fast,
       subscriptionFallbacks: resolved.fields.subscriptionFallbacks ?? [],
     });
     const taken = (await getAgentService().findByName(name)) !== null;
@@ -547,6 +550,7 @@ agentsRouter.post('/', validate({ body: createAgentBodySchema }), async (req, re
     model: resolved.fields.model ?? null,
     mode: resolved.fields.mode ?? null,
     effort: resolved.fields.effort ?? null,
+    fast: req.body.fast as boolean | undefined,
     subscriptionFallbacks: resolved.fields.subscriptionFallbacks ?? [],
   });
   const created = await getAgentService().create({
@@ -564,6 +568,16 @@ agentsRouter.get('/:id', validate({ params: idParamSchema }), async (req, res) =
   res.json({ data: await agentWire(agent) });
 });
 
+async function assertAgentTakes(
+  agent: Pick<Agent, 'harness' | 'modelEntryId'>,
+  effort: Effort | null,
+): Promise<void> {
+  assertEffortSupported(agent.harness, effort);
+  if (agent.modelEntryId != null) {
+    await assertEntryTakes(agent.harness, agent.modelEntryId, effort);
+  }
+}
+
 export async function updateAgentSettings(id: string, patch: UpdateAgentBody) {
   const existing = await getAgentService().findById(id);
   if (!existing) throw notFound('Agent', id);
@@ -577,6 +591,7 @@ export async function updateAgentSettings(id: string, patch: UpdateAgentBody) {
   if (patch.isActive !== undefined) body.isActive = patch.isActive;
   if (patch.type !== undefined) body.type = patch.type;
   if (patch.effort !== undefined) body.effort = patch.effort;
+  if (patch.fast !== undefined) body.fast = patch.fast;
   if (patch.configuration === undefined) {
     if (patch.type !== undefined) {
       assertTypeAgreesWithHarness(patch.type, existing.harness);
@@ -584,12 +599,7 @@ export async function updateAgentSettings(id: string, patch: UpdateAgentBody) {
     // Effort alone may change without re-picking a profile — it is the row's
     // own column, and the name recomputes from it on read. Checked against
     // the row's CURRENT harness, which is the one that will run it.
-    if (patch.effort !== undefined) {
-      assertEffortSupported(existing.harness, patch.effort);
-      if (existing.modelEntryId != null) {
-        await assertEntryTakes(existing.harness, existing.modelEntryId, patch.effort);
-      }
-    }
+    if (patch.effort !== undefined) await assertAgentTakes(existing, patch.effort);
   } else {
     const resolved = await resolveProfileFields(
       patch.type ?? existing.type,
@@ -604,6 +614,7 @@ export async function updateAgentSettings(id: string, patch: UpdateAgentBody) {
     model: body.model ?? existing.model,
     mode: body.mode ?? existing.mode,
     effort: body.effort === undefined ? existing.effort : body.effort,
+    fast: body.fast ?? existing.fast,
     // Editing the chain renames the agent (Q9): the chain is part of its name.
     subscriptionFallbacks: body.subscriptionFallbacks ?? existing.subscriptionFallbacks ?? [],
   });

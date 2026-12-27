@@ -8,6 +8,7 @@ import type { Logger } from 'pino';
 import type { AgentConfig } from '../../../agent-execution/core/domain/agent.js';
 import type { HarnessId } from '../../../agent-execution/core/domain/execution-profile.js';
 import { agentConfigForAssignment } from '../../../agent-execution/core/domain/mapAgentToConfig.js';
+import { fastForRun } from '../../../agent-execution/core/domain/run-effort.js';
 import {
   sessionCapScope,
   sessionTurnCapAt,
@@ -77,7 +78,7 @@ export function chatTurnCap(
 // The runner's params of a read-only chat on the run's tuple, held to `maxTurns` (`chatTurnCap`).
 export function readOnlyChatParams(
   tuple: ChatTuple,
-  config: Pick<AgentConfig, 'authMode' | 'effort'> & { authMode: string },
+  config: Pick<AgentConfig, 'authMode' | 'effort' | 'fast'> & { authMode: string },
   key: string,
   firstMessage: string,
   maxTurns: number | null,
@@ -98,6 +99,7 @@ export function readOnlyChatParams(
     settingSources: ['project'],
     ...(maxTurns !== null && { maxTurns }),
     ...(config.effort != null && { effort: config.effort }),
+    ...fastForRun(config),
   };
 }
 

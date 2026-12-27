@@ -105,6 +105,7 @@ import type {
 } from './completion-check.js';
 import { onceFollowUpBound } from './completion-check.js';
 import { documentScriptCheckOf } from './document-script-check.js';
+import { onRevision, onRevisionIo, type RevisingContract } from './revision-checks.js';
 import { type SelfReviewCapable, selfReviewCheckOf, workReportedCheckOf } from './self-review.js';
 import type { StepReadyQuestion, StepSeat } from './step-questions.js';
 
@@ -192,16 +193,23 @@ export function readyQuestionsFor<TPayload, TGateCtx>(
  */
 export function activityCompletionChecks<TPayload, TGateCtx>(
   contract: ReadyForReviewCapable<TPayload, TGateCtx> &
-    SelfReviewCapable & {
+    SelfReviewCapable &
+    RevisingContract & {
       completionChecks?: readonly CompletionCheck<TPayload, TGateCtx>[];
     },
 ): CompletionCheck<TPayload, TGateCtx>[] {
   const ready = readyForReviewCheckOf(contract);
   const selfReview = selfReviewCheckOf<TPayload, TGateCtx>(contract);
+  const { revises } = contract;
+  const revision =
+    revises === undefined
+      ? []
+      : revises.completionChecks.map((check) => onRevision<TPayload, TGateCtx>(check, revises));
   return [
     ...(contract.completionChecks ?? []),
     ...(ready === null ? [] : [ready]),
     ...(selfReview === null ? [] : [selfReview]),
+    ...revision,
   ];
 }
 
@@ -218,6 +226,7 @@ export function activityCompletionChecks<TPayload, TGateCtx>(
 export function activityIoCompletionChecks<TPayload, TGateCtx>(
   contract: ReadyForReviewCapable<TPayload, TGateCtx> &
     SelfReviewCapable &
+    RevisingContract &
     ClaimChallengingContract<TPayload, TGateCtx> & {
       activityType?: string;
       ioCompletionChecks?: readonly AsyncCompletionCheck<TPayload, TGateCtx>[];
@@ -228,12 +237,20 @@ export function activityIoCompletionChecks<TPayload, TGateCtx>(
   const claims = claimVerifierCheckOf(contract, run);
   const challenges = claimChallengeCheckOf(contract, run);
   const workReported = workReportedCheckOf<TPayload, TGateCtx>(contract);
+  const { revises } = contract;
+  const revision =
+    revises === undefined
+      ? []
+      : revises
+          .ioCompletionChecks(run)
+          .map((check) => onRevisionIo<TPayload, TGateCtx>(check, revises));
   return [
     ...(workReported === null ? [] : [workReported]),
     ...(contract.ioCompletionChecks ?? []).map((check) => boundToRun(check, run)),
     ...(scripts === null ? [] : [scripts]),
     ...(claims === null ? [] : [claims]),
     ...(challenges === null ? [] : [challenges]),
+    ...revision,
   ];
 }
 

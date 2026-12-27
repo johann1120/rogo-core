@@ -102,6 +102,12 @@ generation and key is the store's own rule, so a second attempt cannot claim or 
 reviewer note left open on purpose carries `disposition: { kind: 'deferred', deliveryId }` on its
 `doc.comments` entry.
 
+A code review that may fix keeps two entries of its own. `review_fix_base` (key
+`review-fix-base:<delivery>`, `fix-base-store.ts`) is the snapshot of the tree it started from.
+`review_fix_changes` (key `review-fix-changes:<reviewed>:<published>`, `fix-changes.ts`) is the
+files and the bounded diff between the two deliveries, saved at every publish and written once. The
+changes read returns it for `reviewRecordId` beside `phaseId`, also after the worktree is gone.
+
 Evidence content is always a blob: `ICrStore.evidence.save` (`PrismaCrStoreEvidence.ts`) applies
 the document entry, puts the canonical-JSON blob and adds its ref in one serializable transaction.
 `20261110301000_cr_store_evidence` moved every payload the old `cr_evidence` rows kept inline onto

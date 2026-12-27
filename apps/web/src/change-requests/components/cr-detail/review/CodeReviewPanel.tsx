@@ -31,8 +31,10 @@ import { Verdict, type VerdictTone } from '../kit/Verdict';
 import { ReviewObligationLedgers } from '../ObligationLedger';
 import type { PanelFileProps } from '../panelFileProps';
 import { ReviewFollowUps } from '../ReviewFollowUps';
-import { AgentNote, parsePayload, RowDetails } from '../stepPanelKit';
+import { AgentNote, contractPayload, parsePayload, RowDetails, strList } from '../stepPanelKit';
 import { ValidationTimeline } from '../ValidationTimeline';
+import { ReviewAndFixBlock } from './ReviewAndFix';
+import { RevisedReview } from './RevisedReview';
 
 // Not in `status.ts` — how a finding was established, in the reviewer's own
 // ladder (assertion → citation → execution).
@@ -99,9 +101,33 @@ export function CodeReviewPanel({
   crId,
   apiUrl,
   accessToken,
+  reviewFlow,
 }: PanelFileProps) {
   const payload = parsePayload(record, storedCodeReviewSchema);
   const { open, dialog } = useFileDialog(changes, loadDiff);
+  const flow =
+    record?.reviewTurn?.role === 'review' ? (
+      <ReviewAndFixBlock
+        record={record}
+        snapshot={snapshot}
+        crId={crId}
+        apiUrl={apiUrl}
+        accessToken={accessToken}
+        reviewFlow={reviewFlow}
+      />
+    ) : null;
+
+  if (record?.reviewTurn?.outcome === 'revised') {
+    const summary = strList(contractPayload(record)?.['summary']);
+    return (
+      <RevisedReview
+        record={record}
+        flow={flow}
+        fixed={<AgentNote items={summary} />}
+        testId="code-review-panel"
+      />
+    );
+  }
 
   if (payload === null) {
     // A run that never produced a verdict — never a blank card.
@@ -112,12 +138,13 @@ export function CodeReviewPanel({
           <p className="text-xs text-muted-foreground">
             {record.errorMessage ?? 'The reviewer session ended without a verdict.'}
           </p>
+          {flow}
           {/* A review that ended refused shows what it was refused for. */}
           <ValidationTimeline record={record} />
         </div>
       );
     }
-    return null;
+    return flow;
   }
 
   const sorted = [...payload.findings].toSorted(
@@ -161,6 +188,7 @@ export function CodeReviewPanel({
 
       <Verdict tone={tone} verdict={verdict} qualifier={qualifier} />
       <Numbers items={items} />
+      {flow}
 
       {openFindings.length > 0 && (
         <FindingList findings={openFindings} onOpen={open} testId="code-review-findings" />

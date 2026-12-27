@@ -44,3 +44,10 @@ export function validatorRoleOf(
     throw new Error(`gate validator ${activityType} role differs from its recorded contract`);
   return role;
 }
+
+export function isGateCheck(
+  config: Pick<GateCycleStepConfig, 'validatorRoles'>,
+  activityType: string,
+): boolean {
+  return validatorRoleOf(config, activityType) !== 'reviewer';
+}

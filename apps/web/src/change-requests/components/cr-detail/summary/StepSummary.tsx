@@ -220,7 +220,7 @@ function flowRecordsOf(ctx: StepContext): readonly ActivityRecordRow[] {
   if (runId !== null && runId !== (ctx.snapshot.currentRunId ?? null)) return own;
   return runTreeReader(ctx.snapshot)
     .currentRunRecords(phaseId)
-    .filter((r) => r.reviewTurn?.producer === activityType);
+    .filter((r) => r.reviewTurn?.producer === activityType || r.activityType === activityType);
 }
 
 // A failure that left nothing to show: the layout of what it made is not drawn.

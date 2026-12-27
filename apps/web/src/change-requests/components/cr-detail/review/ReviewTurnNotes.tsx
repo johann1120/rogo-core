@@ -13,10 +13,13 @@ import type { ActivityCommentRow, ActivityRecordRow, CrSnapshot } from '../../..
 import { listPersonAsks } from '../person-ask/personAskClient';
 import { checkStateLabel } from './IndependentCheck';
 import { changedCountsOf, RecordLink, turnViewOf } from './ReviewAndFix';
+import { RevisionChecks } from './RevisionChecks';
 import {
   deferredComments,
   flowContextOf,
   flowLabel,
+  type LevelWords,
+  levelWords,
   outcomeWords,
   plainNotes,
   type ReviewFlowContext,
@@ -144,11 +147,13 @@ function Notes({
   comments,
   open,
   deferred,
+  words,
 }: {
   readonly title: string;
   readonly comments: readonly ActivityCommentRow[];
   readonly open: ReviewFlowContext['openRecord'];
   readonly deferred: boolean;
+  readonly words: LevelWords;
 }) {
   if (comments.length === 0) return null;
   return (
@@ -175,7 +180,7 @@ function Notes({
                 <Pill className={reviewTurnChip('deferred')}>left open</Pill>
                 <span>knowingly left for a later stage, on</span>
                 <RecordLink recordId={c.disposition.deliveryId} open={open}>
-                  the design it was reviewing
+                  the {words.work} it was reviewing
                 </RecordLink>
               </p>
             )}
@@ -189,10 +194,13 @@ function Notes({
 function changedWords(
   outcome: string | null,
   counts: ReturnType<typeof changedCountsOf>,
+  { work, doer, compares }: LevelWords,
 ): string | null {
-  if (outcome === 'approved') return 'Nothing: it approved the design as it was reviewed.';
-  if (outcome === 'sent_back') return 'Nothing: it sent the design back to the designer.';
+  if (outcome === 'approved') return `Nothing: it approved the ${work} as it was reviewed.`;
+  if (outcome === 'sent_back') return `Nothing: it sent the ${work} back to the ${doer}.`;
   if (outcome !== 'revised') return null;
+  if (compares === 'files') return `It corrected the ${work}. The files are below.`;
+  if (compares === null) return `It corrected the ${work}.`;
   if (counts === null) return 'It corrected the design. The two designs are not both in this view.';
   const parts = [
     ...(counts.sections > 0 ? [countOf(counts.sections, 'design section')] : []),
@@ -234,10 +242,12 @@ export function ReviewTurnNotes({
   const deferred = deferredComments(record);
   const notes = plainNotes(record);
   const outcome = placed.outcome;
+  const words = levelWords(placed);
   const state = placed.evidence?.state ?? null;
   const changed = changedWords(
     outcome,
     outcome === 'revised' ? changedCountsOf(view?.reviewed ?? null, record) : null,
+    words,
   );
   const unresolved = deferred.length > 0 || (state !== null && state !== 'observed');
   return (
@@ -250,11 +260,13 @@ export function ReviewTurnNotes({
           {flowLabel(placed.flow)} · turn {placed.turn}
         </span>
         <Pill className={reviewTurnChip(outcome ?? 'none')} data-testid="notes-verdict">
-          {outcome === 'approved' ? 'approved' : outcomeWords(outcome, record.status)}
+          {outcome === 'approved' ? 'approved' : outcomeWords(outcome, record.status, words)}
         </Pill>
-        <Pill className={reviewCheckChip(state ?? 'none')} data-testid="notes-check">
-          independent check {checkStateLabel(state)}
-        </Pill>
+        {words.independentCheck && (
+          <Pill className={reviewCheckChip(state ?? 'none')} data-testid="notes-check">
+            independent check {checkStateLabel(state)}
+          </Pill>
+        )}
         {deferred.length > 0 && (
           <Pill className={reviewTurnChip('deferred')} data-testid="notes-deferred-count">
             {countOf(deferred.length, 'issue')} left open
@@ -288,8 +300,15 @@ export function ReviewTurnNotes({
         comments={deferred}
         open={ctx.openRecord}
         deferred
+        words={words}
       />
-      <Notes title="Reviewer notes" comments={notes} open={ctx.openRecord} deferred={false} />
+      <Notes
+        title="Reviewer notes"
+        comments={notes}
+        open={ctx.openRecord}
+        deferred={false}
+        words={words}
+      />
       <div className="space-y-1">
         <div className="text-xs font-medium text-muted-foreground">
           Questions to a person, and the answers
@@ -312,21 +331,30 @@ export function ReviewerRevisionNote({
   const placed = record.reviewTurn;
   if (placed?.role !== 'publish') return null;
   const ctx = flowContextOf(snapshot, record, reviewFlow);
+  const { doer, work, recordsChecks } = levelWords(placed);
   const review =
     placed.revisionOf === null
       ? null
       : (ctx.records.find((r) => r.id === placed.revisionOf) ??
         recordFinder(snapshot)(placed.revisionOf));
-  return (
+  const note = (
     <Banner tone="info" className="text-xs" data-testid="reviewer-revision-note">
       <span className="font-medium">Reviewer revision.</span> {ctx.agentNameOf(record)} corrected
-      the design while reviewing it in turn {placed.turn}, and this is that corrected design. No
-      separate designer session ran for it, so it has no session or cost of its own.{' '}
+      the {work} while reviewing it in turn {placed.turn}, and this is that corrected {work}. No
+      separate {doer} session ran for it, so it has no session or cost of its own.{' '}
       {review !== null && (
         <RecordLink recordId={review.id} open={ctx.openRecord}>
           Open the review it comes from
         </RecordLink>
       )}
+      {recordsChecks && <> The checks ran in the reviewer&apos;s session.</>}
     </Banner>
+  );
+  if (!recordsChecks) return note;
+  return (
+    <>
+      {note}
+      <RevisionChecks review={review} published={record} />
+    </>
   );
 }

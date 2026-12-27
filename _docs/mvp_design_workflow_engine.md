@@ -1434,7 +1434,7 @@ set of instructions, not every past rejection as another task.
 - **Recorded.** The executor writes the list to the revise record's `inputData.failedList`, and the round's `cr.gate.cycle.iterated` carries it as `failedList` — both only when it holds an entry.
 - **Replay.** The `gate-finding-protocol-v2` marker precedes the first versioned budget write. The stored revision controls all later dispatches and the run part identifies the accepted layout. No historical record is rewritten.
 - **The CR page.** The gate cycles tab draws a rejected cycle's list under its spine (`GateCycleView.tsx`; one entry is `FailedEntry.tsx`), read from the next cycle's doer record (`inputData.failedList`, the round's whole list) or, until that record exists, from the rejecting reviewers' stamps — their disputes only, and it says so (`roundFailedList`, `gateCycleModel.ts`). On a doer's card the obligation ledger (`ObligationLedger.tsx`) shows the list of the round that judged that run: a reviewer's dispute of a row on its list marks the row failed, with the reason and `toHold`; every other entry — a verification's output (folded), a person's comment, a dispute on another producer's list — is a row of its own below the list. A review's card marks the rows its own stamp disputes. A record from before the failed list shows none.
-- **Proved hermetically.** The Null agent's `dispute` scenario, beside `minimal` and `full` (`ContractScenario`, `change-requests/core/structured-contract/contract.ts`): the design, plan and code reviews (`null-payload.ts` in each) dispute one owed `must` in their gate's first cycle, with a blocking finding carrying `toHold` and an anchor, and approve from the second; a contract that does not declare it runs `full` (`scenarioFor`), so one Null agent carrying it can take a whole run. `sample-repo` owes one `must` at each gate — `rule.entry-point-named` to the designer and planner, `rule.logger-only` to the developer (`scripts/make-fixture-repo.sh`). `test/sim/gate-dispute.sim.spec.ts` runs every gate of the real default definitions on the real `crWorkflow` with each review disputing one owed `must` in its first cycle, and asserts, per gate, cycle 1 rejected and cycle 2 approved, and that the CR completes; the reviewer's one stamped entry and the revise record's list are `test/unit/change-requests/null-dispute-scenario.spec.ts` and `revise-input-baseline.spec.ts`.
+- **Proved hermetically.** The Null agent's `dispute` scenario, beside `minimal` and `full` (`ContractScenario`, `change-requests/core/structured-contract/contract.ts`): the design, plan and code reviews (`null-payload.ts` in each) dispute one owed `must` in their gate's first cycle, with a blocking finding carrying `toHold` and an anchor, and approve from the second; a contract that does not declare it runs `full` (`scenarioFor`), so one Null agent carrying it can take a whole run. The code review also declares `fix`: where its session may fix, it adds a line to a delivered file and submits a revision in the first turn, and approves from the second (`code-review/null-fix.ts`). `sample-repo` owes one `must` at each gate — `rule.entry-point-named` to the designer and planner, `rule.logger-only` to the developer (`scripts/make-fixture-repo.sh`). `test/sim/gate-dispute.sim.spec.ts` runs every gate of the real default definitions on the real `crWorkflow` with each review disputing one owed `must` in its first cycle, and asserts, per gate, cycle 1 rejected and cycle 2 approved, and that the CR completes; the reviewer's one stamped entry and the revise record's list are `test/unit/change-requests/null-dispute-scenario.spec.ts` and `revise-input-baseline.spec.ts`.
 
 #### 6.4.1 The next doer fixes the previous work (revise)
 
@@ -1521,38 +1521,48 @@ record and its own local ID. The reviewer answers each response once in `closedR
 condition and one successor citing `predecessor`. Reopening settled work uses `reopens`
 and new evidence. Neither a shorter list nor a repeated obligation is a closure. These
 are fields of the existing payloads, not a second conversation or an extra model turn.
-#### Review and fix — how the detailed design gate reviews
+#### Review and fix — how the design and the code are reviewed
 
 A level names the flow its gate runs (`LevelDefinition.flow`, `core/doer-flows/shared/registry.ts`).
-Three levels run the **handoff** (`doer-reviewer`): the reviewer sends the work back and the doer
-revises it. The detailed design runs **review and fix** (`doer-review-and-do`), which replaced the
-handoff for that gate. No setting selects the flow, and the handoff is no default, option or
-fallback for it. A change request keeps the definition it started with, so one already running
-finishes on the handoff it started with; a redo from a step rebuilds on today's definition and
-puts the detailed design on review and fix.
+The architect and the planner run the **handoff** (`doer-reviewer`): the reviewer sends the work
+back and the doer revises it. The detailed design and the developer run **review and fix**
+(`doer-review-and-do`), which replaced the handoff at those two gates: the reviewer corrects the
+work itself. No setting selects the flow. The one exception is a person: where a person develops,
+the developer's gate keeps the handoff (`personDoerKeepsHandoff`), so a finding goes back to them.
+
+A change request keeps the definition it started with, so one already running finishes on the flow
+it started with. A redo from a change request step puts the detailed design on today's flow. The
+developer's gate is in the phase table, which only a restart from the first step takes anew
+(`redo/current-definition.ts`); a redo of a phase, or of one of its steps, keeps the recorded one.
+
+What differs between the two levels is declared, not coded: `LevelDefinition.reviewAndFix` names the
+word for the work, the earlier outputs the reviewer is shown and whether the independent check below
+applies.
 
 One turn of review and fix:
 
-1. **Review.** One headless reviewer reviews the current design in a single session
+1. **Review.** One headless reviewer reviews the current delivery in a single session
    (`doer-review-and-do/session.ts`). It can read the pinned repositories, leave notes
    (`review_note`), run its own experiments (`run_experiment`), try a submission
    (`check_submission`), ask the person where the step is listed in `workflow.askPerson.activities`
    (`ask_person`; the answer resumes the same turn), and submit exactly one of an **approval** of
-   the unchanged design with its own obligation assessments, or a **revision**: the complete
-   corrected design, validated in the session by the designer's own contract.
+   the unchanged work with its own obligation assessments, or a **revision**, validated in the
+   session by the producer's own contract. A design's revision is the complete corrected design; a
+   code revision is what the fix changes in the developer's report, and the work tree is the fix.
 2. **Publication.** A revision is published as a new delivery of the producer by the reviewer that
-   wrote it — one plain call through the producer's normal completion, with no designer session and
-   no panel. Only that reviewer, for its current revision of the current design, may publish; a
+   wrote it — one plain call through the producer's normal completion, with no model session and
+   no panel. Only that reviewer, for its current revision of the current delivery, may publish; a
    repeated call after a lost result returns the delivery already accepted.
 3. **A fresh review.** A different agent reviews the published delivery in a new session. The flow
-   names each turn's reviewer: odd turns the level's reviewer assignment, even turns the designer
-   assignment (a panel's consolidator; where the designer is a person, the every-level designer).
-   No agent reviews a revision it wrote. Only an approval of the exact delivery under review
-   advances the gate.
+   names each turn's reviewer from who wrote the delivery under review: the level's reviewer
+   assignment reviews the producer's work, the producer's assignment reviews the reviewer's fix
+   (a panel's consolidator; where the designer is a person, the every-level designer). No agent
+   reviews a revision it wrote. Only an approval of the exact delivery under review advances the
+   gate.
 
 Every review turn is an agent's. A person reviews afterwards on the CR page and answers questions.
 Assignments the flow cannot run with — a person as the reviewer, or one single agent as both
-designer and reviewer — are refused when the change request starts, at a redo and at dispatch
+producer and reviewer — are refused when the change request starts, at a redo and at dispatch
 (`422 ASSIGNMENT_REFUSED`), before any work. Each turn runs at the model and effort its agent is
 configured with, at assurance level 3 too.
 
@@ -1561,7 +1571,31 @@ stored on the comment as a disposition naming the delivery under review, shown b
 and handed to the next reviewer with the other notes. A note without the mark is a note; nothing
 reads a disposition out of prose.
 
-**Independent evidence (optional).** `review-and-ship.detailedDesignReview.independentEvidence`
+**The developer's gate.** The reviewer of code edits files, which adds four things.
+
+- *The tree.* A reviewer that may fix gets the developer's file and shell tools, and never commits.
+  Before it starts, a snapshot of the tree is saved as CR evidence for the delivery under review
+  (`fix-base-store.ts`, `fixed-tree.ts`). A session that is resumed after a step-in, a question, a
+  shutdown or a hard death finds its edits as it left them; one that starts fresh gets the snapshot
+  back first. An approval over a changed tree is refused and the tree is put back. A branch that
+  moved under the review is refused and nothing is put back.
+- *The checks.* The fixing session runs the developer's own completion checks
+  (`completion/revision-checks.ts`). A red one is the session's next prompt, a check that could not
+  run is recorded as that, and a file changed after the accepted fix must be reported again. An
+  approval runs none of them. After the publication the gate's `local_verification` runs on the
+  published tree as on any delivery; a red one goes to the developer, and the level's reviewer
+  reviews what the developer then delivers.
+- *The report.* The published delivery is the developer's report with the fix merged into it: what
+  the reviewer left out carries forward, and the file list is read from the tree. It may settle a
+  step or an open point the developer left.
+- *The round limit.* A gate that runs out of rounds parks with the last reviewer's tree in place.
+
+The CR page shows both gates the same way: the path of turns, who fixed and who approved, what the
+fix changed and the session's checks. The files and the diff of a code fix are stored when it is
+published (`fix-changes.ts`; `GET /api/change-requests/:id/changes?phaseId=&reviewRecordId=`),
+because the delivered trees go when the worktree is removed.
+
+**Independent evidence (optional, the detailed design only).** `review-and-ship.detailedDesignReview.independentEvidence`
 (default off; global, customer or repository; frozen when a change request starts) adds one extra
 session before the first review of a draft: the agent assigned to `claim_verifier` tests the
 existing code the draft relies on, and the reviewer is given what it observed. Turning the setting
@@ -1588,8 +1622,9 @@ off stops the extra session for new change requests; the reviewer's own experime
   `read_file` and `run_experiment` only. Repository and test text are treated as data.
 
 **Limits.** These paths are proved on fakes: the gate, the executor and the assignments with fake
-runners (`doer-flows-executor.int.spec.ts`, `doer-flows-evidence.int.spec.ts`), and the verifier's
-run and its accounting (`review-experiment.spec.ts`). Live provider behavior — whether a real
+runners (`doer-flows-executor.int.spec.ts`, `doer-flows-evidence.int.spec.ts`, and
+`doer-flows-developer*.int.spec.ts` for code), and the verifier's run and its accounting
+(`review-experiment.spec.ts`). Live provider behavior — whether a real
 reviewer chooses to revise, how long a real verifier takes, what the sandbox refuses on a given
 repository — is seen only on a rig run. Where the experiment sandbox is not available the check
 reports `unavailable` and the review goes on without it.

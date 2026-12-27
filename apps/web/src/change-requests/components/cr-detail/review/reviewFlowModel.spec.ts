@@ -53,7 +53,7 @@ describe('reviewFlowPath', () => {
       [2, 'approved', null],
     ]);
     expect(path?.reviewerRevisions).toBe(1);
-    expect(path?.designerSendBacks).toBe(0);
+    expect(path?.sendBacks).toBe(0);
     expect(path?.approval?.review.agentId).toBe('agent-second');
     expect(path?.verdict).toBe('approved');
   });
@@ -82,7 +82,7 @@ describe('reviewFlowPath', () => {
 
   it('counts a send-back to the designer apart from a reviewer revision', () => {
     const path = reviewFlowPath([turned({ outcome: 'sent_back' })], none);
-    expect(path?.designerSendBacks).toBe(1);
+    expect(path?.sendBacks).toBe(1);
     expect(path?.reviewerRevisions).toBe(0);
     expect(path?.verdict).toBe('sent_back');
   });

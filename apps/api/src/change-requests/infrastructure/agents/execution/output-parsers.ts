@@ -33,6 +33,7 @@ import type {
   ReviewEvidence,
 } from '../../../core/domain/activity-output.js';
 import { priorOutputTypeOf } from '../../../core/domain/prior-output.js';
+import { reviewAndFixOf } from '../../../core/levels/levels.js';
 import { renderFailedList } from '../../../core/review-protocol/failed-list.js';
 import type { PromptBriefPanelSeat } from '../../../core/structured-contract/index.js';
 import {
@@ -550,14 +551,16 @@ function sourceIndexSections(context: AgentContext): PromptSection[] {
   ];
 }
 
-function reviewObservations(notes?: readonly string[]): PromptSection[] {
+function reviewObservations(context: AgentContext): PromptSection[] {
+  const notes = context.reviewHandoff;
   if (!notes?.length) return [];
+  const work = reviewAndFixOf(context.reviewAndDoProducer)?.revisedWork ?? 'work';
   return [
     {
       name: 'review_comments',
       text: [
         '## Prior review observations',
-        'Use these as leads. Verify the revised design independently.',
+        `Use these as leads. Verify the revised ${work} independently.`,
         ...notes,
       ].join('\n'),
     },
@@ -565,7 +568,8 @@ function reviewObservations(notes?: readonly string[]): PromptSection[] {
 }
 
 function experimentSections(context: AgentContext): PromptSection[] {
-  return context.reviewExperiment && context.reviewAndDoProducer === 'detailed_design'
+  return context.reviewExperiment &&
+    reviewAndFixOf(context.reviewAndDoProducer)?.independentEvidence === true
     ? [{ name: 'review_experiment', text: context.reviewExperiment }]
     : [];
 }
@@ -661,7 +665,7 @@ export function userMessageSections(context: AgentContext): PromptSection[] {
     context.priorOutputs,
     context.reviewAndDoProducer,
   );
-  sections.push(...reviewObservations(context.reviewHandoff));
+  sections.push(...reviewObservations(context));
   if (priorOutputs !== null) sections.push({ name: 'prior_output', text: priorOutputs });
 
   // What the reviewers of the level above passed down to this one (design-levels-adoption 8.1),

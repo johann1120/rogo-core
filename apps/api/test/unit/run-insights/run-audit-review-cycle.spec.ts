@@ -23,6 +23,7 @@
 import pino from 'pino';
 import { describe, expect, it } from 'vitest';
 import { findingHistoryOf } from '../../../src/change-requests/core/review-protocol/finding-history.js';
+import { reviewRevisionRecord } from '../../../src/change-requests/core/structured-contract/review-revision.js';
 import type {
   AttemptView,
   RecordView,
@@ -329,6 +330,113 @@ describe('gates.rounds@2', () => {
       [`${DESIGN_KEY} retries`]: 1,
     });
     expect(result.metrics).toMatchObject({ reviewerRevisions: 1, sendBacks: 0 });
+  });
+});
+
+const CODE_GATE = 'phase-1--default-phase-2';
+const CODE_KEY = `developer@${CODE_GATE}`;
+const REPORT = { summary: ['Fixed.'], steps: [{ step: 'S1', status: 'done' }] };
+
+function developed(cycle: number, start: number, inputData: Row | null = null): AttemptView {
+  const step = cycle === 1 ? 'phase-1--default-phase-1' : CODE_GATE;
+  return attemptOf(
+    {
+      activityType: 'developer',
+      activityRecordId: `dev-${String(cycle)}`,
+      stepKey: `${step}--developer/cycle-${String(cycle)}`,
+      inputData,
+      outputData: { contractId: 'developer@1', identity: { side: 'doer' }, payload: REPORT },
+    },
+    start,
+  );
+}
+
+const publishedFix = (cycle: number, start: number) =>
+  developed(cycle, start, {
+    flowTurn: { role: 'publish', producer: 'developer', revisionId: `cr-${String(cycle - 1)}` },
+  });
+
+function codeReview(cycle: number, start: number, outputData: Row): AttemptView {
+  return attemptOf(
+    {
+      activityType: 'code_review_l1',
+      activityRecordId: `cr-${String(cycle)}`,
+      stepKey: `${CODE_GATE}--code_review_l1/cycle-${String(cycle)}`,
+      inputData: { flowTurn: { role: 'review', producer: 'developer' } },
+      outputData,
+    },
+    start,
+  );
+}
+
+const fixed = (cycle: number, start: number) =>
+  codeReview(cycle, start, { ...reviewRevisionRecord('code_review@1', REPORT) });
+
+const approves = (cycle: number, start: number, upstreamConformance: Row[] = []) =>
+  codeReview(cycle, start, {
+    contractId: 'code_review@1',
+    identity: { side: 'reviewer' },
+    payload: { verdict: 'approve', comments: [] },
+    decision: 'approved',
+    upstreamConformance,
+  });
+
+const codeRounds = (attempts: AttemptView[]) =>
+  numbers(gatesRoundsV2.run(viewOf({ attempts })).rows);
+
+describe('gates.rounds@2 at the developer gate', () => {
+  it('one fix is one reviewer revision, no send-back and one approved round', () => {
+    const attested = { activityType: 'developer', documentId: 'd', assessment: 'confirmed' };
+    for (const rows of [[], [attested]]) {
+      expect(
+        codeRounds([developed(1, 0), fixed(1, 10), publishedFix(2, 20), approves(2, 30, rows)]),
+      ).toEqual({
+        [`${CODE_KEY} rounds`]: 2,
+        [`${CODE_KEY} reviews`]: 2,
+        [`${CODE_KEY} revises`]: 1,
+        [`${CODE_KEY} reviewerRevisions`]: 1,
+        [`${CODE_KEY} sendBacks`]: 0,
+        [`${CODE_KEY} approvedRounds`]: 1,
+        [`${CODE_KEY} retries`]: 0,
+      });
+    }
+  });
+
+  it('a red check after a publish is one reviewer revision and one send-back', () => {
+    expect(
+      codeRounds([
+        developed(1, 0),
+        fixed(1, 10),
+        publishedFix(2, 20),
+        developed(3, 30),
+        approves(3, 40),
+      ]),
+    ).toMatchObject({
+      [`${CODE_KEY} rounds`]: 2,
+      [`${CODE_KEY} revises`]: 2,
+      [`${CODE_KEY} reviewerRevisions`]: 1,
+      [`${CODE_KEY} sendBacks`]: 1,
+      [`${CODE_KEY} approvedRounds`]: 1,
+    });
+  });
+
+  it('counts the fixes of a gate no review has approved yet', () => {
+    expect(
+      codeRounds([developed(1, 0), fixed(1, 10), publishedFix(2, 20), fixed(2, 30)]),
+    ).toMatchObject({
+      [`${CODE_KEY} rounds`]: 2,
+      [`${CODE_KEY} reviewerRevisions`]: 1,
+      [`${CODE_KEY} approvedRounds`]: 0,
+    });
+  });
+
+  it('leaves the first version’s reading of the same gate as it was', () => {
+    const attempts = [developed(1, 0), fixed(1, 10), publishedFix(2, 20), approves(2, 30)];
+    expect(numbers(gatesRounds.run(viewOf({ attempts })).rows)).toEqual({
+      [`unknown@${CODE_GATE} rounds`]: 1,
+      [`unknown@${CODE_GATE} reviews`]: 2,
+      [`unknown@${CODE_GATE} revises`]: 0,
+    });
   });
 });
 

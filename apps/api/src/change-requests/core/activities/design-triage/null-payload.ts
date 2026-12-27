@@ -20,9 +20,10 @@ import type { SubmitDesignTriageInput } from './schema.js';
 
 export function nullDesignTriagePayload(scenario: ContractScenario): SubmitDesignTriageInput {
   switch (scenario) {
-    // `dispute` is a reviewer's scenario: a contract that does not declare it runs it as `full`
-    // (`scenarioFor`).
+    // `dispute` and `fix` are a reviewer's scenarios: a contract that does not declare one runs it
+    // as `full` (`scenarioFor`).
     case 'dispute':
+    case 'fix':
     case 'full': {
       return {
         request: { restated: ['Add a second arithmetic operation to the sample library.'] },

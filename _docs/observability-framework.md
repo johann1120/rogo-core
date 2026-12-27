@@ -495,8 +495,10 @@ delivered in, so a verify-only round folds into the next.
   tells apart: `reviewerRevisions` (a revise the reviewer published itself), `sendBacks` (a revise
   the doer made after a send-back; `revises` is the sum of the two), `approvedRounds` (rounds every
   review approved) and `retries` (attempts after the first of a delivery). A handoff gate has no
-  reviewer revisions, so its send-backs equal its revises. Never fails. Sets sealed with `@1` keep
-  their rows.
+  reviewer revisions, so its send-backs equal its revises. The detailed design's and the
+  developer's gates both run review and fix; at the developer's, a red check after a published fix
+  counts as a send-back. A gate whose reviews attest no obligation takes its producer from the
+  review's turn. Never fails. Sets sealed with `@1` keep their rows.
 - `findings.origin@1` — each blocking finding of round 2 on: `repeat` (the round before disputed
   its obligation, by attestation or blocking finding), else `fix_introduced` (its anchor names a
   part the revise before it changed), else `missed`; `unknown` where the contracts cannot say.

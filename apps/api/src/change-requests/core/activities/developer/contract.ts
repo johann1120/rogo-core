@@ -123,6 +123,7 @@ import {
   REPORT_STEP,
   resetStepsForNewRun,
   SUBMIT_FILE_CHANGES,
+  settleSubmittedSteps,
 } from './tools.js';
 import { withCarriedSteps, withDerivedReport } from './work-report.js';
 
@@ -247,6 +248,8 @@ export const developerContract: StructuredContract<SubmitFileChangesInput, Devel
   ): Promise<void> => {
     await resetStepsForNewRun(input, state);
   },
+  onAccepted: (input: ContractToolsInput, payload: SubmitFileChangesInput): Promise<void> =>
+    settleSubmittedSteps(input, payload.steps),
   render: renderDocs,
   historyDigest: developerHistoryDigest,
   scenarios: ['minimal', 'full'],

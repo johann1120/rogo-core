@@ -78,6 +78,7 @@ const CODE_REVIEW = 'code_review_l1';
 const DESIGN_MUST = 'rule.entry-point-named#1';
 const CODE_MUST = 'rule.logger-only#1';
 const PHASES = [{ name: 'first' }, { name: 'second' }];
+const HANDOFF_LEVELS = LEVELS.filter((level) => level.flow !== 'doer-review-and-do');
 
 // The cycle-1 reviewer's one dispute: a send-back whose failed list names the obligation, for
 // `producer`, on the exact delivery the reviewer read when it names one.
@@ -347,7 +348,7 @@ function reviewPair(call: ExecuteActivityFnInput, run: CrRun, producer: string, 
 
 function pairExecutor(missing: boolean) {
   return (call: ExecuteActivityFnInput, run: CrRun) => {
-    const level = LEVELS.find((item) => item.reviewers[1].includes(call.activityType));
+    const level = HANDOFF_LEVELS.find((item) => item.reviewers[1].includes(call.activityType));
     if (level) return reviewPair(call, run, level.doer, missing);
     if (!call.failedList?.length) return execute(call);
     const disputeB = call.failedList.length === 1;
@@ -378,7 +379,7 @@ function pairExecutor(missing: boolean) {
 }
 
 async function drivePair(handle: Handle, run: CrRun) {
-  for (const level of LEVELS) {
+  for (const level of HANDOFF_LEVELS) {
     const reviewer = level.reviewers[1][0];
     if (!reviewer) throw new Error(`Missing L1 reviewer for ${level.id}`);
     const interrupted = await untilState(
@@ -467,19 +468,19 @@ describe('disputes under one obligation through every gate (sim)', () => {
     expectDisputeOrder(await disputeRun(bundle, 'dispute-failed'));
   });
 
-  it('retains only the open sibling across interruption and scoped decision at every level', async () => {
+  it('retains only the open sibling across interruption and scoped decision at every level that hands findings back', async () => {
     const run = await runPair(bundle, false);
     expect(run.error).toBeNull();
     expect(run.result?.finalStatus).toBe('completed');
     const gates = Object.values(run.states.at(-1)?.gates ?? {}).filter(
-      (gate) => gate.findingProtocol === 2,
+      (gate) => gate.findingProtocol === 2 && gate.reviewRounds !== 1,
     );
-    expect(gates).toHaveLength(LEVELS.length);
+    expect(gates).toHaveLength(HANDOFF_LEVELS.length);
     for (const gate of gates)
       expect(gate).toMatchObject({ outcome: 'passed', reviewRounds: 4, checkFailures: 0 });
     const developerPhase = run.calls.find((call) => call.activityType === DEVELOPER)?.phaseId;
     expect(cyclesOf(run, 'local_verification', developerPhase)).toEqual([1, 2, 3, 4]);
-    for (const level of LEVELS) {
+    for (const level of HANDOFF_LEVELS) {
       const phase = run.calls.find((call) => call.activityType === level.doer)?.phaseId;
       for (const reviewer of level.reviewers[1])
         expect(cyclesOf(run, reviewer, phase)).toEqual([1, 2, 3, 4]);

@@ -28,7 +28,7 @@ export interface DoerFlow {
   readonly name: DoerFlowName;
   reviewer(request: ReviewRequest): ReviewSeat | null;
   refusal(gate: FlowGate, seats?: readonly LevelSeats[]): string | null;
-  actor(turn: number, seats: LevelSeats): SeatAgent | null;
+  actor(turn: Pick<ReviewSeat, 'assignment' | 'reviewer'>, seats: LevelSeats): SeatAgent | null;
 }
 
 export interface ReviewSeat {
@@ -46,4 +46,5 @@ export interface ReviewRequest {
   producer: string;
   reviewers: readonly string[];
   turn: number;
+  author?: string | undefined;
 }

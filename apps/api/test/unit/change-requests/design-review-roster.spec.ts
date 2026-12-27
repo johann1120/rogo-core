@@ -174,6 +174,22 @@ it('gives the combined reviewer the entire design and only the relevant observat
   expect(message).not.toContain('not the detail beyond it');
 });
 
+it.each([
+  ['detailed_design', 'design', true],
+  ['developer', 'code', false],
+])('words a %s review by its own level, and shows independent evidence only where declared', (producer, work, evidence) => {
+  const sections = userMessageSections({
+    ...messageContext('code_review_l2', { assuranceLevel: 2 }),
+    reviewAndDoProducer: producer,
+    reviewHandoff: ['Check the recovery path.'],
+    reviewExperiment: 'Observed output.',
+  });
+  expect(sections.find((section) => section.name === 'review_comments')?.text).toContain(
+    `Verify the revised ${work} independently.`,
+  );
+  expect(sections.some((section) => section.name === 'review_experiment')).toBe(evidence);
+});
+
 describe('L3 without a panel', () => {
   const context = messageContext('design_review_l3', { assuranceLevel: 3 });
 

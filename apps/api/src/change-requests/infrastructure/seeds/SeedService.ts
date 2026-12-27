@@ -92,6 +92,7 @@ import { selectSeedRecords } from '../../core/seeds/select.js';
 import {
   remapSeedBundle,
   remapSeedInput,
+  remapSeedOutput,
   seedCaptureClosure,
   seedSnapshotAtBoundary,
 } from '../../core/seeds/state.js';
@@ -571,7 +572,7 @@ export class SeedService implements ISeedService {
             stepIndex: r.stepIndex,
           },
         },
-        outputData: r.outputData,
+        outputData: remapSeedOutput(r.outputData, recordIds),
         errorMessage: r.errorMessage,
         correlationId: null,
         deliveredSha: r.deliveredSha,
@@ -825,8 +826,8 @@ export class SeedService implements ISeedService {
       // Compare code structure using the same concrete defaults on both sides. Captured
       // per-CR budget overrides remain in state; settings are frozen anew for pending work.
       definition: hashDefinitions({
-        cr: freezeGateValidatorRoles(withGateSettings(recorded.cr, null)),
-        phase: freezeGateValidatorRoles(withGateSettings(recorded.phase, null)),
+        cr: withGateSettings(freezeGateValidatorRoles(recorded.cr), null),
+        phase: withGateSettings(freezeGateValidatorRoles(recorded.phase), null),
       }),
       scenario: hashText(scenarioRaw),
       shared: await this.deps.fingerprints.shared(),

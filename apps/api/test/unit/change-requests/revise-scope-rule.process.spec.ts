@@ -1,9 +1,7 @@
 // The revise scope rule (obligation-list-review-and-scoped-revision 3.4, 3.5, decision 2): a revise
-// changes only what its failed list bounds; a part outside needs a `fixes` row with a reason, and
-// is then delivered as `outOfBounds` — shown to the reviewer, re-owing the obligations citing it —
-// never refused. Refused when such a part has no row or no reason. Each edit names the findings it
-// fixes (verified-review-cycle 5.4): a changed part inside the bound — or any, when nothing bounds
-// the round — with no `fixes` row naming a failed entry is refused `revise_edit_without_fixes`.
+// changes only what its failed list bounds; a part outside is delivered as `outOfBounds` — shown to
+// the reviewer, re-owing the obligations citing it. The developer's work is read from the tree
+// (`workFromTree`), so a part outside with no `fixes` row is stamped `TREE_REASON`, never refused.
 // Keyed on the doer adapter, through `judgeGate`; the code's changes are read from the work tree
 // against the base's delivered tree (real git), not from self-reported `fileChanges`.
 /* eslint-disable security/detect-non-literal-fs-filename */
@@ -24,8 +22,9 @@ import { failedEntryId } from '../../../src/change-requests/core/review-protocol
 import type { ReviseBase } from '../../../src/change-requests/core/review-protocol/revise-base.js';
 import type { ReviseScopeContract } from '../../../src/change-requests/core/review-protocol/revise-scope-rule.js';
 import {
-  REVISE_OUT_OF_BOUNDS,
+  outOfBoundsOf,
   reviseScopeFindings,
+  TREE_REASON,
   withReviseWork,
 } from '../../../src/change-requests/core/review-protocol/revise-scope-rule.js';
 import type { StructuredOutput } from '../../../src/change-requests/core/structured-contract/index.js';
@@ -155,6 +154,16 @@ function fixed(part: string, entries: string[] = [disputeAId], reason = 'fixes i
   return { part, entries, reason };
 }
 const fixA = fixed('src/a.ts');
+const CITED_BY = new Map([
+  ['src/b.ts', 'doc-x#2'],
+  ['src/c.ts', 'doc-x#3'],
+]);
+function fromTree(...parts: string[]) {
+  return parts.map((part) => {
+    const cited = CITED_BY.get(part);
+    return { part, entries: [], reason: TREE_REASON, reowes: cited === undefined ? [] : [cited] };
+  });
+}
 
 // One judge result entry, as the validation record keeps it.
 function judgeEntry(obligationId: string, at: string) {
@@ -237,13 +246,11 @@ describe('revise scope rule over the work tree (real git)', () => {
     // Without the tree read, the self-report looks in bounds.
     expect(reviseScopeFindings(coder, next, ctx)).toEqual([]);
     const judged = await withReviseWork(coder, ctx, { worktreeRoot: repo });
-    const [finding] = reviseScopeFindings(coder, next, judged);
-    expect(finding?.code).toBe(REVISE_OUT_OF_BOUNDS);
-    for (const part of ['src/b.ts', 'src/c.ts', 'src/d.ts']) {
-      expect(finding?.reason).toContain(`\`${part}\``);
-    }
+    expect(reviseScopeFindings(coder, next, judged)).toEqual([]);
     // a.ts was the failed entry's own file: in bounds, so not among the parts named.
-    expect(finding?.reason.split(', which the failed entries')[0]).not.toContain('`src/a.ts`');
+    const outside = outOfBoundsOf(coder, next, judged);
+    expect(outside).toHaveLength(3);
+    expect(outside).toEqual(expect.arrayContaining(fromTree('src/b.ts', 'src/c.ts', 'src/d.ts')));
   });
 
   it('does not count Rogo’s own CR docs written between the deliveries as the doer’s change', async () => {
@@ -308,9 +315,8 @@ describe('revise scope rule over the work tree (real git)', () => {
       const { ctx } = await mergedRevise();
       await writeFile(path.join(repo, 'src', 'b.ts'), 'export const b = 3;\n');
       const judged = await withReviseWork(coder, ctx, { worktreeRoot: repo });
-      const outside = reviseScopeFindings(coder, next, judged)[0]?.reason.split(', outside')[0];
-      expect(outside).toContain('`src/b.ts`');
-      expect(outside).not.toContain('`src/e.ts`');
+      expect(reviseScopeFindings(coder, next, judged)).toEqual([]);
+      expect(outOfBoundsOf(coder, next, judged)).toEqual(fromTree('src/b.ts'));
     });
 
     it('still counts the doer’s own earlier work taken back', async () => {
@@ -318,15 +324,17 @@ describe('revise scope rule over the work tree (real git)', () => {
       // c.ts back to what the base has: a change no merge made.
       await writeFile(path.join(repo, 'src', 'c.ts'), 'export const c = 1;\n');
       const judged = await withReviseWork(coder, ctx, { worktreeRoot: repo });
-      expect(reviseScopeFindings(coder, next, judged)[0]?.reason).toContain('`src/c.ts`');
+      expect(reviseScopeFindings(coder, next, judged)).toEqual([]);
+      expect(outOfBoundsOf(coder, next, judged)).toEqual(fromTree('src/c.ts'));
     });
 
     it('counts a merge of a branch origin does not have as the worktree’s own work', async () => {
       const { ctx } = await mergedRevise(false);
       const judged = await withReviseWork(coder, ctx, { worktreeRoot: repo });
-      const outside = reviseScopeFindings(coder, next, judged)[0]?.reason.split(', outside')[0];
-      expect(outside).toContain('`src/b.ts`');
-      expect(outside).toContain('`src/e.ts`');
+      expect(reviseScopeFindings(coder, next, judged)).toEqual([]);
+      const outside = outOfBoundsOf(coder, next, judged);
+      expect(outside).toHaveLength(2);
+      expect(outside).toEqual(expect.arrayContaining(fromTree('src/b.ts', 'src/e.ts')));
     });
   });
 
@@ -386,9 +394,10 @@ hubs: []
     it('unreported, read off the tree: authored governance remains outside the failed bounds', async () => {
       const { coder, base, judged } = await mapRevise();
       const next = { ...base, fileChanges: [change('src/a.ts', 'fixed')], fixes: [fixA] };
-      const [finding] = reviseScopeFindings(coder, next, judged);
-      expect(finding?.code).toBe(REVISE_OUT_OF_BOUNDS);
-      for (const file of MAP_FILES) expect(finding?.reason).toContain(`\`${file}\``);
+      expect(reviseScopeFindings(coder, next, judged)).toEqual([]);
+      const outside = outOfBoundsOf(coder, next, judged);
+      expect(outside).toHaveLength(MAP_FILES.length);
+      expect(outside).toEqual(expect.arrayContaining(fromTree(...MAP_FILES)));
     });
 
     it('reported in fileChanges, as the tool asks: out of bounds, as any reported part', async () => {
@@ -397,10 +406,10 @@ hubs: []
         ...base,
         fileChanges: [change('src/a.ts', 'fixed'), ...MAP_FILES.map((file) => change(file))],
       };
-      const [finding] = reviseScopeFindings(coder, next, judged);
-      expect(finding?.code).toBe(REVISE_OUT_OF_BOUNDS);
-      const outside = finding?.reason.split(', which the failed entries')[0] ?? '';
-      for (const file of MAP_FILES) expect(outside).toContain(`\`${file}\``);
+      expect(reviseScopeFindings(coder, next, judged)).toEqual([]);
+      const outside = outOfBoundsOf(coder, next, judged);
+      expect(outside).toHaveLength(MAP_FILES.length);
+      expect(outside).toEqual(expect.arrayContaining(fromTree(...MAP_FILES)));
     });
   });
 

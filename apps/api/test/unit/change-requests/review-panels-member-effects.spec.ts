@@ -792,7 +792,7 @@ describe('combined review and revision', () => {
             {
               obtainSubmission: async (input) => {
                 calls++;
-                combined.attach(input);
+                await combined.attach(input);
                 const call = (name: string, raw: Record<string, unknown>) => {
                   const tool = input.session.sessionTools.tools.find((t) => t.name === name);
                   if (!tool) throw new Error(name);

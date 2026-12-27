@@ -750,9 +750,12 @@ describe('NullAgent — canned-payload path', () => {
 
   // obligation-list-review 2.3: `dispute` is a reviewer's scenario; one agent carrying it works a
   // whole run, so every contract that does not declare it runs it as `full`.
-  it('runs `dispute` as `full` on a contract that does not declare it', async () => {
+  it.each([
+    'dispute',
+    'fix',
+  ])('runs `%s` as `full` on a contract that does not declare it', async (nullScenario) => {
     registerStructuredContract(testContract());
-    const result = await nullAgent({ nullScenario: 'dispute' }).execute(context());
+    const result = await nullAgent({ nullScenario }).execute(context());
     expect(result.status).toBe('success');
     const out = result.outputData as unknown as { payload: { rationale: string } };
     expect(out.payload.rationale).toBe('canned full payload');

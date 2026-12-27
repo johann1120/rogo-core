@@ -5,16 +5,21 @@
 import type { ReactNode } from 'react';
 
 import type { ActivityRecordRow } from '@/change-requests/lib/snapshotTypes';
+import { CORRECTED_BY_REVIEWER, correctedByReviewer } from '../review/reviewFlowModel';
+import { whatItFixed, whoReviewsNext } from '../review/whatItFixed';
 import { Forecast, KeyFacts, OpenThing, Outcome, ShortList } from './blocks';
 import {
   arr,
+  CHECKS_FIRST,
   decisionOf,
   fileChangesOf,
   firstSentence,
+  fixesToCheck,
   type Json,
   mustChange,
   out,
   payload,
+  reviewBefore,
   type StepContext,
   shapeOf,
   str,
@@ -61,19 +66,29 @@ function phaseCount(ctx: SummaryContext): number {
 const review: ActivitySummaries = {
   before: (ctx) => {
     // On a later round: what the last round asked to be fixed is what this one checks first.
-    const last = ctx.step.records.at(-2) ?? (ctx.record === null ? ctx.step.records.at(-1) : null);
-    const asked = mustChange(last);
+    const fixed = fixesToCheck(ctx);
+    const asked = fixed.length > 0 ? fixed : mustChange(reviewBefore(ctx));
     if (asked.length === 0) return null;
     return (
       <Forecast>
-        <ShortList
-          title="Checks first that these were fixed"
-          items={asked.map((line) => firstSentence(line) ?? line)}
-        />
+        <ShortList title={CHECKS_FIRST} items={asked.map((line) => firstSentence(line) ?? line)} />
       </Forecast>
     );
   },
-  after: ({ record }) => {
+  after: ({ record, snapshot }) => {
+    if (record !== null && correctedByReviewer(record)) {
+      return (
+        <>
+          <Outcome tone="neutral" sub={whoReviewsNext(record, snapshot)}>
+            {CORRECTED_BY_REVIEWER}
+          </Outcome>
+          <ShortList
+            title="What the reviewer fixed"
+            items={whatItFixed(record, snapshot).map((line) => firstSentence(line) ?? line)}
+          />
+        </>
+      );
+    }
     const ok = approved(record);
     const p = payload(record);
     const mustFix = mustChange(record);

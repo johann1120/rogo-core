@@ -1459,6 +1459,24 @@ export function crStoreContract(
       await expect(evidence.load(crId, 'another-id')).rejects.toThrow(/not found/);
     });
 
+    it('the changes of two fixes in one phase are two entries, each read by its own key', async () => {
+      const crId = await h.seed();
+      const evidence = new CrStoreEvidence(() => h.store);
+      const changes = (reviewedId: string, publishedId: string) => ({
+        changeRequestId: crId,
+        generation: 0,
+        key: `review-fix-changes:${reviewedId}:${publishedId}`,
+        kind: 'review_fix_changes',
+        payload: { reviewedId, publishedId, files: [], diff: `+${publishedId}`, truncated: false },
+      });
+      const first = await evidence.save(changes('dev-1', 'dev-2'));
+      const second = await evidence.save(changes('dev-2', 'dev-3'));
+      expect(await evidence.save(changes('dev-1', 'dev-2'))).toEqual(first);
+      expect((await h.store.read(crId))?.view.evidence).toHaveLength(2);
+      expect((await evidence.load(crId, first.id))['diff']).toBe('+dev-2');
+      expect((await evidence.load(crId, second.id))['diff']).toBe('+dev-3');
+    });
+
     it('evidence of another generation is refused', async () => {
       const crId = await h.seed();
       const evidence = new CrStoreEvidence(() => h.store);

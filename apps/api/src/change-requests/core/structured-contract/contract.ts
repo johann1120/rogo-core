@@ -79,18 +79,23 @@ import type { SubmitReader } from './worktree-read.js';
 // approves from the second, so the hermetic pipeline exercises a send-back that
 // converges. Every contract that does not declare it runs it as `full`
 // (`scenarioFor`) — one Null agent carrying it can be put on a whole run.
-export type ContractScenario = 'minimal' | 'full' | 'dispute';
+export type ContractScenario = 'minimal' | 'full' | 'dispute' | 'fix';
 
-export const CONTRACT_SCENARIOS: readonly ContractScenario[] = ['minimal', 'full', 'dispute'];
+export const CONTRACT_SCENARIOS: readonly ContractScenario[] = [
+  'minimal',
+  'full',
+  'dispute',
+  'fix',
+];
 
 export function isContractScenario(value: unknown): value is ContractScenario {
   return typeof value === 'string' && (CONTRACT_SCENARIOS as readonly string[]).includes(value);
 }
 
 // The scenario a contract that does not declare the requested one runs instead: `full` for
-// `dispute`, none for a depth.
+// `dispute` and `fix`, none for a depth.
 function standInFor(requested: ContractScenario): ContractScenario | null {
-  return requested === 'dispute' ? 'full' : null;
+  return requested === 'dispute' || requested === 'fix' ? 'full' : null;
 }
 
 /**
@@ -476,6 +481,7 @@ export interface ContractBase<TPayload, TGateCtx, TToolsInput, TGateInput, TRend
   // `pending` (`plan-phases-and-steps.md` invariant 7); nothing else needs
   // it, so it is optional and the engine ignores its absence.
   onRunStart?(input: TToolsInput, state: DraftStateView<TPayload>): Promise<void>;
+  onAccepted?(input: TToolsInput, payload: TPayload): Promise<void>;
   // What decides a headless run is FINISHED beyond the base set every activity
   // gets (`completion/base-checks.ts`), run when the model ends its turn. A
   // finding goes back to the SAME session as the next prompt. Absent = the base
@@ -633,6 +639,7 @@ export interface StructuredContract<TPayload = unknown, TGateCtx = unknown>
   readyForReview?: false;
   readyQuestionsOf?(payload: TPayload, seat: StepSeat): readonly StepReadyQuestion[];
   selfReview?: import('./completion/self-review.js').SelfReview;
+  revises?: import('./completion/revision-checks.js').RevisesWork;
   // True on a contract whose step may ask the Run Analysis Service about earlier runs
   // (`ask_about_runs`, run-analysis-service 8.2). Declared like `attestsObligations`; the engine adds
   // the tool only when it was handed `RunQuestions` (`RUN_ASK_TOOL=on`).
@@ -703,6 +710,11 @@ export interface StructuredContract<TPayload = unknown, TGateCtx = unknown>
   // writer, so the hermetic pipeline proves the coder's tool. Run by the Null host only, before
   // `nullPayload`. Absent: a canned run writes nothing.
   nullPrepare?(scenario: ContractScenario, ctx: TGateCtx, run: NullPrepareRun): Promise<void>;
+  nullRevision?(
+    scenario: ContractScenario,
+    ctx: TGateCtx,
+    run: NullRevisionRun,
+  ): Promise<Record<string, unknown> | null>;
 }
 
 // What `nullPrepare` is told of the run it prepares.
@@ -711,6 +723,10 @@ export interface NullPrepareRun {
   changeRequestId: string;
   crNumber: number;
   activityRecordId: string;
+}
+
+export interface NullRevisionRun extends NullPrepareRun {
+  priorOutputs: Readonly<Record<string, Record<string, unknown>>>;
 }
 
 // What a run was told beside its prior outputs, as `promptBrief` reads it.

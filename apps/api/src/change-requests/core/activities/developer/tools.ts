@@ -180,7 +180,7 @@ function settlingSteps(
 // Best-effort: the submission is durable before this runs, so a failed write
 // costs the page its ticks and is logged — it never fails an accepted submit,
 // nor the retry that finds one (`resetStepsForNewRun`).
-async function settleSubmittedSteps(
+export async function settleSubmittedSteps(
   input: ContractToolsInput,
   submitted: readonly SubmittedStep[] | undefined,
 ): Promise<void> {

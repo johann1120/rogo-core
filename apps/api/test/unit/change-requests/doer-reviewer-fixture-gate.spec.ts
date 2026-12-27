@@ -147,6 +147,8 @@ function revised(prev: FixturePayload, failed: readonly FailedEntry[]): FixtureP
   return applied.payload as unknown as FixturePayload;
 }
 
+const CHECK = 'local_verification';
+
 function world(secondFailure = false) {
   const calls: Call[] = [];
   const briefs: (string | null)[] = [];
@@ -337,6 +339,63 @@ describe('the fixture level through a two-cycle gate', () => {
       ['review', 2, 'fixture_doer', null],
       ['publish', 2, 'fixture_doer', 'fixture_review_l2-2'],
       ['review', 3, 'fixture_review_l2', null],
+    ]);
+  });
+  it('with a check beside the reviewer: the check takes no review turn, a red check goes to the doer, and the doer’s delivery is reviewed by the reviewer', async () => {
+    const { exec, calls, ctx } = world();
+    const step = gateStep();
+    step.config.doerFlow = { name: 'doer-review-and-do' };
+    step.config.validatorActivityTypes = [...step.config.validatorActivityTypes, CHECK];
+    const byLevel = step.config.validatorsByLevel;
+    if (byLevel)
+      step.config.validatorsByLevel = {
+        1: [...byLevel[1], CHECK],
+        2: [...byLevel[2], CHECK],
+        3: [...byLevel[3], CHECK],
+      };
+    step.config.validatorRoles = { ...step.config.validatorRoles, [CHECK]: 'local_check' };
+    const review = exec.getMockImplementation() as (input: Call) => Promise<unknown>;
+    let checks = 0;
+    exec.mockImplementation((input: Call) => {
+      if (input.activityType !== CHECK) return review(input);
+      calls.push(structuredClone(input));
+      checks += 1;
+      return Promise.resolve({
+        activityRecordId: `check-${String(checks)}`,
+        result: {
+          status: 'success',
+          outputData:
+            checks === 1
+              ? { decision: 'rejected', comments: 'lint failed' }
+              : { decision: 'approved' },
+          artifacts: [],
+        },
+      });
+    });
+    const result = await runGateCycle(
+      ctx,
+      step,
+      exec,
+      vi.fn(() => Promise.resolve()),
+      NO_HUMAN,
+      PATCHED,
+    );
+    expect(result.status, result.errorMessage).toBe('success');
+    expect(
+      calls.map(({ activityType, cycle, flowTurn: turn }) => [
+        activityType,
+        cycle,
+        turn?.role ?? null,
+        turn?.assignment ?? null,
+      ]),
+    ).toEqual([
+      [CHECK, 1, null, null],
+      ['fixture_doer', 2, null, null],
+      [CHECK, 2, null, null],
+      ['fixture_review_l2', 2, 'review', 'fixture_review_l2'],
+      ['fixture_doer', 3, 'publish', 'fixture_review_l2'],
+      [CHECK, 3, null, null],
+      ['fixture_review_l2', 3, 'review', 'fixture_doer'],
     ]);
   });
   it.each([

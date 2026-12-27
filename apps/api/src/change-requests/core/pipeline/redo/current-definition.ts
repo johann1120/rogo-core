@@ -34,14 +34,14 @@ export async function currentDefinitionFor(
   const stepId = stepKey.slice(CR_KEY_PREFIX.length);
   const settings = await freezeSettings(cr.id, cr.repositoryId);
   const tables = {
-    cr: await getWorkflowDefinitionService().resolveDefault('cr'),
-    phase: await getWorkflowDefinitionService().resolveDefault('phase'),
+    cr: freezeGateValidatorRoles(await getWorkflowDefinitionService().resolveDefault('cr')),
+    phase: freezeGateValidatorRoles(await getWorkflowDefinitionService().resolveDefault('phase')),
   };
   const flows = await flowWiringFor([tables.cr, tables.phase], {
     repositoryId: cr.repositoryId,
     changeRequestId: cr.id,
   });
-  const today = freezeGateValidatorRoles(withGateSettings(tables.cr, settings, flows));
+  const today = withGateSettings(tables.cr, settings, flows);
   const was = frozen.cr.steps.find((step) => step.id === stepId);
   const now = today.steps.find((step) => step.id === stepId);
   if (was === undefined || now?.stepIndex !== was.stepIndex) {
@@ -65,9 +65,7 @@ export async function currentDefinitionFor(
   }
   // From the first step (a restart) every phase runs again too, so it takes today's phase table.
   const fromFirst = kept.length === 0;
-  const phase = fromFirst
-    ? freezeGateValidatorRoles(withGateSettings(tables.phase, settings, flows))
-    : frozen.phase;
+  const phase = fromFirst ? withGateSettings(tables.phase, settings, flows) : frozen.phase;
   const snapshot = { cr: today, phase };
   return { ...snapshot, hash: hashDefinitions(snapshot) };
 }

@@ -94,6 +94,7 @@ export interface AgentContext extends Omit<CompletionExecutionFacts, 'completion
   // From the Activity row — lets agents branch on role/output_shape (data),
   // never on the activityType string (P7-D3).
   reviewAndDoProducer?: string;
+  reviewAndDoWrites?: boolean;
   reviewExperiment?: string;
   reviewHandoff?: readonly string[];
   activityRole: string;

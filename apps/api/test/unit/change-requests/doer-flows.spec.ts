@@ -4,7 +4,10 @@ import {
   flowSeatsAt,
   flowSeatsFor,
 } from '../../../src/agent-execution/core/assignments/flow-seats.js';
+import { codeReviewContract } from '../../../src/change-requests/core/activities/code-review/contract.js';
+import { developerContract } from '../../../src/change-requests/core/activities/developer/contract.js';
 import { reviewNoteOwners } from '../../../src/change-requests/core/doer-flows/doer-review-and-do/evidence.js';
+import { reviewSession } from '../../../src/change-requests/core/doer-flows/doer-review-and-do/session.js';
 import type {
   LevelSeats,
   SeatAgent,
@@ -17,6 +20,8 @@ import {
   type FlowWiring,
   withGateSettings,
 } from '../../../src/change-requests/core/pipeline/gate-settings.js';
+import { statedClaimsOf } from '../../../src/change-requests/core/review-protocol/adapter.js';
+import { submittedRevisionOf } from '../../../src/change-requests/core/structured-contract/review-revision.js';
 import { DETAILED_DESIGN_REVIEW_EVIDENCE } from '../../../src/platform/core/domain/settings/review-and-ship.js';
 import type { Agent, ResolvedAssignment } from '../../../src/shared/core/domain/types.js';
 
@@ -48,6 +53,16 @@ function gatesOf(settings: Record<string, unknown> | null, wiring?: FlowWiring) 
   ).steps.flatMap((step) => (step.kind === 'gate_cycle' ? [step.config] : []));
 }
 
+function phaseFlows(seats: LevelSeats[]) {
+  return withGateSettings(buildDefaultDefinition('phase'), null, {
+    seatsOf: () => seats,
+  }).steps.flatMap((step) =>
+    step.kind === 'gate_cycle' && step.config.doerFlow !== undefined
+      ? [step.config.doerFlow.name]
+      : [],
+  );
+}
+
 describe('the flow a level names', () => {
   it('goes on that level’s gate alone, and no setting selects it', () => {
     const named = (gates: ReturnType<typeof gatesOf>) =>
@@ -62,8 +77,8 @@ describe('the flow a level names', () => {
 
   it('is review and fix for detailed design as declared, and nothing puts the handoff back', () => {
     expect(declaredFlowOf('detailed_design')).toBe(REVIEW_AND_FIX);
-    expect(['architect', 'planner', 'developer'].map((level) => declaredFlowOf(level))).toEqual([
-      undefined,
+    expect(declaredFlowOf('developer')).toBe(REVIEW_AND_FIX);
+    expect(['architect', 'planner'].map((level) => declaredFlowOf(level))).toEqual([
       undefined,
       undefined,
     ]);
@@ -101,11 +116,24 @@ describe('the flow a level names', () => {
     });
   });
 
+  it('gives the evidence switch only to a level that declares independent evidence', () => {
+    const developer = withGateSettings(buildDefaultDefinition('phase'), {
+      [DETAILED_DESIGN_REVIEW_EVIDENCE.key]: true,
+    }).steps.flatMap((step) =>
+      step.kind === 'gate_cycle' && step.config.levelId === 'developer'
+        ? [step.config.doerFlow]
+        : [],
+    );
+    expect(developer).toEqual([{ name: REVIEW_AND_FIX }]);
+  });
+
   it('refuses a gate with more than one reviewer on a turn', () => {
     const copy = structuredClone(buildDefaultDefinition('cr'));
     for (const step of copy.steps)
-      if (step.kind === 'gate_cycle' && step.config.levelId === 'detailed_design')
+      if (step.kind === 'gate_cycle' && step.config.levelId === 'detailed_design') {
         step.config.validatorsByLevel?.[3].push('extra');
+        step.config.validatorRoles = { ...step.config.validatorRoles, extra: 'reviewer' };
+      }
     expect(() => withGateSettings(copy, null, { flowOf })).toThrow(FlowRefusedError);
   });
 
@@ -120,6 +148,13 @@ describe('the flow a level names', () => {
     expect(start).toThrow(`assurance level ${String(seats.level)}`);
   });
 
+  it('keeps the handoff at the developer level when its developer is a person, and refuses that at the design level', () => {
+    const person = [seatsAt(1, agent('R'), [agent('P', false)])];
+    expect(phaseFlows(person)).toEqual([]);
+    expect(phaseFlows([seatsAt(1, agent('R'), [agent('D')])])).toEqual([REVIEW_AND_FIX]);
+    expect(() => gatesOf(null, { flowOf, seatsOf: () => person })).toThrow(FlowRefusedError);
+  });
+
   it('runs with one agent, a panel’s consolidator and a person as the designer', () => {
     const levels = [
       seatsAt(1, agent('R'), [agent('D'), agent('D')]),
@@ -130,10 +165,14 @@ describe('the flow a level names', () => {
     const flow = doerFlowOf({ name: REVIEW_AND_FIX });
     const [single, panel, person] = levels;
     if (!single || !panel || !person) throw new Error('three levels');
-    expect([1, 2, 3].map((turn) => flow.actor(turn, single)?.agentId)).toEqual(['R', 'D', 'R']);
-    expect(flow.actor(2, panel)?.agentId).toBe('consolidator');
-    expect(flow.actor(2, person)).toEqual(agent('D'));
-    expect(doerFlowOf().actor(1, single)).toBeNull();
+    const byReviewer = { reviewer: 'review', assignment: 'review' };
+    const byDesigner = { reviewer: 'review', assignment: 'design' };
+    expect(
+      [byReviewer, byDesigner, byReviewer].map((turn) => flow.actor(turn, single)?.agentId),
+    ).toEqual(['R', 'D', 'R']);
+    expect(flow.actor(byDesigner, panel)?.agentId).toBe('consolidator');
+    expect(flow.actor(byDesigner, person)).toEqual(agent('D'));
+    expect(doerFlowOf().actor(byReviewer, single)).toBeNull();
   });
 });
 
@@ -223,4 +262,24 @@ it('carries notes only from the published revision and questions on these two de
       'second',
     ),
   ).toEqual(['asked', 'fix', 'resumed']);
+});
+
+describe('a reviewer’s fix states no review findings', () => {
+  it('the fixing session reads no finding claims from a revision, and a verdict’s as before', () => {
+    const comments = { create: () => Promise.reject(new Error('unused')) } as never;
+    const owner = {
+      authorType: 'agent' as const,
+      authorId: 'agent',
+      activityRecordId: 'record',
+      changeRequestId: 'cr',
+    };
+    const combined = reviewSession(codeReviewContract, developerContract, comments, owner).contract;
+    expect(
+      statedClaimsOf(combined.reviewProtocol, submittedRevisionOf({ summary: ['Fixed.'] })),
+    ).toEqual([]);
+    expect(() =>
+      statedClaimsOf(codeReviewContract.reviewProtocol, submittedRevisionOf({}) as never),
+    ).toThrow();
+    expect(statedClaimsOf(combined.reviewProtocol, { findings: [] })).toEqual([]);
+  });
 });

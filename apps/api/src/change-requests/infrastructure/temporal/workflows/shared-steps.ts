@@ -1978,10 +1978,12 @@ async function reviewRound(
   // and the cycle is judged on the validators that RAN — a reviewer left out
   // behind a failed verification said nothing, and is neither an approval nor
   // a no-verdict.
+  const reviewers = effective.validators.filter((vt) => validatorRoleOf(cfg, vt) === 'reviewer');
   const seat = doerFlowOf(cfg.doerFlow).reviewer({
     turn: cycle,
     producer: cfg.producerActivityType,
-    reviewers: effective.validators,
+    reviewers,
+    author: memory.deliveryAuthor,
   });
   const round = await runValidators(
     state,
@@ -1991,14 +1993,16 @@ async function reviewRound(
       ? executeActivityFn
       : (input, intent) =>
           executeActivityFn(
-            {
-              ...input,
-              flowTurn: {
-                ...seat,
-                role: 'review',
-                ...(cfg.doerFlow?.evidence === true && { evidence: true }),
-              },
-            },
+            input.activityType === seat.reviewer
+              ? {
+                  ...input,
+                  flowTurn: {
+                    ...seat,
+                    role: 'review',
+                    ...(cfg.doerFlow?.evidence === true && { evidence: true }),
+                  },
+                }
+              : input,
             intent,
           ),
     recordIds,
@@ -2008,7 +2012,9 @@ async function reviewRound(
   );
 
   if (!seat || round.blocked) return round;
-  const [result] = round.decisions;
+  const at = round.validators.indexOf(seat.reviewer);
+  if (at === -1 && round.skipped.includes(seat.reviewer)) return round;
+  const result = round.decisions.at(at === -1 ? round.decisions.length : at);
   if (!result || !explicitFlowVerdict(result))
     return {
       ...round,
@@ -3079,6 +3085,8 @@ async function gateRevise(
     )
       delete memory.verificationRefresh;
     // Only the latest revision stays whole (`projectReviseOutputs`): every gate write saves memory.
+    if (memory.correction !== undefined) memory.deliveryAuthor = memory.correction.assignment;
+    else if (cfg.doerFlow !== undefined) memory.deliveryAuthor = cfg.producerActivityType;
     delete memory.correction;
     memory.reviseOutputs = projectReviseOutputs([...memory.reviseOutputs, retry.outputData]);
     memory.producerDeliveryRecordId = retry.deliveryRecordId;

@@ -31,6 +31,14 @@ describe('activityRole', () => {
     );
   });
 
+  it('says a code review may fix what it finds, at every level', () => {
+    for (const level of [1, 2, 3]) {
+      expect(activityRole(`code_review_l${String(level)}`)).toBe(
+        `Reviews the phase's diff for defects at assurance level ${String(level)}, and may fix what it finds.`,
+      );
+    }
+  });
+
   it('renders nothing for a type it does not know', () => {
     expect(activityRole('some_custom_workflow_step')).toBeUndefined();
   });

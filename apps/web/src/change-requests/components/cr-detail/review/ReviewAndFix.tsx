@@ -13,11 +13,14 @@ import { contractPayloadOf } from '../../../lib/delivery';
 import { ranAsAgentId } from '../../../lib/panel';
 import type { ActivityRecordRow, CrSnapshot } from '../../../lib/snapshotTypes';
 import { compareDesigns, type PartChange } from './designComparison';
+import { FixFiles } from './FixFiles';
 import { IndependentCheck, OwnExperiments } from './IndependentCheck';
 import {
+  capitalized,
   flowContextOf,
   flowLabel,
   flowVerdictWords,
+  levelWords,
   outcomeWords,
   type ReviewFlowContext,
   type ReviewFlowPath,
@@ -141,7 +144,7 @@ export function changedCountsOf(
   };
 }
 
-export function DesignChanges({
+function DesignChanges({
   title,
   previous,
   revised,
@@ -235,8 +238,53 @@ function NextReview({
       <RecordLink recordId={next.review.id} open={ctx.openRecord}>
         {ctx.agentNameOf(next.review)}, turn {next.turn}
       </RecordLink>
-      : {outcomeWords(next.outcome, next.review.status)}
+      : {outcomeWords(next.outcome, next.review.status, levelWords(next.review.reviewTurn))}
     </>
+  );
+}
+
+function WhatChanged({
+  title,
+  turn,
+  previous,
+  revised,
+  previousLink,
+  revisedLink,
+}: {
+  readonly title: string;
+  readonly turn: ReviewFlowTurn | null;
+  readonly previous: ActivityRecordRow | null;
+  readonly revised: ActivityRecordRow | null;
+  readonly previousLink: ReactNode;
+  readonly revisedLink: ReactNode;
+}) {
+  const { compares } = levelWords(turn?.review.reviewTurn);
+  if (compares === 'designs')
+    return (
+      <DesignChanges
+        title={title}
+        previous={previous}
+        revised={revised}
+        previousLink={previousLink}
+        revisedLink={revisedLink}
+      />
+    );
+  if (compares === null || turn === null) return null;
+  const { review, publication } = turn;
+  return (
+    <FixFiles
+      title={title}
+      fix={
+        publication?.status === 'success' && review.phaseId !== null
+          ? {
+              phaseId: review.phaseId,
+              reviewRecordId: publication.reviewTurn?.revisionOf ?? review.id,
+            }
+          : null
+      }
+      previousLink={previousLink}
+      revisedLink={revisedLink}
+    />
   );
 }
 
@@ -262,9 +310,10 @@ export function ReviewAndFixBlock({
   if (view === null) return null;
   const { path, reviewedId, reviewed, madeBy, next, before } = view;
   const outcome = placed.outcome;
+  const words = levelWords(placed);
   const reviewedLabel =
     madeBy === null
-      ? "the designer's draft"
+      ? `the ${words.doer}'s draft`
       : `the reviewer revision from turn ${String(madeBy.turn)}`;
   const reviewedLink = (
     <RecordLink recordId={reviewedId} open={ctx.openRecord}>
@@ -286,15 +335,15 @@ export function ReviewAndFixBlock({
           </span>
           {outcome !== null && (
             <Pill className={reviewTurnChip(outcome)} data-testid="turn-outcome">
-              {outcomeWords(outcome, record.status)}
+              {outcomeWords(outcome, record.status, words)}
             </Pill>
           )}
         </h3>
         <dl className="space-y-1">
-          <Row label="Design reviewed">
+          <Row label={`${capitalized(words.work)} reviewed`}>
             {reviewedLink}
             {reviewed !== null && <> by {ctx.agentNameOf(reviewed)}</>}
-            {madeBy !== null && <>, published with no separate designer session</>}
+            {madeBy !== null && <>, published with no separate {words.doer} session</>}
           </Row>
           <Row label="Reviewed by">{ctx.agentNameOf(record)}</Row>
           {outcome === 'revised' && (
@@ -328,21 +377,23 @@ export function ReviewAndFixBlock({
             </Row>
           )}
           <Row label="Where the review stands">
-            <span data-testid="flow-verdict">{flowVerdictWords(path.verdict)}</span> ·{' '}
+            <span data-testid="flow-verdict">{flowVerdictWords(path.verdict, words)}</span> ·{' '}
             {countOf(path.reviewerRevisions, 'reviewer revision')} ·{' '}
-            {countOf(path.designerSendBacks, 'designer send-back')}
+            {countOf(path.sendBacks, `${words.doer} send-back`)}
           </Row>
         </dl>
         {!independent && (
           <Banner tone="warning" className="text-xs" data-testid="not-independent">
-            The same agent revised this design and reviewed it. This approval is not independent.
+            The same agent revised this {words.work} and reviewed it. This approval is not
+            independent.
           </Banner>
         )}
       </section>
 
       {outcome === 'revised' && (
-        <DesignChanges
+        <WhatChanged
           title="What this review changed"
+          turn={view.turn}
           previous={reviewed}
           revised={record}
           previousLink={reviewedLink}
@@ -354,32 +405,35 @@ export function ReviewAndFixBlock({
         />
       )}
       {madeBy !== null && (
-        <DesignChanges
+        <WhatChanged
           title={`What the revision under review changed (turn ${String(madeBy.turn)})`}
+          turn={madeBy}
           previous={before}
           revised={reviewed}
           previousLink={
             <RecordLink recordId={madeBy.reviewedId} open={ctx.openRecord}>
-              the design before it
+              the {words.work} before it
             </RecordLink>
           }
           revisedLink={reviewedLink}
         />
       )}
 
-      <IndependentCheck
-        record={record}
-        crId={crId}
-        apiUrl={apiUrl}
-        accessToken={accessToken}
-        delivery={
-          placed.evidence === null ? undefined : (
-            <RecordLink recordId={placed.evidence.deliveryId} open={ctx.openRecord}>
-              {placed.evidence.deliveryId === reviewedId ? reviewedLabel : 'another delivery'}
-            </RecordLink>
-          )
-        }
-      />
+      {words.independentCheck && (
+        <IndependentCheck
+          record={record}
+          crId={crId}
+          apiUrl={apiUrl}
+          accessToken={accessToken}
+          delivery={
+            placed.evidence === null ? undefined : (
+              <RecordLink recordId={placed.evidence.deliveryId} open={ctx.openRecord}>
+                {placed.evidence.deliveryId === reviewedId ? reviewedLabel : 'another delivery'}
+              </RecordLink>
+            )
+          }
+        />
+      )}
       <OwnExperiments record={record} />
     </div>
   );

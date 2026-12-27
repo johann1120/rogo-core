@@ -15,6 +15,7 @@ import {
   type PhaseChangesState,
   type PhaseChangesWire,
   phaseFingerprint,
+  useFixChanges,
   usePhaseChanges,
   useSharedPhaseChanges,
 } from './api';
@@ -92,6 +93,26 @@ describe('fetchChanges / fetchFileDiff', () => {
       diff: '+x',
       truncated: true,
     });
+  });
+
+  it('asks for what one review changed, its files and one file’s diff', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ data: { from: 'a', to: 'b', files: [] } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: () => Promise.resolve({ data: { diff: '+x', truncated: false } }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    await fetchChanges('https://api.test', 'tok', 'cr-1', 'phase-1', undefined, 'review-1');
+    await fetchFileDiff('https://api.test', 'tok', 'cr-1', 'phase-1', 'a.ts', 'review-1');
+    expect(fetchMock.mock.calls.map((call) => call[0] as string)).toEqual([
+      'https://api.test/api/change-requests/cr-1/changes?phaseId=phase-1&reviewRecordId=review-1',
+      'https://api.test/api/change-requests/cr-1/changes/file?phaseId=phase-1&path=a.ts&reviewRecordId=review-1',
+    ]);
   });
 });
 
@@ -388,5 +409,86 @@ describe('PhaseChangesProvider / useSharedPhaseChanges', () => {
     });
     await settle();
     expect(callsOf(served, 'p1')).toBe(1);
+  });
+});
+
+function serveFix(ok = true) {
+  const calls: string[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      const { pathname, searchParams } = new URL(url);
+      const review = searchParams.get('reviewRecordId');
+      if (review === null) {
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ data: NOT_STARTED }) });
+      }
+      const isFile = pathname.endsWith('/file');
+      calls.push(isFile ? `${review}:${searchParams.get('path') ?? ''}` : review);
+      if (!ok) {
+        return Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve('') });
+      }
+      const data = isFile ? { diff: '+x', truncated: false } : rows('tree-2', `src/${review}.ts`);
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ data }) });
+    }),
+  );
+  return calls;
+}
+
+describe('useFixChanges — one read per fix and per file', () => {
+  const FIX = { phaseId: 'p1', reviewRecordId: 'review-1' };
+
+  function Shared({ children }: { readonly children: ReactNode }) {
+    return (
+      <Cr>
+        <PhaseChangesProvider snapshot={crWith({ id: 'p1', n: 1 })}>
+          {children}
+        </PhaseChangesProvider>
+      </Cr>
+    );
+  }
+
+  it('two readers and a remount share one read of a fix; another fix is its own', async () => {
+    const calls = serveFix();
+    const { result, rerender } = renderHook(
+      ({ review }: { review: string }) => [
+        useFixChanges({ ...FIX, reviewRecordId: review }),
+        useFixChanges(FIX),
+      ],
+      { initialProps: { review: 'review-1' }, wrapper: Shared },
+    );
+    await waitFor(() => {
+      expect(result.current.map((r) => r.state.kind)).toEqual(['ready', 'ready']);
+    });
+    expect(calls).toEqual(['review-1']);
+    rerender({ review: 'review-2' });
+    await waitFor(() => {
+      expect(result.current[0]?.state).toMatchObject({
+        kind: 'ready',
+        files: [{ path: 'src/review-2.ts' }],
+      });
+    });
+    rerender({ review: 'review-1' });
+    await settle();
+    expect(result.current[0]?.state).toMatchObject({ files: [{ path: 'src/review-1.ts' }] });
+    expect(calls).toEqual(['review-1', 'review-2']);
+  });
+
+  it('reads one file’s diff once', async () => {
+    const calls = serveFix();
+    const { result } = renderHook(() => useFixChanges(FIX), { wrapper: Shared });
+    await act(async () => {
+      await result.current.loadDiff('a.ts');
+      await result.current.loadDiff('a.ts');
+      await result.current.loadDiff('b.ts');
+    });
+    expect(calls.filter((c) => c.includes(':'))).toEqual(['review-1:a.ts', 'review-1:b.ts']);
+  });
+
+  it('says a fix with nothing stored apart from a read that failed', async () => {
+    serveFix(false);
+    const { result } = renderHook(() => useFixChanges(FIX), { wrapper: Shared });
+    await waitFor(() => {
+      expect(result.current.state.kind).toBe('not_stored');
+    });
   });
 });

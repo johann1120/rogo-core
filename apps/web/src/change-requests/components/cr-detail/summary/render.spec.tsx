@@ -12,6 +12,13 @@ import type { StepRoundRecords } from '@/change-requests/lib/runTree';
 import { record } from '@/shared/lib/__fixtures__/snapshot';
 import { CODE_REVIEW, DESIGN_REVIEW, designGateRuns, PHASE } from '../__fixtures__/designGateRuns';
 import { REVIEW, twoRounds } from '../__fixtures__/stepCardRounds';
+import {
+  CODE_GATE,
+  codeFixSnapshot,
+  fixingReview,
+  CODE_REVIEW as PHASE_CODE_REVIEW,
+  PHASE_ID,
+} from '../review/__fixtures__/developerReviewAndFix';
 import { contextOf, designCheckpoints, everyActivity } from './__fixtures__/everyActivity';
 import { Document, KeyFacts } from './blocks';
 import { digestOf, type Visual } from './digest';
@@ -533,5 +540,33 @@ describe('a round tab as a checkpoint (rounds.tsx, CheckpointView.tsx — 5.9)',
     render(<RoundTab {...reviewProps()} index={1} />);
     expect(screen.queryByTestId('checkpoint')).toBeNull();
     expect(screen.getByText('No longer raised · 0')).toBeTruthy();
+  });
+});
+
+describe('a review that fixed the code (Layout A)', () => {
+  const fixed = codeFixSnapshot({ second: null });
+  const ctxOf = (shown: ReturnType<typeof fixingReview> | null) => ({
+    snapshot: fixed,
+    step: stepViewOf(fixed, {
+      step: CODE_GATE,
+      activityType: PHASE_CODE_REVIEW,
+      phaseId: PHASE_ID,
+    }),
+    record: shown,
+  });
+
+  it('after it: corrected, what it fixed, and who reviews next', () => {
+    draw(summaryFor('after', ctxOf(fixingReview())));
+    const outcome = screen.getByTestId('summary-outcome');
+    expect(outcome.textContent).toContain('Corrected by the reviewer');
+    expect(outcome.textContent).toContain('A different reviewer checks the revision next.');
+    expect(screen.getByText('What the reviewer fixed')).toBeTruthy();
+    expect(screen.getByText('A spec covers the third try.')).toBeTruthy();
+  });
+
+  it('before the next one: it checks first what the reviewer fixed', () => {
+    draw(summaryFor('before', ctxOf(null)));
+    expect(screen.getByText('Checks first that these were fixed')).toBeTruthy();
+    expect(screen.getByText('The retry gave up after one failure.')).toBeTruthy();
   });
 });

@@ -40,6 +40,14 @@ import {
   resolvePick,
   roundFailedListFor,
 } from './gateCycleModel';
+import {
+  codeFixSnapshot,
+  fixingReview,
+  handoffSnapshot,
+  phaseSnapshot,
+  verified,
+} from './review/__fixtures__/developerReviewAndFix';
+import { reviewAndFixSnapshot } from './review/__fixtures__/reviewAndFix';
 
 function cycleOf(snap = gateSnapshot(), cycle = 1): GateCycleModel {
   const gate = gatesWithCycles(snap)[0];
@@ -672,5 +680,47 @@ describe('deriveGateCycle — other cycles', () => {
     expect(model.doer).toMatchObject({ producerReviews: true, record: null });
     expect(model.validators.entries).toHaveLength(1);
     expect(model.decision.decision).toBe('approved');
+  });
+});
+
+describe('deriveGateCycle — a review and its fix', () => {
+  it('a fix: the reviewer fixed it, and the next cycle is a fresh review', () => {
+    const model = cycleOf(codeFixSnapshot(), 1);
+    expect(model.decision).toMatchObject({ decision: 'corrected', outcome: 'open', nextCycle: 2 });
+    expect(model.deciding).toBeNull();
+    expect(model.failedList).toBeNull();
+    expect(model.validators.entries.map((e) => [e.verdict.label, e.verdict.severity])).toEqual([
+      ['approved', 'pass'],
+      ['corrected by the reviewer', 'neutral'],
+    ]);
+  });
+
+  it('its publication and the independent approval close the gate', () => {
+    const model = cycleOf(codeFixSnapshot(), 2);
+    expect(model.doer.record?.id).toBe('dev-2');
+    expect(model.decision).toMatchObject({ decision: 'approved', nextCycle: null });
+  });
+
+  it('a handoff still sends the work back to the developer', () => {
+    const model = cycleOf(handoffSnapshot(), 1);
+    expect(model.decision).toMatchObject({ decision: 'revise', outcome: 'blocking' });
+    expect(model.deciding).toEqual({ stage: 'validators', tone: 'warning' });
+  });
+
+  it('a gate out of rounds on a fix is exhausted, not corrected', () => {
+    const snap = phaseSnapshot([[verified(1), fixingReview()]], {
+      gateExhaustions: [
+        gateExhaustion({
+          producer: 'developer',
+          phaseId: 'phase-1',
+          passed: true,
+        }),
+      ],
+    });
+    expect(cycleOf(snap, 1).decision.decision).toBe('exhausted');
+  });
+
+  it('says the same for a corrected design', () => {
+    expect(cycleOf(reviewAndFixSnapshot(), 1).decision.decision).toBe('corrected');
   });
 });

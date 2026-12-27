@@ -39,4 +39,7 @@ export const developerLevel: LevelDefinition = {
   // A developer run stopped at its budget ceiling carries on as the same owner (budget
   // continuation): the phase's work is too long for one budget.
   continuesAcrossBudget: true,
+  flow: 'doer-review-and-do',
+  reviewAndFix: { revisedWork: 'code' },
+  personDoerKeepsHandoff: true,
 };

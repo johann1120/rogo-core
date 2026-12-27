@@ -1,4 +1,3 @@
-import { ActivityFailure, RetryState, TimeoutFailure } from '@temporalio/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CATALOG_AGENT_IDS } from '../../src/agent-execution/core/assignments/global-default-policy.js';
 import { SUBSCRIPTION_ASK_PERSON_ACTIVITIES } from '../../src/agent-execution/core/assignments/subscription-chain-policy.js';
@@ -15,6 +14,7 @@ import {
   FLOW,
   FlowWorld,
   flowTurnOf,
+  heartbeatTimeout,
   type ModelCall,
   OPUS,
   PERSON,
@@ -135,17 +135,6 @@ function publishInput(
     flowTurn: { ...review.flowTurn, role: 'publish', revisionId },
     ...over,
   };
-}
-
-function heartbeatTimeout(): ActivityFailure {
-  return new ActivityFailure(
-    'timeout',
-    'executeActivityFn',
-    '1',
-    RetryState.MAXIMUM_ATTEMPTS_REACHED,
-    'worker',
-    new TimeoutFailure('timeout', undefined, 'HEARTBEAT'),
-  );
 }
 
 async function revised(): Promise<ExecuteActivityFnResult> {

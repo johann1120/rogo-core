@@ -71,3 +71,11 @@ export function isLeaseLostInterruption(error: unknown): boolean {
   }
   return false;
 }
+
+export function isInterruption(error: unknown, signal?: AbortSignal): boolean {
+  return (
+    error instanceof WorkerInterruptedError ||
+    signal?.reason instanceof WorkerInterruptedError ||
+    isLeaseLostInterruption(error)
+  );
+}

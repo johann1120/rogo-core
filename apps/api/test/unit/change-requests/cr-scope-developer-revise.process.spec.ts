@@ -19,7 +19,9 @@ import { registerActivityContracts } from '../../../src/change-requests/core/act
 import type { FailedEntry } from '../../../src/change-requests/core/review-protocol/failed-list.js';
 import { failedEntryId } from '../../../src/change-requests/core/review-protocol/failed-list.js';
 import {
+  outOfBoundsOf,
   reviseScopeFindings,
+  TREE_REASON,
   withReviseWork,
 } from '../../../src/change-requests/core/review-protocol/revise-scope-rule.js';
 import { FakeGitAuthProvider } from '../../../src/shared/core/ports/__fakes__/FakeGitAuthProvider.js';
@@ -178,7 +180,7 @@ describe('a change-request-scope developer revise: what changed since its base',
     expect(reviseScopeFindings(coder, fixed, judged)).toEqual([]);
   });
 
-  it('only the fix counts: a fix of the failed entry’s file passes; another file needs a reason', async () => {
+  it('only the fix counts: a fix of the failed entry’s file passes; another file is out of bounds', async () => {
     const baseTree = await deliveredThenCommittedThenMerged();
     const { base, ctx } = ctxFor(baseTree);
     await writeFile(path.join(repo, 'src', 'p1.ts'), 'export const p1 = 2;\n');
@@ -189,13 +191,10 @@ describe('a change-request-scope developer revise: what changed since its base',
 
     await writeFile(path.join(repo, 'src', 'p2.ts'), 'export const p2 = 9;\n');
     const wider = await withReviseWork(coder, ctx as never, { worktreeRoot: repo });
-    const [finding] = reviseScopeFindings(
-      coder,
-      { ...fixed, fileChanges: base.fileChanges },
-      wider,
-    );
-    expect(finding?.reason.split(', outside')[0]).toContain('`src/p2.ts`');
-    expect(finding?.reason.split(', outside')[0]).not.toContain('`src/other.ts`');
-    expect(finding?.reason).not.toContain('_rogo/');
+    const widened = { ...fixed, fileChanges: base.fileChanges };
+    expect(reviseScopeFindings(coder, widened, wider)).toEqual([]);
+    expect(outOfBoundsOf(coder, widened, wider)).toEqual([
+      { part: 'src/p2.ts', entries: [], reason: TREE_REASON, reowes: [] },
+    ]);
   });
 });

@@ -1367,6 +1367,7 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
       consolidation: prepared.consolidation,
     });
 
+    if (!member) await contract.onAccepted?.(prepared.session.toolsInput, payload);
     await ports.persister.mergeOutputData(context.activityRecordId, output);
     return {
       delivered: true,
@@ -1519,7 +1520,7 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
     const recorded = finalSubmission(session.state);
     const engineRejectionsBefore = session.state.rejections().length;
     const workChanged = () =>
-      workChangedOf(ports.workTree, context, session.state, 'selfReview' in contract);
+      workChangedOf(ports.workTree, context, session.state, boundWorkOf(contract, session.state));
     const submission = await obtainOrRecover(
       host,
       { spec, context, ...prepared },
@@ -1561,8 +1562,11 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
       };
     }
 
-    const revision = submittedRevision(spec, submitted, submission.degraded);
-    if (revision) return { accepted: false, outcome: revision };
+    const revision = await submittedRevision(spec, submitted, submission.degraded, {
+      state: session.state,
+      workChanged,
+    });
+    if (revision !== null) return { accepted: false, outcome: revision };
     // Validate — schema, then the contract's own coherence gate. Every host
     // goes through it: a finalize host re-validates a committed file rather
     // than trusting it, a null host proves its canned payload survives its
@@ -2197,7 +2201,8 @@ async function staleReviewOf<TPayload, TGateCtx>(
       : protocolStateOf(contract, latest, await readHistory(ports, context), run.definition);
   const underReview = judgedDeliveryOf(now?.gate.reviewed);
   const currentTree =
-    context.completionInput === undefined || ports?.deliveredTrees === undefined
+    (context.completionInput === undefined && contract.writesWorktree !== true) ||
+    ports?.deliveredTrees === undefined
       ? run.treeUnderReview
       : await ports.deliveredTrees.underReview(context);
   const aggregateTrees =
@@ -2315,7 +2320,8 @@ export function createFinalizeHost(
 // (req §15): the Null agent, the conformance suite.
 export function createNullHost(scenario: ContractScenario): ActivityHost {
   return {
-    obtainSubmission: async ({ spec, context, gateContext, session, consolidation }) => {
+    obtainSubmission: async (input) => {
+      const { spec, context, gateContext, session, consolidation } = input;
       // What the canned run does in the worktree first (`nullPrepare`, 15-functional-domain-
       // gates): the Null developer writes the functional areas its phase creates. A CR's run only.
       const { contract } = spec;
@@ -2334,6 +2340,8 @@ export function createNullHost(scenario: ContractScenario): ActivityHost {
       for (const call of spec.contract.nullToolCalls?.(scenario, gateContext) ?? []) {
         session.state.recordToolCall(call.tool, call.input);
       }
+      if (await submitsCannedRevision(scenario, input))
+        return { payload: session.state.submitted(), degraded: false };
       // On a revise, a canned doer edits only the part its failed list names
       // (obligation-list-review-and-scoped-revision 3.2) — where its contract says how.
       const payload =
@@ -2351,6 +2359,35 @@ export function createNullHost(scenario: ContractScenario): ActivityHost {
     },
   };
 }
+
+async function submitsCannedRevision(
+  scenario: ContractScenario,
+  { spec, context, gateContext, session }: ObtainInput,
+): Promise<boolean> {
+  const { contract } = spec;
+  if (!('changeRequestId' in context) || !('nullRevision' in contract)) return false;
+  if (!('revises' in contract)) return false;
+  const revision = await contract.nullRevision(scenario, gateContext, {
+    worktreePath: context.worktreePath,
+    changeRequestId: context.changeRequestId,
+    crNumber: context.crNumber,
+    activityRecordId: context.activityRecordId,
+    priorOutputs: context.priorOutputs,
+  });
+  if (revision === null) return false;
+  const submit = session.sessionTools.tools.find((tool) => tool.name === contract.submitTool);
+  if (submit === undefined) throw new Error(`the canned run has no ${contract.submitTool}`);
+  await submit.handler({ revision }, CANNED_CALL);
+  return true;
+}
+
+const CANNED_CALL: SessionToolContext = {
+  callId: 'canned-revision',
+  emitEvent: () => {
+    /* a canned run has no viewer */
+  },
+  awaitOwnerAnswer: () => Promise.reject(new Error('a canned run has no owner to ask')),
+};
 
 // A canned doer's revise envelope, where its contract has one (`nullRevise`); null otherwise.
 function nullReviseOf(
@@ -3488,15 +3525,20 @@ async function needsSubmission(recorded: unknown, workChanged: () => Promise<boo
   return recorded === undefined || (await workChanged());
 }
 
+function boundWorkOf(contract: object, state: DraftStateView): unknown {
+  const submitted = state.submitted();
+  if ('selfReview' in contract) return submitted;
+  return 'revises' in contract ? reviewRevisionOf(submitted) : undefined;
+}
+
 async function workChangedOf(
   workTree: EnginePorts['workTree'],
   context: RunContext,
   state: DraftStateView,
-  selfReview: boolean,
+  submitted: unknown,
 ): Promise<boolean> {
-  if (!selfReview || isFeatureRun(context)) return false;
+  if (submitted === undefined || isFeatureRun(context)) return false;
   const record = state.validationRecord?.();
-  const submitted = state.submitted();
   if (workTree === undefined || boundStateOf(record, submitted) === null) return false;
   const treeNow = await workTree.treeOf(context.worktreePath, context.crDocsDir);
   return workChangedSinceAccepted(record, submitted, treeNow);
@@ -3746,18 +3788,25 @@ function preparedCompletionText<P, C>(contract: StructuredContract<P, C>, contex
     : `\n\n## Prepared completion\n\nThe submit gate applies these prepared mandatory conditions in addition to your independent domain review. A system condition does not require an invented domain finding or obligation.\n\n${rendered.join('\n\n')}`;
 }
 
-function submittedRevision(
+async function submittedRevision(
   spec: RunSpec,
   submitted: unknown,
   degraded: boolean,
-): EngineOutcome | null {
+  run: { state: DraftStateView; workChanged: () => Promise<boolean> },
+): Promise<EngineOutcome | null> {
   if (!('reviewAndDo' in spec)) return null;
   const revision = reviewRevisionOf(submitted);
   if (revision === undefined) return null;
+  if (await run.workChanged())
+    return invalid('gate', unreportedWorkMessage(spec.contract.submitTool));
+  const validation = closedValidationOf(run.state);
   return {
     delivered: true,
     artifacts: [],
     degraded,
-    output: reviewRevisionRecord(spec.contract.id, revision),
+    output: {
+      ...reviewRevisionRecord(spec.contract.id, revision),
+      ...(validation !== undefined && { [VALIDATION_RECORD_KEY]: validation.record }),
+    },
   };
 }

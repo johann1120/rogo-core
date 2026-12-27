@@ -242,8 +242,12 @@ export class ClaudeCodeHeadlessAgent extends BaseAgent {
   // session lease (_plans/mvp-rework/01-session-resume.md, Decisions 1-3). A run with none is one
   // shot, as it always was.
   private drivenRunner(context: AgentContext): IHeadlessAgentRunner {
-    if (context.seat === undefined) return this.runner;
-    return sessionDriver.runner(this.runner, {
+    const runner =
+      context.reviewAndDoWrites === true && context.restoreWorkspace !== undefined
+        ? restoredWhenFresh(this.runner, context.restoreWorkspace)
+        : this.runner;
+    if (context.seat === undefined) return runner;
+    return sessionDriver.runner(runner, {
       seat: context.seat,
       agentId: this.config.id,
       harness: this.config.harness,
@@ -307,7 +311,10 @@ export class ClaudeCodeHeadlessAgent extends BaseAgent {
       tools,
     } = this.resolveRunConfig(context);
 
-    const reviewPrompt = reviewAndDoPromptFor(context.askPerson !== undefined);
+    const reviewPrompt = reviewAndDoPromptFor(
+      context.askPerson !== undefined,
+      context.reviewAndDoWrites === true,
+    );
     const promptMeta = context.reviewAndDoProducer
       ? {
           text: reviewPrompt,
@@ -569,6 +576,24 @@ function undeliveredResult(
 // waits for the answer on the slot's step key, then runs the step again with it. No output: the
 // asking record keeps its draft, which the re-run picks up. No notification (notifications stay
 // frozen): the watch's `cr.signal.needs_you` and the page say it waits.
+function restoredWhenFresh(
+  inner: IHeadlessAgentRunner,
+  restore: () => Promise<void>,
+): IHeadlessAgentRunner {
+  return {
+    run: async (params) => {
+      if (params.resume === undefined) await restore();
+      return inner.run(params);
+    },
+    ...(inner.transcriptFiles !== undefined && {
+      transcriptFiles: inner.transcriptFiles.bind(inner),
+    }),
+    ...(inner.readTranscript !== undefined && {
+      readTranscript: inner.readTranscript.bind(inner),
+    }),
+  };
+}
+
 async function askedResult(
   context: AgentContext,
   askId: string,

@@ -9,7 +9,11 @@ import { developerLevel } from '../activities/developer/level.js';
 import { plannerLevel } from '../activities/release-plan/level.js';
 import { architectLevel } from '../activities/solution-design/level.js';
 import { upstreamProducersOf } from '../doer-reviewer/gate-rows.js';
-import type { LevelDefinition, LevelStage } from '../doer-reviewer/level.js';
+import type {
+  LevelDefinition,
+  LevelStage,
+  ReviewAndFixDeclaration,
+} from '../doer-reviewer/level.js';
 import { reviewersOf } from '../doer-reviewer/level.js';
 import type { GateDoers } from '../domain/prior-output.js';
 
@@ -39,6 +43,10 @@ export function stageOfActivity(activityType: string): LevelStage | undefined {
     (entry) => entry.doer === activityType || reviewersOf(entry).includes(activityType),
   );
   return level?.stage;
+}
+
+export function reviewAndFixOf(producer: string | undefined): ReviewAndFixDeclaration | undefined {
+  return LEVELS.find((level) => level.doer === producer)?.reviewAndFix;
 }
 
 /**

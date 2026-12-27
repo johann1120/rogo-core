@@ -651,3 +651,18 @@ describe('correction-aware seed closure and restore', () => {
     ).toThrow('owner or digest');
   });
 });
+
+describe('a seeded delivery names its upstream in the new change request', () => {
+  it('carries each upstream record id over and leaves the rest of the output as it was', async () => {
+    const { remapSeedOutput } = await import('../../../src/change-requests/core/seeds/state.js');
+    const ids = new Map([['old-design', 'new-design']]);
+    expect(
+      remapSeedOutput(
+        { summary: ['kept'], upstream: [{ level: 'architect', recordId: 'old-design' }] },
+        ids,
+      ),
+    ).toEqual({ summary: ['kept'], upstream: [{ level: 'architect', recordId: 'new-design' }] });
+    expect(remapSeedOutput({ summary: ['kept'] }, ids)).toEqual({ summary: ['kept'] });
+    expect(remapSeedOutput(null, ids)).toBeNull();
+  });
+});

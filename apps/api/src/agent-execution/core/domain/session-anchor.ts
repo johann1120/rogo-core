@@ -228,6 +228,43 @@ export function decideResume(
   return { resume: true, providerSessionId: anchor.providerSessionId, endReason: anchor.endReason };
 }
 
+export interface SeatLink<H extends string = string> {
+  readonly harness: H;
+  readonly model: string;
+}
+
+export interface SeatRun<H extends string = string> {
+  readonly agentId: string;
+  readonly cwd: string;
+  readonly main: SeatLink<H>;
+  readonly fallbacks: readonly SeatLink<H>[];
+}
+
+export function seatLinkOf<H extends string>(
+  tuple: Pick<SessionTuple, 'harness' | 'model'> | undefined,
+  main: SeatLink<H>,
+  fallbacks: readonly SeatLink<H>[],
+): SeatLink<H> {
+  return (
+    [main, ...fallbacks].find((l) => l.harness === tuple?.harness && l.model === tuple.model) ??
+    main
+  );
+}
+
+export function decideSeatResume<H extends string>(
+  anchor: {
+    readonly providerSessionId: string | null;
+    readonly endReason: SessionEndReason | null;
+    readonly tuple: SessionTuple;
+  } | null,
+  run: SeatRun<H>,
+  resumes: (harness: H) => boolean,
+): { readonly link: SeatLink<H>; readonly decision: ResumeDecision } {
+  const link = seatLinkOf(anchor?.tuple, run.main, run.fallbacks);
+  const wanted = { agentId: run.agentId, ...link, cwd: run.cwd, lookOnly: false };
+  return { link, decision: decideResume(anchor, wanted, resumes(link.harness)) };
+}
+
 // The first prompt of a RESUMED drive (Decision 3): the session holds the task and the work so
 // far, so the drive says only what happened and what to do next — the shape of the failover
 // prompt. After an interruption that came once Rogo's tools had accepted a submission, the new

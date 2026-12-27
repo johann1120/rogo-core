@@ -21,6 +21,12 @@ import {
 import type { ActivityRecordRow } from '../../lib/snapshotTypes';
 
 import { type RedoContextValue, RedoScope } from './RedoHost';
+import {
+  codeFixSnapshot,
+  handoffReview,
+  phaseSnapshot,
+  verified,
+} from './review/__fixtures__/developerReviewAndFix';
 import { StepRail } from './StepRail';
 
 // The rail's selection callback; these cases assert on what it RENDERS.
@@ -531,5 +537,34 @@ describe('StepRail — Redo from here', () => {
     expect(last?.parentElement?.className).toContain('relative');
     if (last !== undefined) fireEvent.click(last);
     expect(redo.open).not.toHaveBeenCalled();
+  });
+});
+
+describe('StepRail — a review and its fix', () => {
+  const texts = (snap: ReturnType<typeof snapshot>) => {
+    const { container, unmount } = render(
+      <StepRail snapshot={snap} selectedNodeId={null} onSelect={noop} />,
+    );
+    const gate = screen
+      .getAllByRole('button')
+      .find((row) => row.getAttribute('aria-expanded') === 'false');
+    if (gate === undefined) throw new Error('no gate row to unfold');
+    fireEvent.click(gate);
+    const said = container.textContent;
+    unmount();
+    return said;
+  };
+
+  it('says what the reviewer did beside its row, and names the published fix', () => {
+    const said = texts(codeFixSnapshot({ second: null }));
+    expect(said).toContain('Corrected by the reviewer');
+    expect(said).toContain('Reviewer revision');
+  });
+
+  it('an approval and a handoff read as before', () => {
+    expect(texts(codeFixSnapshot())).not.toContain('Corrected by the reviewer');
+    const handed = texts(phaseSnapshot([[verified(1), handoffReview()]]));
+    expect(handed).toContain('revision requested');
+    expect(handed).not.toContain('Corrected by the reviewer');
   });
 });

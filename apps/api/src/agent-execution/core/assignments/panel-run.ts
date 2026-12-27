@@ -121,7 +121,7 @@ async function flowActor(
     changeRequestId: input.changeRequestId,
   });
   const refusal = flow.refusal(gate, [seats]);
-  const actor = flow.actor(turn.turn, seats);
+  const actor = flow.actor(turn, seats);
   if (refusal !== null || actor === null)
     throw new FlowRefusedError(
       input.activityType,

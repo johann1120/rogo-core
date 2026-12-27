@@ -1,11 +1,13 @@
 import { isRecord } from '@rogo/api-schemas/primitives';
 
 import { ranAsAgentId } from '../../../lib/panel';
+import { cycleOf } from '../../../lib/recordCycle';
 import { runTreeReader } from '../../../lib/runTree';
 import type {
   ActivityCommentRow,
   ActivityRecordRow,
   CrSnapshot,
+  ReviewTurn,
   ReviewTurnOutcome,
 } from '../../../lib/snapshotTypes';
 
@@ -26,11 +28,12 @@ export interface ReviewFlowTurn {
 
 export interface ReviewFlowPath {
   readonly flow: string;
+  readonly words: LevelWords;
   readonly draftId: string | null;
   readonly draft: ActivityRecordRow | null;
   readonly turns: readonly ReviewFlowTurn[];
   readonly reviewerRevisions: number;
-  readonly designerSendBacks: number;
+  readonly sendBacks: number;
   readonly approval: ReviewFlowTurn | null;
   readonly verdict: ReviewFlowVerdict;
 }
@@ -43,27 +46,111 @@ export function flowLabel(flow: string): string {
   return FLOW_LABELS.get(flow) ?? 'Review';
 }
 
-const VERDICT_WORDS = new Map<ReviewFlowVerdict, string>([
-  ['approved', 'Approved by an independent reviewer'],
-  ['awaiting_review', 'Revised by the reviewer, waiting for an independent review'],
-  ['in_review', 'In review'],
-  ['sent_back', 'Sent back to the designer'],
-  ['not_finished', 'The last review did not finish'],
-]);
-
-export function flowVerdictWords(verdict: ReviewFlowVerdict): string {
-  return VERDICT_WORDS.get(verdict) ?? verdict;
+export interface LevelWords {
+  readonly doer: string;
+  readonly work: string;
+  readonly compares: 'designs' | 'files' | null;
+  readonly independentCheck: boolean;
+  readonly recordsChecks: boolean;
 }
 
-const OUTCOME_WORDS = new Map<ReviewTurnOutcome, string>([
-  ['approved', 'approved it unchanged'],
-  ['revised', 'corrected it'],
-  ['sent_back', 'sent it back to the designer'],
+const LEVEL_WORDS = new Map<string, LevelWords>([
+  [
+    'detailed_design',
+    {
+      doer: 'designer',
+      work: 'design',
+      compares: 'designs',
+      independentCheck: true,
+      recordsChecks: false,
+    },
+  ],
+  [
+    'developer',
+    {
+      doer: 'developer',
+      work: 'code',
+      compares: 'files',
+      independentCheck: false,
+      recordsChecks: true,
+    },
+  ],
 ]);
 
-export function outcomeWords(outcome: ReviewTurnOutcome | null, status: string): string {
-  if (outcome !== null) return OUTCOME_WORDS.get(outcome) ?? outcome;
-  return status === 'failed' ? 'did not finish' : 'has no verdict yet';
+const OTHER_LEVEL: LevelWords = {
+  doer: 'author',
+  work: 'work',
+  compares: null,
+  independentCheck: false,
+  recordsChecks: false,
+};
+
+export function levelWords(turn: Pick<ReviewTurn, 'producer'> | null | undefined): LevelWords {
+  return LEVEL_WORDS.get(turn?.producer ?? '') ?? OTHER_LEVEL;
+}
+
+export function capitalized(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+export const REVIEWER_REVISION = 'Reviewer revision';
+export const CORRECTED_BY_REVIEWER = 'Corrected by the reviewer';
+
+export function turnHeadline(
+  record: Pick<ActivityRecordRow, 'reviewTurn' | 'status'> | null | undefined,
+): string | null {
+  if (record?.reviewTurn === undefined || record.status === 'failed') return null;
+  if (record.reviewTurn.role === 'publish') return REVIEWER_REVISION;
+  return record.reviewTurn.outcome === 'revised' ? CORRECTED_BY_REVIEWER : null;
+}
+
+export function correctedByReviewer(record: ActivityRecordRow | null | undefined): boolean {
+  return turnHeadline(record) === CORRECTED_BY_REVIEWER;
+}
+
+export function correctedVerdictWords(record: ActivityRecordRow | null | undefined): string | null {
+  return correctedByReviewer(record) ? CORRECTED_BY_REVIEWER.toLowerCase() : null;
+}
+
+export function flowVerdictWords(verdict: ReviewFlowVerdict, words: LevelWords): string {
+  switch (verdict) {
+    case 'approved': {
+      return 'Approved by an independent reviewer';
+    }
+    case 'awaiting_review': {
+      return 'Revised by the reviewer, waiting for an independent review';
+    }
+    case 'in_review': {
+      return 'In review';
+    }
+    case 'sent_back': {
+      return `Sent back to the ${words.doer}`;
+    }
+    case 'not_finished': {
+      return 'The last review did not finish';
+    }
+  }
+}
+
+export function outcomeWords(
+  outcome: ReviewTurnOutcome | null,
+  status: string,
+  words: LevelWords,
+): string {
+  switch (outcome) {
+    case 'approved': {
+      return 'approved it unchanged';
+    }
+    case 'revised': {
+      return 'corrected it';
+    }
+    case 'sent_back': {
+      return `sent it back to the ${words.doer}`;
+    }
+    case null: {
+      return status === 'failed' ? 'did not finish' : 'has no verdict yet';
+    }
+  }
 }
 
 export function reviewedIdOf(record: ActivityRecordRow | null | undefined): string | null {
@@ -123,6 +210,19 @@ function turnsOf(records: readonly ActivityRecordRow[]): ReviewFlowTurn[] {
   });
 }
 
+function sendBacksOf(
+  records: readonly ActivityRecordRow[],
+  turns: readonly ReviewFlowTurn[],
+  producer: string,
+): number {
+  const byReview = new Set(turns.filter((t) => t.outcome === 'sent_back').map((t) => t.turn));
+  const again = records
+    .filter((r) => r.activityType === producer && r.reviewTurn === undefined)
+    .map((r) => cycleOf(r))
+    .filter((cycle) => cycle !== null && cycle > 1 && !byReview.has(cycle - 1));
+  return byReview.size + new Set(again).size;
+}
+
 export function reviewFlowPath(
   records: readonly ActivityRecordRow[],
   find: RecordFinder,
@@ -137,11 +237,12 @@ export function reviewFlowPath(
     draftId === null ? null : (records.find((r) => r.id === draftId) ?? find(draftId) ?? null);
   return {
     flow: first.review.reviewTurn?.flow ?? '',
+    words: levelWords(first.review.reviewTurn),
     draftId,
     draft,
     turns,
     reviewerRevisions: turns.filter((t) => t.outcome === 'revised').length,
-    designerSendBacks: turns.filter((t) => t.outcome === 'sent_back').length,
+    sendBacks: sendBacksOf(records, turns, first.review.reviewTurn?.producer ?? ''),
     approval: last?.outcome === 'approved' ? last : null,
     verdict: verdictOf(last),
   };
@@ -211,7 +312,7 @@ export interface ReviewFlowContext {
 export function flowContextOf(
   snapshot: CrSnapshot | undefined,
   record: ActivityRecordRow,
-  given: ReviewFlowContext | undefined,
+  given?: ReviewFlowContext,
 ): ReviewFlowContext {
   const base: ReviewFlowContext = given ?? {
     records:

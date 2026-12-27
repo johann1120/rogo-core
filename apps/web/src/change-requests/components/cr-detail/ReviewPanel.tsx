@@ -30,26 +30,10 @@ import { ReviewObligationLedgers } from './ObligationLedger';
 import type { PanelFileProps } from './panelFileProps';
 import { ReviewFollowUps } from './ReviewFollowUps';
 import { ReviewAndFixBlock } from './review/ReviewAndFix';
+import { RevisedReview } from './review/RevisedReview';
+import { levelOf } from './review/reviewLevel';
 import { isUnfinalized, Section, str } from './stepPanelKit';
 import { ValidationTimeline } from './ValidationTimeline';
-
-// The level the gate told this validator step it is running at
-// (`inputData.parameters.assuranceLevel`), a number (1|2|3) — never on the
-// payload itself, and never inferred from the activity type string.
-const LEVEL_STRING = new Map<number, 'L1' | 'L2' | 'L3'>([
-  [1, 'L1'],
-  [2, 'L2'],
-  [3, 'L3'],
-]);
-
-function levelOf(record: PanelFileProps['record']): 'L1' | 'L2' | 'L3' | null {
-  const parameters = record?.inputData?.['parameters'];
-  if (typeof parameters !== 'object' || parameters === null || Array.isArray(parameters)) {
-    return null;
-  }
-  const told = (parameters as Record<string, unknown>)['assuranceLevel'];
-  return typeof told === 'number' ? (LEVEL_STRING.get(told) ?? null) : null;
-}
 
 // The design_review gate runs three single-concern validators alongside the
 // ordinary reviewer at L2/L3 — the concern is the activity TYPE's own suffix,
@@ -139,7 +123,7 @@ export function ReviewPanel({
       />
     ) : null;
   if (record?.reviewTurn?.outcome === 'revised') {
-    return <RevisedReviewPanel record={record} flow={flow} />;
+    return <RevisedReview record={record} flow={flow} testId="review-panel" />;
   }
   const payload = reviewPayloadOf(record);
   if (payload === null || str(payload['verdict']) === '') {
@@ -293,32 +277,6 @@ function OutOfScope({ items }: { readonly items: readonly Record<string, unknown
         ))}
       </ul>
     </Section>
-  );
-}
-
-function RevisedReviewPanel({
-  record,
-  flow,
-}: {
-  readonly record: PanelFileProps['record'];
-  readonly flow: ReactNode;
-}) {
-  const level = levelOf(record);
-  return (
-    <div className="space-y-4 text-sm" data-testid="review-panel">
-      <Verdict
-        tone="info"
-        verdict="Corrected the design"
-        qualifier=": this review approved nothing. A different reviewer checks its revision next."
-      />
-      {level !== null && (
-        <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <Pill className={levelChip(level)}>{level}</Pill>
-        </p>
-      )}
-      {flow}
-      <ValidationTimeline record={record} />
-    </div>
   );
 }
 

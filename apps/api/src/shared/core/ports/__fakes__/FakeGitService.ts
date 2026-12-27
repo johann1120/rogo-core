@@ -67,6 +67,21 @@ function originSha(repoId: string, branch: string, n: number): string {
   return shortDigest(`origin:${repoId}:${branch}:${String(n)}`, 40);
 }
 
+function opBetween(before: string | null, after: string | null): ChangedFile['op'] {
+  if (before === null) return 'A';
+  return after === null ? 'D' : 'M';
+}
+
+function signedLines(content: string | null, sign: '+' | '-'): string {
+  if (content === null) return '';
+  const lines = content.split('\n').map((line) => sign + line);
+  return `${lines.join('\n')}\n`;
+}
+
+function treeFileDiff({ path, before, after }: PathBlobChange): string {
+  return `diff --git a/${path} b/${path}\n${signedLines(before, '-')}${signedLines(after, '+')}`;
+}
+
 export class FakeGitService implements IGitService {
   // Redo (stage 4, 9a): the refs `keepRef` wrote (a restart's push lease
   // among them, until a push takes it), and every forced push with its lease.
@@ -746,9 +761,20 @@ export class FakeGitService implements IGitService {
   changedFiles(
     repoId: string,
     crId: string,
-    _from: string,
+    from: string,
     to: string | null,
   ): Promise<ChangedFile[]> {
+    const between = this.treesBetween(from, to);
+    if (between !== null) {
+      return Promise.resolve(
+        between.map(({ path, before, after }) => ({
+          path,
+          op: opBetween(before, after),
+          additions: after === null ? 0 : after.split('\n').length,
+          deletions: before === null ? 0 : before.split('\n').length,
+        })),
+      );
+    }
     const wt = this.store.worktrees.get(worktreeKey(repoId, crId));
     if (!wt) return Promise.resolve([]);
     const lineCount = (rel: string): number => {
@@ -780,12 +806,20 @@ export class FakeGitService implements IGitService {
   fileDiff(
     repoId: string,
     crId: string,
-    _from: string,
-    _to: string | null,
+    from: string,
+    to: string | null,
     relPath: string,
   ): Promise<FileDiff> {
     if (relPath.startsWith('/') || relPath.split('/').includes('..')) {
       return Promise.reject(new Error(`fileDiff: path escapes the worktree: ${relPath}`));
+    }
+    const between = this.treesBetween(from, to);
+    if (between !== null) {
+      const changed = between.find((one) => one.path === relPath);
+      return Promise.resolve({
+        diff: changed === undefined ? '' : treeFileDiff(changed),
+        truncated: false,
+      });
     }
     const wt = this.store.worktrees.get(worktreeKey(repoId, crId));
     const content = wt?.files.get(relPath);
@@ -1020,15 +1054,17 @@ export class FakeGitService implements IGitService {
   }
 
   diffTreeBlobs(_worktreePath: string, from: string, to: string): Promise<PathBlobChange[]> {
+    const changes = this.treesBetween(from, to);
+    if (changes !== null) return Promise.resolve(changes);
+    const unknown = this.trees.has(from) ? to : from;
+    return Promise.reject(new Error(`diffTreeBlobs: unknown tree ${unknown}`));
+  }
+
+  private treesBetween(from: string, to: string | null): PathBlobChange[] | null {
     const before = this.trees.get(from);
-    const after = this.trees.get(to);
-    if (before === undefined || after === undefined) {
-      return Promise.reject(
-        new Error(`diffTreeBlobs: unknown tree ${before === undefined ? from : to}`),
-      );
-    }
-    const paths = new Set([...before.keys(), ...after.keys()]);
-    const changes = [...paths]
+    const after = to === null ? undefined : this.trees.get(to);
+    if (before === undefined || after === undefined) return null;
+    return [...new Set([...before.keys(), ...after.keys()])]
       .filter((rel) => before.get(rel) !== after.get(rel))
       .toSorted((a, b) => a.localeCompare(b))
       .map((rel) => ({
@@ -1036,7 +1072,6 @@ export class FakeGitService implements IGitService {
         before: before.get(rel) ?? null,
         after: after.get(rel) ?? null,
       }));
-    return Promise.resolve(changes);
   }
 
   // The worktree branch's merges from origin, newest first, by tree id: a test sets them.

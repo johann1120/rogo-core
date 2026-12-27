@@ -597,6 +597,21 @@ export function reviewCheckChip(state: string): string {
   return REVIEW_CHECK_CHIP.get(state) ?? DEFAULT_STATUS_CHIP;
 }
 
+const REPO_CHECK = new Map<string, { chip: string; label: string }>([
+  ['passed', { chip: 'bg-success/15 text-success', label: 'passed' }],
+  ['failed', { chip: 'bg-destructive/15 text-destructive', label: 'failed' }],
+  ['unavailable', { chip: 'bg-warning/15 text-warning', label: 'could not run' }],
+  ['nothing_to_run', { chip: 'bg-muted text-muted-foreground', label: 'nothing to run' }],
+]);
+
+export function repoCheckChip(outcome: string): string {
+  return REPO_CHECK.get(outcome)?.chip ?? DEFAULT_STATUS_CHIP;
+}
+
+export function repoCheckLabel(outcome: string): string {
+  return REPO_CHECK.get(outcome)?.label ?? outcome;
+}
+
 const EXPERIMENT_RESULT = new Map<string, { chip: string; label: string }>([
   ['passed', { chip: 'bg-success/15 text-success', label: 'passed' }],
   ['failed', { chip: 'bg-destructive/15 text-destructive', label: 'failed' }],
@@ -1258,6 +1273,7 @@ export function gateVerdictChip(tone: string): string {
 const GATE_DECISION_CHIP = new Map<string, string>([
   ['approved', 'bg-success/15 text-success'],
   ['revise', 'bg-warning/15 text-warning'],
+  ['corrected', 'bg-muted text-muted-foreground'],
   ['exhausted', 'bg-destructive/15 text-destructive'],
   ['overridden', 'bg-info/15 text-info'],
   ['in_progress', 'bg-info/10 text-info'],

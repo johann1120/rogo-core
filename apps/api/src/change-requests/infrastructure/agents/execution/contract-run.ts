@@ -104,13 +104,14 @@ export async function runContractActivity(
         changeRequestId: context.changeRequestId,
       },
       context.reviewed?.recordId,
+      () => workTreePorts().workTree.treeOf(context.worktreePath, context.crDocsDir),
     );
     return engine.runActivity(
       { contract: combined.contract, activityRole: context.activityRole, reviewAndDo: true },
       {
         ...host,
-        obtainSubmission: (input) => {
-          combined.attach(input);
+        obtainSubmission: async (input) => {
+          await combined.attach(input);
           return host.obtainSubmission(input);
         },
       },

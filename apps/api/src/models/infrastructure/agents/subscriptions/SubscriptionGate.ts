@@ -176,21 +176,10 @@ export class SubscriptionGate implements IHeadlessAgentRunner {
         },
         'subscription.lease.acquired',
       );
-      if (anchored !== undefined && link.index !== anchored.index && failedOverFrom === undefined) {
-        // The anchor's link cannot run now (cooling, busy, skipped): the first usable one runs
-        // fresh rather than waiting for it (01-session-resume, decided).
-        this.config.logger.info(
-          {
-            reason: 'link_unavailable',
-            anchored: `${anchored.harness}/${anchored.model}`,
-            running: `${link.harness}/${link.model}`,
-          },
-          'session.resume_skipped',
-        );
-      }
       const release = holdSlot(store, lease, this.config.logger);
       const started = Date.now();
       try {
+        if (failedOverFrom === undefined) await this.startedFresh(anchored, link, params);
         const stale = await this.refreshStaleUsage(store, link);
         if (stale !== null) {
           skipped.set(link.index, stale);
@@ -213,6 +202,27 @@ export class SubscriptionGate implements IHeadlessAgentRunner {
         await release();
       }
     }
+  }
+
+  private async startedFresh(
+    anchored: RunLink | undefined,
+    link: RunLink,
+    params: RunParams,
+  ): Promise<void> {
+    if (params.resume === undefined || link.params.resume !== undefined) return;
+    if (anchored !== undefined) {
+      // The anchor's link cannot run now (cooling, busy, skipped): the first usable one runs
+      // fresh rather than waiting for it (01-session-resume, decided).
+      this.config.logger.info(
+        {
+          reason: 'link_unavailable',
+          anchored: `${anchored.harness}/${anchored.model}`,
+          running: `${link.harness}/${link.model}`,
+        },
+        'session.resume_skipped',
+      );
+    }
+    if (!isReadOnly(params)) await params.subscription?.restoreWorkspace?.();
   }
 
   // The transcript of the harness that wrote it: the main's, or a fallback's own runner's.

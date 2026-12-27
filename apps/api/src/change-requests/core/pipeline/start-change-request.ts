@@ -147,16 +147,16 @@ async function start(
     const definitions = getWorkflowDefinitionService();
     const settings = await freezeSettings(prepared.id, prepared.repositoryId);
     const tables = {
-      cr: await definitions.resolveDefault('cr'),
-      phase: await definitions.resolveDefault('phase'),
+      cr: freezeGateValidatorRoles(await definitions.resolveDefault('cr')),
+      phase: freezeGateValidatorRoles(await definitions.resolveDefault('phase')),
     };
     const flows = await flowWiringFor([tables.cr, tables.phase], {
       repositoryId: prepared.repositoryId,
       changeRequestId: prepared.id,
     });
     const snapshot = {
-      cr: freezeGateValidatorRoles(withGateSettings(tables.cr, settings, flows)),
-      phase: freezeGateValidatorRoles(withGateSettings(tables.phase, settings, flows)),
+      cr: withGateSettings(tables.cr, settings, flows),
+      phase: withGateSettings(tables.phase, settings, flows),
     };
     const definitionHash = hashDefinitions(snapshot);
     await crs.recordDefinition(prepared.id, { ...snapshot, hash: definitionHash });

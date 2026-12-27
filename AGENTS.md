@@ -102,7 +102,9 @@ Answer these from the file, not from inspecting the box or the code.
 - For **the doer/reviewer contract every level's record follows** (`DoerDelivery` /
   `ReviewerVerdict`, one top-level key per part, the one writer and the one reader, legacy layouts
   read only in `delivery-legacy.ts`; the common services neither side copies; each pair's parts;
-  how a level reads its upstream by accepted id) — read `_docs/mvp_design_workflow_engine.md` §6.6.
+  how a level reads its upstream by accepted id), and for **how a gate reviews** (the detailed
+  design's and the developer's reviewer fixes the work itself and another agent reviews the fix; the
+  other gates send it back) — read `_docs/mvp_design_workflow_engine.md` §6.6.
   A level record's parts are read through the reader (`rogo/level-record-parts-through-reader`).
 - For **where a small helper or the citation reader lives** — cutting text, lines,
   repo paths, markdown headings, digests, timeouts; what a locator like

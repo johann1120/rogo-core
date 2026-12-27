@@ -398,6 +398,38 @@ describe('the gate in front of a resumed drive', () => {
     });
   });
 
+  it.each([
+    ['its link is cooling down', { harness: 'codex', model: 'gpt-6.1-sol' }],
+    ['its link is not one of the agent’s', { harness: 'grok', model: 'grok-3' }],
+  ] as const)('a writing run that cannot resume because %s starts from the restored worktree', async (_why, resumeLink) => {
+    const order: string[] = [];
+    const r = await rig({
+      claude_code: (p) => {
+        order.push('run');
+        return Promise.resolve(result(p.model));
+      },
+    });
+    await r.store.setCooldown('codex', { until: RESET, reason: 'exhausted' });
+    const restoreWorkspace = () => {
+      order.push('restored');
+      return Promise.resolve();
+    };
+    await r.gate.run(params({ ...RESUME, resumeLink }, { restoreWorkspace }));
+    expect(order).toEqual(['restored', 'run']);
+  });
+
+  it('a resumed writing run keeps the worktree as it is', async () => {
+    const r = await rig();
+    let restored = 0;
+    const restoreWorkspace = () => {
+      restored += 1;
+      return Promise.resolve();
+    };
+    await r.gate.run(params(RESUME, { restoreWorkspace }));
+    expect(r.calls[0]?.params.resume).toBe(RESUME.resume);
+    expect(restored).toBe(0);
+  });
+
   it('an anchor naming no link of the agent runs fresh', async () => {
     const r = await rig();
     await r.gate.run(params({ ...RESUME, resumeLink: { harness: 'grok', model: 'grok-3' } }));

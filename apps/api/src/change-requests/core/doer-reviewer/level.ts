@@ -16,6 +16,7 @@
 import type { ObligationStage } from '../../../governance/core/obligation-ledger/stage.js';
 import type { DoerFlowName } from '../doer-flows/shared/flow.js';
 import type { AssuranceLevel } from '../domain/assurance-level.js';
+import type { PriorOutputPromptView } from '../domain/prior-output.js';
 import type { CompletionDeclaration } from './completion-sources.js';
 
 /**
@@ -28,6 +29,12 @@ export type LevelStage = ObligationStage;
 
 /** The reviewers a level's gate runs, by assurance level: one reviewer per level today. */
 export type ReviewersByLevel = Readonly<Record<AssuranceLevel, readonly string[]>>;
+
+export interface ReviewAndFixDeclaration {
+  readonly revisedWork: string;
+  readonly sourceViews?: Readonly<Record<string, PriorOutputPromptView>>;
+  readonly independentEvidence?: boolean;
+}
 
 export interface LevelDefinition {
   readonly completion?: CompletionDeclaration;
@@ -61,6 +68,8 @@ export interface LevelDefinition {
   // continues as the same owner instead of failing. The developer's does; absent: it does not.
   readonly continuesAcrossBudget?: boolean;
   readonly flow?: DoerFlowName;
+  readonly reviewAndFix?: ReviewAndFixDeclaration;
+  readonly personDoerKeepsHandoff?: boolean;
 }
 
 /** Every reviewer a level names at any assurance level, once each, in level order. */

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { record } from '../../../shared/lib/__fixtures__/snapshot';
+import {
+  fixingReview,
+  handoffReview,
+  independentApproval,
+  publishedFix,
+} from './review/__fixtures__/developerReviewAndFix';
+import { reviewOne } from './review/__fixtures__/reviewAndFix';
 import { stepHeadline } from './stepHeadline';
 
 function contract(contractId: string, payload: Record<string, unknown>, activityType = 'x') {
@@ -385,5 +392,24 @@ describe('stepHeadline', () => {
     );
     expect(sys('cr_closer', { merged: false })).toBe('not merged');
     expect(sys('cr_closer', { merged: true, mergeSha: '1234567890' })).toBe('merged 1234567');
+  });
+});
+
+describe('stepHeadline — a review and its fix', () => {
+  it.each([
+    ['a fix', fixingReview(), 'Corrected by the reviewer'],
+    ['a published fix', publishedFix(), 'Reviewer revision'],
+    ['an independent approval', independentApproval(), 'approved, 0 findings'],
+    ['a handoff verdict', handoffReview(), 'revision requested, 1 blocking'],
+    ['a corrected design', reviewOne(), 'Corrected by the reviewer'],
+  ])('%s', (_name, of, headline) => {
+    expect(stepHeadline(of)).toBe(headline);
+  });
+
+  it('a refused delivery still reads as refused', () => {
+    const refused = fixingReview({
+      outputData: { deliverable: { state: 'invalid', reasons: ['no summary'] } },
+    });
+    expect(stepHeadline(refused)).toBe('rejected — no summary');
   });
 });

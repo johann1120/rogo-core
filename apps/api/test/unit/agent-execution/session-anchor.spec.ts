@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   decideResume,
+  decideSeatResume,
   matchesTuple,
   resumableAfter,
   SESSION_END_REASONS,
@@ -214,6 +215,33 @@ describe('decideResume', () => {
     ['another model', anchor('interrupted'), { ...wanted, model: 'other' }, true, 'tuple_mismatch'],
   ] as const)('starts fresh on %s', (_label, a, w, resumes, reason) => {
     expect(decideResume(a, w, resumes)).toEqual({ resume: false, reason });
+  });
+});
+
+const resumes = () => true;
+
+describe('decideSeatResume over an agent’s links', () => {
+  const main = { harness: WANTED.harness, model: WANTED.model };
+  const other = { harness: 'grok', model: 'grok-3' };
+  const run = (links: { main: typeof main; fallbacks: (typeof main)[] }) => ({
+    agentId: WANTED.agentId,
+    cwd: WANTED.cwd,
+    ...links,
+  });
+  it('resumes on the fallback the session ran on', () => {
+    expect(
+      decideSeatResume(anchor('interrupted'), run({ main: other, fallbacks: [main] }), resumes),
+    ).toMatchObject({ link: main, decision: { resume: true } });
+  });
+
+  it('takes the main link when the session ran on none of them, and starts fresh', () => {
+    expect(
+      decideSeatResume(anchor('interrupted'), run({ main: other, fallbacks: [] }), resumes),
+    ).toEqual({ link: other, decision: { resume: false, reason: 'tuple_mismatch' } });
+    expect(decideSeatResume(null, run({ main, fallbacks: [other] }), resumes)).toEqual({
+      link: main,
+      decision: { resume: false, reason: 'no_anchor' },
+    });
   });
 });
 

@@ -34,4 +34,23 @@ export const detailedDesignLevel: LevelDefinition = {
   noteDownTo: 'developer',
   stage: 'design',
   flow: 'doer-review-and-do',
+  reviewAndFix: {
+    revisedWork: 'design',
+    sourceViews: {
+      solution_architect: {
+        hoisted: ['summary'],
+        payload: [
+          'goals',
+          'nonGoals',
+          'risks',
+          'derivedRequirements',
+          'interfaces',
+          'assumptions',
+          'openQuestions',
+        ],
+      },
+      detailed_design: { hoisted: ['summary', 'documentConformance'], payload: 'all' },
+    },
+    independentEvidence: true,
+  },
 };

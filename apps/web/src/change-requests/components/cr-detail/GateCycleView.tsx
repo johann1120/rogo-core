@@ -1033,24 +1033,24 @@ function DecisionBlock({
     stage.override === null ? null : `passed by ${stage.override.by}: ${stage.override.reason}`,
     stage.decision === 'approved' ? 'approved' : null,
     stage.decision === 'in_progress' ? 'in progress' : null,
+    stage.decision === 'corrected' ? 'the reviewer fixed it, a fresh review follows' : null,
     disputes,
   ].filter((w): w is string => w !== null);
   const next = stage.nextCycle;
+  const onward = `${stage.decision === 'corrected' ? 'fixed by the reviewer' : 'revise'} → cycle ${String(next)}`;
   return (
     <Stage stageKey="decision" outcome={stage.outcome} highlight={highlight} glyph="◆">
       <div className="flex flex-wrap items-baseline gap-2">
         {next === null || next > cyclesRun ? (
           <>
             <StageName n={5} name="Decision" />
-            {next !== null && (
-              <span className="text-xs text-muted-foreground">revise → cycle {next}</span>
-            )}
+            {next !== null && <span className="text-xs text-muted-foreground">{onward}</span>}
           </>
         ) : (
           <StageLink
             n={5}
             name="Decision"
-            detail={`revise → cycle ${String(next)}`}
+            detail={onward}
             testId="gate-stage-decision-next"
             onClick={() => {
               onPickCycle(next);

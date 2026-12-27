@@ -271,6 +271,23 @@ export function remapSeedInput(input: {
   return replaceIds(historicalInput, ids) as Record<string, unknown>;
 }
 
+export function remapSeedOutput(
+  outputData: Record<string, unknown> | null,
+  recordIds: ReadonlyMap<string, string>,
+): Record<string, unknown> | null {
+  const upstream = outputData?.['upstream'];
+  if (outputData === null || !Array.isArray(upstream)) return outputData;
+  return {
+    ...outputData,
+    upstream: upstream.map((ref: unknown) => {
+      if (ref === null || typeof ref !== 'object') return ref;
+      const row = ref as Record<string, unknown>;
+      const id = row['recordId'];
+      return typeof id === 'string' ? { ...row, recordId: recordIds.get(id) ?? id } : row;
+    }),
+  };
+}
+
 function assertSeedInputOwner(inputData: Record<string, unknown> | null, crId: string): void {
   const input = new Map(Object.entries(inputData ?? {}));
   for (const field of ['changeRequestId', 'crId']) {

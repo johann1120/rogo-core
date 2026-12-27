@@ -36,6 +36,7 @@ import {
 } from '../../../core/activities/activity-types.js';
 import type { PriorOutputPromptView } from '../../../core/domain/prior-output.js';
 import { priorOutputTypeOf } from '../../../core/domain/prior-output.js';
+import { reviewAndFixOf } from '../../../core/levels/levels.js';
 
 type PriorOutputs = Readonly<Record<string, Record<string, unknown>>>;
 
@@ -105,25 +106,12 @@ export function priorOutputSectionText(
   priorOutputs: PriorOutputs,
   reviewAndDoProducer?: string,
 ): string | null {
-  const views = new Map(Object.entries(activityPriorOutputPrompt(activityType)));
-  if (reviewAndDoProducer === 'detailed_design') {
-    views.set('solution_architect', {
-      hoisted: ['summary'],
-      payload: [
-        'goals',
-        'nonGoals',
-        'risks',
-        'derivedRequirements',
-        'interfaces',
-        'assumptions',
-        'openQuestions',
-      ],
-    });
-    views.set(reviewAndDoProducer, {
-      hoisted: ['summary', 'documentConformance'],
-      payload: 'all',
-    });
-  }
+  const views = new Map(
+    Object.entries({
+      ...activityPriorOutputPrompt(activityType),
+      ...reviewAndFixOf(reviewAndDoProducer)?.sourceViews,
+    }),
+  );
   const blocks = Object.entries(priorOutputs)
     .toSorted(([a], [b]) => a.localeCompare(b))
     .flatMap(([type, output]) => {

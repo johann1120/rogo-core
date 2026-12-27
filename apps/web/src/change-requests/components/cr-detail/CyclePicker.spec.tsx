@@ -14,6 +14,7 @@ import {
   SECURITY,
 } from './__fixtures__/lensCycles';
 import { CyclePicker, cycleOptions, leftOutCycles } from './CyclePicker';
+import { fixingReview, independentApproval } from './review/__fixtures__/developerReviewAndFix';
 import { stepHeadline } from './stepHeadline';
 
 function record(over: Partial<ActivityRecordRow> & { id: string }): ActivityRecordRow {
@@ -353,5 +354,18 @@ describe('CyclePicker', () => {
     expect(superseded?.textContent).toBe('cycle 1 · superseded');
     expect(superseded?.getAttribute('title')).toContain('superseded by a later run of its cycle');
     expect(rerun?.getAttribute('title') ?? '').not.toContain('superseded');
+  });
+});
+
+describe('CyclePicker — a review and its fix', () => {
+  afterEach(cleanup);
+
+  it('names what each cycle’s review did on its chip', () => {
+    const options = cycleOptions([fixingReview(), independentApproval()]);
+    render(<CyclePicker options={options} selected={2} onSelect={vi.fn()} />);
+    const titles = screen
+      .getAllByRole('button')
+      .map((b) => b.getAttribute('title')?.split('\n').at(0));
+    expect(titles).toEqual(['Corrected by the reviewer', 'approved, 0 findings']);
   });
 });

@@ -254,6 +254,28 @@ describe('SimpleGitService write side (real git, temp dirs)', () => {
     expect(log.commits.map(({ subject }) => subject)).toEqual(['later', 'init']);
   });
 
+  it('two delivered trees are compared, new, changed and removed files alike, whatever the working tree holds now', async () => {
+    const wt = await svc.createWorktree(REPO_ID, CR_ID, BRANCH, 'develop');
+    await writeFile(path.join(wt.path, 'route.ts'), 'one\n');
+    await writeFile(path.join(wt.path, 'gone.ts'), 'gone\n');
+    const from = await svc.snapshotDeliveredTree(wt.path, CR_ID, 'delivery-1');
+    await writeFile(path.join(wt.path, 'route.ts'), 'two\n');
+    await writeFile(path.join(wt.path, 'related.ts'), 'related\n');
+    await rm(path.join(wt.path, 'gone.ts'));
+    const to = await svc.snapshotDeliveredTree(wt.path, CR_ID, 'delivery-2');
+    await writeFile(path.join(wt.path, 'route.ts'), 'three\n');
+
+    await expect(svc.changedFiles(REPO_ID, CR_ID, from, to)).resolves.toEqual([
+      { path: 'gone.ts', op: 'D', additions: 0, deletions: 1 },
+      { path: 'related.ts', op: 'A', additions: 1, deletions: 0 },
+      { path: 'route.ts', op: 'M', additions: 1, deletions: 1 },
+    ]);
+    const { diff } = await svc.fileDiff(REPO_ID, CR_ID, from, to, 'route.ts');
+    expect(diff).toContain('-one');
+    expect(diff).toContain('+two');
+    expect(diff).not.toContain('three');
+  });
+
   it('commitAll: clean tree → committed:false', async () => {
     const wt = await svc.createWorktree(REPO_ID, CR_ID, BRANCH, 'develop');
     const r = await svc.commitAll(wt.path, '[CR-1] Phase 1: noop');

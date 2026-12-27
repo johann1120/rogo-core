@@ -76,6 +76,8 @@ export interface ReviewGateTurns extends ReviewGate {
   retries: number;
 }
 
+type ProducersOf = (reviews: readonly ActivityRun[]) => Set<string>;
+
 function rankOf(run: ActivityRun): number {
   return instantOf(decidedAt(run.last)) ?? Number.NEGATIVE_INFINITY;
 }
@@ -91,6 +93,21 @@ function startOf(run: ActivityRun): number {
 function isReviewerRevision(run: ActivityRun): boolean {
   const turn = run.last.inputData?.['flowTurn'];
   return isRecord(turn) && turn['role'] === 'publish';
+}
+
+function turnProducers(reviews: readonly ActivityRun[]): Set<string> {
+  return new Set(
+    reviews.flatMap((run) => {
+      const turn = run.last.inputData?.['flowTurn'];
+      const producer = isRecord(turn) ? turn['producer'] : undefined;
+      return typeof producer === 'string' ? [producer] : [];
+    }),
+  );
+}
+
+function attestedOrReviewed(reviews: readonly ActivityRun[]): Set<string> {
+  const attested = attestedProducers(reviews);
+  return attested.size > 0 ? attested : turnProducers(reviews);
 }
 
 function isReview(run: ActivityRun): boolean {
@@ -126,8 +143,9 @@ function producerOf(
   runs: readonly ActivityRun[],
   inStep: readonly ActivityRun[],
   reviews: readonly ActivityRun[],
+  producersOf: ProducersOf,
 ): string | null {
-  const attested = attestedProducers(reviews);
+  const attested = producersOf(reviews);
   const revising = inStep.find((run) => !isReview(run) && attested.has(run.activityType));
   if (revising !== undefined) return revising.activityType;
   const firstReview = Math.min(...reviews.map((run) => startOf(run)));
@@ -166,7 +184,7 @@ function firstReviewOf(gate: ReviewGate): number {
 
 /** The run's review gates, in the order their first review was decided. */
 export function reviewGatesOf(view: RecordView): ReviewGate[] {
-  return reviewGateTurnsOf(view).map(({ stepId, producer, key, rounds, revises }) => ({
+  return gateTurnsOf(view, attestedProducers).map(({ stepId, producer, key, rounds, revises }) => ({
     stepId,
     producer,
     key,
@@ -176,6 +194,10 @@ export function reviewGatesOf(view: RecordView): ReviewGate[] {
 }
 
 export function reviewGateTurnsOf(view: RecordView): ReviewGateTurns[] {
+  return gateTurnsOf(view, attestedOrReviewed);
+}
+
+function gateTurnsOf(view: RecordView, producersOf: ProducersOf): ReviewGateTurns[] {
   const runs = foldedRuns(view).filter((run) => allowed(run.last));
   const byStep = new Map<string, ActivityRun[]>();
   for (const run of runs) {
@@ -186,7 +208,7 @@ export function reviewGateTurnsOf(view: RecordView): ReviewGateTurns[] {
   const gates = [...byStep].flatMap(([stepId, inStep]): ReviewGateTurns[] => {
     const reviews = inStep.filter((run) => isReview(run));
     if (reviews.length === 0) return [];
-    const producer = producerOf(runs, inStep, reviews);
+    const producer = producerOf(runs, inStep, reviews, producersOf);
     const doers = inStep.filter((run) => !isReview(run) && run.activityType === producer);
     const firstAt = Math.min(...inStep.map((run) => startOf(run)));
     const opening =

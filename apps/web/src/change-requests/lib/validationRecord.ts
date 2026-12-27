@@ -8,7 +8,13 @@
 // `null` there means not recorded (`submitRefusalsOf` returns `[]` for both; the column's own
 // comment says why that is the same on screen).
 
-import { type ReadyCheckItem, readValidationRecord, readyCheckItemSchema } from '@rogo/api-schemas';
+import {
+  type CompletionUnavailable,
+  type ReadyCheckItem,
+  type RepoCheckEntry,
+  readValidationRecord,
+  readyCheckItemSchema,
+} from '@rogo/api-schemas';
 import { isRecord } from '@rogo/api-schemas/primitives';
 
 import { contractPayloadOf, levelRecordOf } from './delivery';
@@ -221,6 +227,20 @@ export function validationRecordOf(
       selfReview: { askedAt: read.selfReview.askedAt },
     }),
   };
+}
+
+export interface RecordedChecks {
+  readonly runs: readonly RepoCheckEntry[];
+  readonly unavailable: readonly CompletionUnavailable[];
+}
+
+export function recordedChecksOf(
+  record: Pick<ActivityRecordRow, 'outputData'> | null,
+): RecordedChecks {
+  const read =
+    readValidationRecord(levelRecordOf(record)?.run.validationRecord) ??
+    readValidationRecord(record?.outputData?.['validationRecord']);
+  return { runs: read?.repoChecks ?? [], unavailable: read?.completionUnavailable ?? [] };
 }
 
 const DELIVERED_TEXTS = [

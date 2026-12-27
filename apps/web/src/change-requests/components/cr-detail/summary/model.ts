@@ -24,6 +24,7 @@ import {
   type StepState,
   type StepStateKind,
 } from '@/change-requests/lib/stepState';
+import { whatItFixed } from '../review/whatItFixed';
 
 export type Moment = 'before' | 'during' | 'after';
 
@@ -191,6 +192,17 @@ export interface StepContext {
   readonly step: StepView;
   // The record the card shows (the step's latest); null before the step ran.
   readonly record: ActivityRecordRow | null;
+}
+
+export const CHECKS_FIRST = 'Checks first that these were fixed';
+
+export function reviewBefore(ctx: StepContext): ActivityRecordRow | null {
+  const { records } = ctx.step;
+  return records.at(-2) ?? (ctx.record === null ? records.at(-1) : null) ?? null;
+}
+
+export function fixesToCheck(ctx: StepContext): readonly string[] {
+  return whatItFixed(reviewBefore(ctx), ctx.snapshot);
 }
 
 // The step upstream of this one, by activity type, as of the record shown — what that round read,

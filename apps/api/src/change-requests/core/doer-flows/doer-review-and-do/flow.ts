@@ -10,6 +10,10 @@ export function secondReviewer(seats: LevelSeats): SeatAgent | null {
   );
 }
 
+function fixedByReviewer(turn: number, reviewer: string, author: string | undefined): boolean {
+  return author === undefined ? turn % 2 === 0 : author === reviewer;
+}
+
 function gateRefusal(gate: FlowGate): string | null {
   return gate.retryProducer === false ||
     gate.onExhausted !== 'block' ||
@@ -33,7 +37,7 @@ function seatsRefusal(seats: LevelSeats): string | null {
 
 export const doerReviewAndDo: DoerFlow = {
   name: 'doer-review-and-do',
-  reviewer({ producer, reviewers, turn }) {
+  reviewer({ producer, reviewers, turn, author }) {
     const [reviewer] = reviewers;
     if (!reviewer || reviewers.length !== 1 || reviewer === producer)
       throw new Error('Expected one independent reviewer');
@@ -42,11 +46,11 @@ export const doerReviewAndDo: DoerFlow = {
       turn,
       producer,
       reviewer,
-      assignment: turn % 2 === 1 ? reviewer : producer,
+      assignment: fixedByReviewer(turn, reviewer, author) ? producer : reviewer,
     };
   },
   actor(turn, seats) {
-    return turn % 2 === 1 ? seats.reviewer : secondReviewer(seats);
+    return turn.assignment === turn.reviewer ? seats.reviewer : secondReviewer(seats);
   },
   refusal(gate, seats = []) {
     return (

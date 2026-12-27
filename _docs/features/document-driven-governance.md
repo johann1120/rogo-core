@@ -771,10 +771,10 @@ dispute after a resolution reopens the item for that obligation version. Each as
 the exact delivery it judged (`reviewedDeliveries` on the review's input, read by
 `reviewedDeliveryFor`); a record from before those fields keeps its missing metadata unknown.
 
-In review and fix (the detailed design gate, [workflow engine
-§6.6](../mvp_design_workflow_engine.md#review-and-fix--how-the-detailed-design-gate-reviews)) a
-reviewer that corrects the design submits the complete revision instead of a list of disputes; the
-revision is published as the producer's next delivery and a different agent attests its list. A
+In review and fix (the detailed design's and the developer's gate, [workflow engine
+§6.6](../mvp_design_workflow_engine.md#review-and-fix--how-the-design-and-the-code-are-reviewed)) a
+reviewer that corrects the work submits a revision instead of a list of disputes; the revision is
+published as the producer's next delivery and a different agent attests its list. A
 blocking finding outside the list is kept as an independent finding there and raises no off-list
 violation.
 

@@ -858,7 +858,7 @@ describe('the contract', () => {
       {
         personAsk: 'end_attempt',
         obtainSubmission: async (input) => {
-          combined.attach(input);
+          await combined.attach(input);
           const tools = input.session.sessionTools.tools;
           expect(tools.map((tool) => tool.name)).toEqual(
             expect.arrayContaining(['ask_person', 'review_note', reviewer.submitTool]),
@@ -938,7 +938,7 @@ describe('the contract', () => {
       { contract: next.contract, activityRole: 'reviewer', reviewAndDo: true },
       {
         obtainSubmission: async (input) => {
-          next.attach(input);
+          await next.attach(input);
           const approve = input.session.sessionTools.tools.find(
             (tool) => tool.name === reviewer.submitTool,
           );

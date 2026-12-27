@@ -27,12 +27,17 @@ import { Pill } from '@/shared/components/ui/pill';
 import { reviewTurnChip } from '@/shared/lib/status';
 import {
   agentLabelOf,
+  capitalized,
   flowLabel,
   flowVerdictWords,
+  levelWords,
   outcomeWords,
   type RecordFinder,
   type ReviewFlowPath,
+  type ReviewFlowTurn,
   reviewFlowPath,
+  revisionTurnOf,
+  turnHeadline,
 } from '../review/reviewFlowModel';
 import { Outcome } from './blocks';
 import { CheckpointDiffView, ConcernChanges, RaisedConcerns } from './CheckpointView';
@@ -414,9 +419,8 @@ function verdictOf(record: ActivityRecordRow): {
   tone: 'good' | 'bad' | 'warn' | 'neutral';
 } {
   if (record.status === 'failed') return { word: 'Did not finish', tone: 'bad' };
-  if (record.reviewTurn?.role === 'publish') return { word: 'Reviewer revision', tone: 'neutral' };
-  if (record.reviewTurn?.outcome === 'revised')
-    return { word: 'Corrected by the reviewer', tone: 'neutral' };
+  const turned = turnHeadline(record);
+  if (turned !== null) return { word: turned, tone: 'neutral' };
   if (record.activityType === 'local_verification') {
     return issuesOf(record).length === 0
       ? { word: 'Checks passed', tone: 'good' }
@@ -444,6 +448,14 @@ const FLOW_TONE = new Map<string, string>([
   ['sent_back', 'sent_back'],
 ]);
 
+function reviewedWords(path: ReviewFlowPath, turn: ReviewFlowTurn): string {
+  if (turn.turn === path.turns[0]?.turn) return 'the draft';
+  const made = turn.reviewedId === null ? null : revisionTurnOf(path, turn.reviewedId);
+  return made === null && turn.reviewedId !== null
+    ? `the ${path.words.doer}'s next delivery`
+    : 'the reviewer revision';
+}
+
 export function ReviewFlowSummary({
   records,
   agentNameOf = (record) => agentLabelOf(undefined, record),
@@ -469,7 +481,7 @@ export function ReviewFlowSummary({
           className={reviewTurnChip(FLOW_TONE.get(path.verdict) ?? 'none')}
           data-testid="review-flow-verdict"
         >
-          {flowVerdictWords(path.verdict)}
+          {flowVerdictWords(path.verdict, path.words)}
         </Pill>
       </h4>
       <dl className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
@@ -484,23 +496,22 @@ export function ReviewFlowSummary({
           <dd data-testid="review-flow-revisions">{path.reviewerRevisions}</dd>
         </div>
         <div className="flex gap-1.5">
-          <dt className="text-muted-foreground">Designer send-backs</dt>
-          <dd data-testid="review-flow-send-backs">{path.designerSendBacks}</dd>
+          <dt className="text-muted-foreground">{capitalized(path.words.doer)} send-backs</dt>
+          <dd data-testid="review-flow-send-backs">{path.sendBacks}</dd>
         </div>
       </dl>
       <ol className="flex flex-col gap-1 text-xs">
         {path.turns.map((turn) => (
           <li key={turn.review.id} className="min-w-0 break-words" data-testid="review-flow-turn">
             <span className="text-muted-foreground">Turn {turn.turn}: </span>
-            {agentNameOf(turn.review)} reviewed{' '}
-            {turn.turn === path.turns[0]?.turn ? 'the draft' : 'the reviewer revision'} and{' '}
-            {outcomeWords(turn.outcome, turn.review.status)}.
+            {agentNameOf(turn.review)} reviewed {reviewedWords(path, turn)} and{' '}
+            {outcomeWords(turn.outcome, turn.review.status, path.words)}.
             {turn.outcome === 'revised' && (
               <span className="text-muted-foreground">
                 {' '}
                 {turn.publication === null
                   ? 'Its reviewer revision is not published yet.'
-                  : 'Published as a reviewer revision, with no separate designer session.'}
+                  : `Published as a reviewer revision, with no separate ${path.words.doer} session.`}
               </span>
             )}
           </li>
@@ -615,8 +626,9 @@ export function RoundTab(props: RoundProps) {
       </Outcome>
       {record.reviewTurn?.role === 'publish' && (
         <p className="text-xs text-muted-foreground" data-testid="round-reviewer-revision">
-          This round&apos;s design is a reviewer revision: the reviewer corrected it while
-          reviewing, and no separate designer session ran.
+          This round&apos;s {levelWords(record.reviewTurn).work} is a reviewer revision: the
+          reviewer corrected it while reviewing, and no separate{' '}
+          {levelWords(record.reviewTurn).doer} session ran.
         </p>
       )}
       <ReviewFlowSummary

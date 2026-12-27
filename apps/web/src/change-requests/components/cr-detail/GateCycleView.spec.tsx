@@ -30,6 +30,11 @@ import {
 } from './__fixtures__/gateCycle';
 import { GateCycleView } from './GateCycleView';
 import { type GateCyclePick, gatesWithCycles } from './gateCycleModel';
+import {
+  codeFixSnapshot,
+  GATE_NODE,
+  handoffSnapshot,
+} from './review/__fixtures__/developerReviewAndFix';
 
 afterEach(cleanup);
 
@@ -400,5 +405,33 @@ describe('GateCycleView', () => {
     expect(onPick).toHaveBeenLastCalledWith({ gateKey: GATE_ID, cycle: 2 });
     expect(within(gates).getAllByRole('radio')).toHaveLength(2);
     expect(within(gates).getByRole('radio', { name: 'Phase 1 · developer gate' })).toBeTruthy();
+  });
+});
+
+describe('GateCycleView — a review and its fix', () => {
+  it('says the reviewer fixed it and a fresh review follows, never that it went back', () => {
+    const { onPick } = renderView({ gateKey: GATE_NODE, cycle: 1 }, codeFixSnapshot());
+    expect(screen.getByTestId('gate-cycle-decision').textContent).toBe('corrected by the reviewer');
+    expect(
+      within(stage('validators'))
+        .getAllByTestId('gate-reviewer-verdict')
+        .map((p) => p.textContent),
+    ).toEqual(['approved', 'corrected by the reviewer']);
+    const next = within(stage('decision')).getByTestId('gate-stage-decision-next');
+    expect(next.textContent).toContain('fixed by the reviewer → cycle 2');
+    expect(within(stage('decision')).getByTestId('gate-decision-words').textContent).toBe(
+      'the reviewer fixed it, a fresh review follows',
+    );
+    expect(screen.getByTestId('gate-spine').textContent).not.toContain('revise');
+    fireEvent.click(next);
+    expect(onPick).toHaveBeenCalledWith({ gateKey: GATE_NODE, cycle: 2 });
+  });
+
+  it('a handoff reads as before', () => {
+    renderView({ gateKey: GATE_NODE, cycle: 1 }, handoffSnapshot());
+    expect(screen.getByTestId('gate-cycle-decision').textContent).toBe('revise');
+    expect(within(stage('decision')).getByTestId('gate-stage-decision-next').textContent).toContain(
+      'revise → cycle 2',
+    );
   });
 });

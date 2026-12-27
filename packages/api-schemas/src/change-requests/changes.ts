@@ -4,15 +4,22 @@
 
 import { z } from 'zod';
 
-export const changesQuerySchema = z.object({
-  // Omitted: every phase's stored rows merged, plus the running phase.
-  phaseId: z.uuid().optional(),
-});
+export const changesQuerySchema = z
+  .object({
+    // Omitted: every phase's stored rows merged, plus the running phase.
+    phaseId: z.uuid().optional(),
+    reviewRecordId: z.uuid().optional(),
+  })
+  .refine((query) => query.reviewRecordId === undefined || query.phaseId !== undefined, {
+    path: ['phaseId'],
+    message: 'The files a review changed are read within its phase',
+  });
 export type ChangesQuery = z.infer<typeof changesQuerySchema>;
 
 export const changeFileQuerySchema = z.object({
   phaseId: z.uuid(),
   path: z.string().min(1).max(500),
+  reviewRecordId: z.uuid().optional(),
 });
 export type ChangeFileQuery = z.infer<typeof changeFileQuerySchema>;
 

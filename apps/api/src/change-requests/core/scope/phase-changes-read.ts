@@ -14,6 +14,7 @@ import type { ChangedFileWire } from '@rogo/api-schemas';
 
 import type { ChangeRequest } from '../../../shared/core/domain/types.js';
 import { type FileDiff, getGitService } from '../../../shared/core/ports/GitService.port.js';
+import { type FixChanges, readFixChanges } from '../doer-flows/doer-review-and-do/fix-changes.js';
 import type { PhaseChanges } from '../domain/phase-changes.js';
 import { readNotFound, readRefused } from '../domain/read-refused.js';
 import type { PhaseRow } from '../domain/workflow.js';
@@ -60,6 +61,12 @@ function fromStore(stored: PhaseChanges): PhaseChangesWire {
       pipeline: f.pipeline,
     })),
   };
+}
+
+async function fixOf(phase: PhaseRow, reviewRecordId: string): Promise<FixChanges> {
+  const stored = await readFixChanges(phase.changeRequestId, phase.id, reviewRecordId);
+  if (stored === null) throw readNotFound('ReviewFix', reviewRecordId);
+  return stored;
 }
 
 async function changesForPhase(cr: ChangeRequest, phase: PhaseRow): Promise<PhaseChangesWire> {
@@ -124,11 +131,17 @@ function mergeAll(perPhase: readonly PhaseChangesWire[]): PhaseChangesWire {
 export async function changesOf(
   changeRequestId: string,
   phaseId?: string,
+  reviewRecordId?: string,
 ): Promise<PhaseChangesWire> {
   const cr = await getChangeRequestService().findById(changeRequestId);
   if (!cr) throw readNotFound('ChangeRequest', changeRequestId);
 
-  if (phaseId !== undefined) return changesForPhase(cr, await phaseOf(cr, phaseId));
+  if (phaseId !== undefined) {
+    const phase = await phaseOf(cr, phaseId);
+    if (reviewRecordId === undefined) return changesForPhase(cr, phase);
+    const { from, to, files } = await fixOf(phase, reviewRecordId);
+    return { from, to, files };
+  }
   const phases = await getPhaseService().findByCrId(cr.id);
   const perPhase: PhaseChangesWire[] = [];
   for (const phase of phases) perPhase.push(await changesForPhase(cr, phase));
@@ -156,7 +169,7 @@ const NO_DIFF: FileDiff = { diff: '', truncated: false };
 // is gone. `/:id/changes/file` and `cr_changes` both read this.
 export async function changeFileOf(
   changeRequestId: string,
-  opts: { readonly phaseId?: string; readonly path: string },
+  opts: { readonly phaseId?: string; readonly path: string; readonly reviewRecordId?: string },
 ): Promise<FileDiff> {
   const relPath: unknown = opts.path;
   assertSafePath(relPath);
@@ -164,6 +177,10 @@ export async function changeFileOf(
   if (!cr) throw readNotFound('ChangeRequest', changeRequestId);
   if (opts.phaseId === undefined) throw readNotFound('Phase', '');
   const phase = await phaseOf(cr, opts.phaseId);
+  if (opts.reviewRecordId !== undefined) {
+    const fix = await fixOf(phase, opts.reviewRecordId);
+    return { diff: fileSection(fix.diff, relPath), truncated: fix.truncated };
+  }
 
   const stored = await getChangeRequestService().phaseChanges(phase.id);
   if (stored !== null) {

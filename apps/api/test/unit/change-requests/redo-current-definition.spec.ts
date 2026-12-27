@@ -48,6 +48,14 @@ function flowOf(cr: WorkflowDefinitionRow) {
   );
   return gate?.kind === 'gate_cycle' ? gate.config.doerFlow : undefined;
 }
+
+function developerFlowOf(phase: WorkflowDefinitionRow) {
+  const gate = phase.steps.find(
+    (step) => step.kind === 'gate_cycle' && step.config.producerActivityType === 'developer',
+  );
+  if (gate?.kind !== 'gate_cycle') throw new Error('the phase table has a developer gate');
+  return gate.config.doerFlow;
+}
 const FINAL_REVIEW = 'cr/default-cr-10';
 
 // The default tables with `change` applied to the CR table, as one frozen before it changed (its
@@ -115,6 +123,9 @@ function registerSeats() {
   ])
     assign(type, { id: 'reviewer', type: 'model', mode: 'headless' });
   assign('detailed_design', { id: 'designer', type: 'model', mode: 'headless' });
+  for (const type of ['code_review_l1', 'code_review_l2', 'code_review_l3'])
+    assign(type, { id: 'reviewer', type: 'model', mode: 'headless' });
+  assign('developer', { id: 'coder', type: 'model', mode: 'headless' });
   registerEffectiveAgentResolver({
     resolve: ({ activityType }) => {
       const agentId = SEATS.get(activityType)?.id;
@@ -204,6 +215,24 @@ describe('a redo on today’s definition', () => {
     expect(others.length).toBeGreaterThan(0);
     for (const step of others)
       expect(step.kind === 'gate_cycle' && step.config.doerFlow).toBeUndefined();
+  });
+
+  it('puts a running change request’s developer on review and fix when it runs again from the first step, and leaves its recorded phase table to any later redo', async () => {
+    const frozen = frozenWith(oldFinalReview);
+    expect(developerFlowOf(frozen.phase)).toBeUndefined();
+    const restarted = await currentDefinitionFor(CR, frozen, 'cr/default-cr-1');
+    if (isRedoRefusal(restarted)) throw new Error(restarted.says);
+    expect(developerFlowOf(restarted.phase)).toEqual({ name: 'doer-review-and-do' });
+    const later = await currentDefinitionFor(CR, frozen, FINAL_REVIEW);
+    if (isRedoRefusal(later)) throw new Error(later.says);
+    expect(developerFlowOf(later.phase)).toBeUndefined();
+  });
+
+  it('keeps a person developer on the handoff when it runs again from the first step', async () => {
+    assign('developer', { id: 'person', type: 'human', mode: null });
+    const restarted = await currentDefinitionFor(CR, frozenWith(oldFinalReview), 'cr/default-cr-1');
+    if (isRedoRefusal(restarted)) throw new Error(restarted.says);
+    expect(developerFlowOf(restarted.phase)).toBeUndefined();
   });
 
   it('refuses a redo whose assignments review and fix cannot run with, before any work', async () => {

@@ -5,9 +5,28 @@
 import { describe, expect, it } from 'vitest';
 
 import { record } from '@/shared/lib/__fixtures__/snapshot';
-
+import type { ActivityRecordRow, CrSnapshot } from '../../../lib/snapshotTypes';
+import {
+  CODE_GATE,
+  CODE_REVIEW,
+  codeFixSnapshot,
+  FIX_SUMMARY,
+  fixingReview,
+  handoffReview,
+  handoffSnapshot,
+  independentApproval,
+  PHASE_ID,
+  unplaced,
+} from '../review/__fixtures__/developerReviewAndFix';
+import {
+  DESIGN_GATE,
+  REVIEW,
+  reviewAndFixSnapshot,
+  reviewOne,
+} from '../review/__fixtures__/reviewAndFix';
 import { contextOf, everyActivity } from './__fixtures__/everyActivity';
 import { type Digest, digestOf } from './digest';
+import { stepViewOf } from './model';
 
 const snap = everyActivity();
 const digest = (activityType: string): Digest => digestOf(contextOf(snap, activityType));
@@ -210,5 +229,53 @@ describe('digestOf — the golden rule: nothing from an empty field', () => {
       expect(['', 'A request']).toContain(q.a.trim());
       expect([null, 'A request']).toContain(q.before);
     }
+  });
+});
+
+const codeReview = (of: CrSnapshot, shown: ActivityRecordRow | null) =>
+  digestOf({
+    snapshot: of,
+    step: stepViewOf(of, { step: CODE_GATE, activityType: CODE_REVIEW, phaseId: PHASE_ID }),
+    record: shown,
+  });
+
+describe('digestOf — a review and its fix', () => {
+  it('a fix: what it changed and who reviews next', () => {
+    const d = codeReview(codeFixSnapshot({ second: null }), fixingReview());
+    expect(d.headline).toBe('Corrected by the reviewer');
+    expect(d.tone).toBe('neutral');
+    expect(d.sub).toBe('It approved nothing. A different reviewer checks the revision next.');
+    expect(d.actualTitle).toBe('What the reviewer fixed');
+    expect(texts(d.actual)).toEqual(FIX_SUMMARY);
+  });
+
+  it('the next review checks first what the reviewer fixed, until it has its own verdict', () => {
+    const running = unplaced(
+      independentApproval({ status: 'in_progress', outputData: null, completedAt: null }),
+    );
+    const d = codeReview(codeFixSnapshot({ second: running }), running);
+    expect(d.expectedTitle).toBe('Checks first that these were fixed');
+    expect(texts(d.expected)).toEqual(FIX_SUMMARY);
+    const done = codeReview(codeFixSnapshot(), independentApproval());
+    expect(done.headline).toBe('Approved');
+    expect(done.expectedTitle).toBe('Will check the code against');
+  });
+
+  it('a handoff reads as before', () => {
+    const d = codeReview(handoffSnapshot(), handoffReview());
+    expect(d.headline).toBe('Sent back: 0 things must change');
+    expect(d.expectedTitle).toBe('Will check the code against');
+  });
+
+  it('a corrected design names the parts that changed', () => {
+    const of = reviewAndFixSnapshot();
+    const d = digestOf({
+      snapshot: of,
+      step: stepViewOf(of, { step: DESIGN_GATE, activityType: REVIEW, phaseId: null }),
+      record: reviewOne(),
+    });
+    expect(d.headline).toBe('Corrected by the reviewer');
+    expect(d.sub).toMatch(/^It approved nothing\. .+ reviews the revision in turn 2\.$/);
+    expect(texts(d.actual)).toContain('src/backoff.ts added');
   });
 });

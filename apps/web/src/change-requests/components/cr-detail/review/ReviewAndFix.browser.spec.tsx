@@ -3,8 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
 import { STUB_API_URL, STUB_TOKEN, stubApi } from '../../../../../test/test-kit/stub-api';
+import { CrProvider } from '../../CrContext';
 import { ReviewPanel } from '../ReviewPanel';
+import { codeFixSnapshot, fixingReview, publishedFix } from './__fixtures__/developerReviewAndFix';
 import { evidence, reviewAndFixSnapshot, reviewOne } from './__fixtures__/reviewAndFix';
+import { CodeReviewPanel } from './CodeReviewPanel';
+import { ReviewerRevisionNote } from './ReviewTurnNotes';
 
 const ROUTE = 'GET /api/change-requests/:id/attempts/:recordId/review-evidence';
 const UNBROKEN = 'x'.repeat(600);
@@ -140,5 +144,53 @@ describe('the review-and-fix review panel in a narrow card', () => {
     const classes = [...panel().querySelectorAll('*')].flatMap((el) => [...el.classList]);
     expect(classes.filter((name) => name.split(':').at(0) === 'dark')).toEqual([]);
     expect(overflowX(panel())).toBeLessThanOrEqual(0);
+  });
+});
+
+describe('a review that fixed the code in a narrow card', () => {
+  const files = Array.from({ length: 80 }, (_, i) => ({
+    path: `src/${'deeply-nested-folder/'.repeat(6)}part-${String(i)}.ts`,
+    op: 'M',
+    additions: 12,
+    deletions: 3,
+    pipeline: false,
+  }));
+
+  function drawCode() {
+    stubApi()
+      .install()
+      .on('GET /api/change-requests/:id/changes', { from: 'tree-1', to: 'tree-2', files });
+    const snap = codeFixSnapshot({ second: null });
+    render(
+      <CrProvider crId="cr-1" apiUrl={STUB_API_URL} accessToken={STUB_TOKEN}>
+        <div className="w-80 overflow-y-auto" data-testid="narrow-panel">
+          <CodeReviewPanel
+            record={fixingReview()}
+            snapshot={snap}
+            crId="cr-1"
+            apiUrl={STUB_API_URL}
+            accessToken={STUB_TOKEN}
+          />
+          <ReviewerRevisionNote record={publishedFix()} snapshot={snap} />
+        </div>
+      </CrProvider>,
+    );
+  }
+
+  it('scrolls a long file list inside the card, and wraps the checks', async () => {
+    drawCode();
+    const list = await screen.findByTestId('fix-files-list');
+    await waitFor(() => {
+      expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+    });
+    expect(list.getBoundingClientRect().height).toBeLessThanOrEqual(rem(24) + 1);
+    expect(list.getBoundingClientRect().right).toBeLessThanOrEqual(
+      panel().getBoundingClientRect().right,
+    );
+    list.scrollTop = list.scrollHeight;
+    expect(list.scrollTop).toBeGreaterThan(0);
+    expect(overflowX(screen.getByTestId('revision-checks'))).toBeLessThanOrEqual(0);
+    expect(overflowX(panel())).toBeLessThanOrEqual(0);
+    expect(overflowX(document.documentElement)).toBeLessThanOrEqual(0);
   });
 });

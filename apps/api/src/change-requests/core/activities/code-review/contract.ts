@@ -68,6 +68,7 @@ import type { CodeReviewGateContext } from './gate.js';
 import { codeReviewGateFindings, codeReviewGateReason } from './gate.js';
 import { codeReviewAsks, codeReviewHistoryDigest } from './history.js';
 import { legacyRequirementSpecsOf } from './legacy-requirement-specs.js';
+import { cannedFix } from './null-fix.js';
 import { CITABLE_FILES, disputeCodeReviewPayload, nullCodeReviewPayload } from './null-payload.js';
 import { renderCodeReviewDocs } from './renderers.js';
 import { codeReviewProtocol } from './review-protocol.js';
@@ -157,7 +158,7 @@ export const codeReviewContract: StructuredContract<CodeReviewPayload, CodeRevie
   promptBrief: (priorOutputs, run) =>
     renderCodeReviewBrief(renderReviewRoster(run, "This phase's code"), priorOutputs),
   // `dispute`: cycle 1 sends the code back on one owed `must` (obligation-list-review 2.3).
-  scenarios: ['minimal', 'full', 'dispute'],
+  scenarios: ['minimal', 'full', 'dispute', 'fix'],
   nullPayload: (scenario: ContractScenario, ctx) => {
     const approved: SubmitCodeReviewInput = {
       ...nullCodeReviewPayload(scenario),
@@ -167,6 +168,8 @@ export const codeReviewContract: StructuredContract<CodeReviewPayload, CodeRevie
     };
     return scenario === 'dispute' ? disputeCodeReviewPayload(approved, ctx) : approved;
   },
+  nullRevision: (scenario, ctx, run) =>
+    scenario === 'fix' && ctx.cycle === 1 ? cannedFix(run) : Promise.resolve(null),
   toOutput,
   // A reviewer reads, and runs the allowlisted checks — through the hosted
   // `run_check` tool, never a shell. `Bash` stays on the denylist for every

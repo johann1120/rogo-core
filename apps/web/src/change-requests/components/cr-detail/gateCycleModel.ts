@@ -89,6 +89,11 @@ import {
 import { deriveGateSummary, type GateValidatorVerdict } from './deriveGateSummary';
 import { producersAttestedBy, reviewerOf } from './obligationLedgerModel';
 import { ledgerObligationsOf, obligationTextOf, obligationTitlesOf } from './obligationTitles';
+import {
+  CORRECTED_BY_REVIEWER,
+  correctedByReviewer,
+  correctedVerdictWords,
+} from './review/reviewFlowModel';
 import { asRecord, contractPayload } from './stepPanelKit';
 import { type SubmitCount, submitCountOf } from './validationTimelineModel';
 
@@ -250,8 +255,8 @@ function verdictFromSummary(entry: GateValidatorVerdict): VerdictView {
 function verdictOfRun(record: ActivityRecordRow, provisional: boolean): VerdictView {
   const verdict = runVerdictOf(record);
   if (verdict === null) {
-    const state = deriveStepState(record, false);
-    return { label: state.label, chip: DEFAULT_STATUS_CHIP, severity: 'neutral' };
+    const label = correctedVerdictWords(record) ?? deriveStepState(record, false).label;
+    return { label, chip: DEFAULT_STATUS_CHIP, severity: 'neutral' };
   }
   if (provisional) {
     return {
@@ -936,12 +941,18 @@ function answerStageOf(
 
 // ── The decision ───────────────────────────────────────────────────────────
 
-export type CycleDecision = 'approved' | 'revise' | 'exhausted' | 'overridden' | 'in_progress';
+export type CycleDecision =
+  | 'approved'
+  | 'revise'
+  | 'corrected'
+  | 'exhausted'
+  | 'overridden'
+  | 'in_progress';
 
 export interface DecisionStage {
   readonly outcome: StageOutcome;
   readonly decision: CycleDecision;
-  // The cycle a revise sent the work to; null otherwise.
+  // The cycle a revise, or the reviewer's own fix, sent the work to; null otherwise.
   readonly nextCycle: number | null;
   readonly disputes: number;
   readonly disputedObligations: number;
@@ -997,25 +1008,28 @@ interface DecisionInput {
   readonly settled: boolean;
   readonly attested: Attested;
   readonly passedOnExhaustion: boolean;
+  readonly corrected: boolean;
 }
 
 function decisionOf(input: DecisionInput): CycleDecision {
   const { gate, summary } = input;
+  const again = input.corrected ? 'corrected' : 'revise';
   // A later correction can reopen a passed gate. Its newer cycle does not change the
   // selected historical cycle's verdict; only the exact current cycle has canonical outcome.
   if (input.canonicalOutcome === 'passed') return 'approved';
   if (input.canonicalOutcome === 'overridden') return 'overridden';
   if (input.canonicalOutcome === 'exhausted') return 'exhausted';
-  if (input.canonicalOutcome === 'open') return input.canonicalRevise ? 'revise' : 'in_progress';
+  if (input.canonicalOutcome === 'open') return input.canonicalRevise ? again : 'in_progress';
   if (!input.settled || summary.length === 0) return 'in_progress';
-  if (approvedBy(gate, summary)) return 'approved';
+  if (!input.corrected && approvedBy(gate, summary)) return 'approved';
   if (input.override !== null) return 'overridden';
-  return input.passedOnExhaustion ? 'exhausted' : 'revise';
+  return input.passedOnExhaustion ? 'exhausted' : again;
 }
 
 const DECISION_OUTCOME = new Map<CycleDecision, StageOutcome>([
   ['approved', 'passed'],
   ['revise', 'blocking'],
+  ['corrected', 'open'],
   ['exhausted', 'failed'],
   ['overridden', 'open'],
   ['in_progress', 'running'],
@@ -1026,7 +1040,7 @@ function decisionStageOf(input: DecisionInput): DecisionStage {
   return {
     outcome: DECISION_OUTCOME.get(decision) ?? 'none',
     decision,
-    nextCycle: decision === 'revise' ? input.cycle + 1 : null,
+    nextCycle: decision === 'revise' || decision === 'corrected' ? input.cycle + 1 : null,
     disputes: input.attested.disputes,
     disputedObligations: input.attested.disputedObligations,
     override: decision === 'overridden' ? input.override : null,
@@ -1440,6 +1454,7 @@ export function deriveGateCycle(
     passedOnExhaustion: snapshot.gateExhaustions.some(
       (g) => g.passed && g.producer === producer && g.phaseId === gate.phaseId,
     ),
+    corrected: standing.some((record) => correctedByReviewer(record)),
   });
   return {
     gate,
@@ -1467,6 +1482,7 @@ export function deriveGateCycle(
 const DECISION_LABEL = new Map<CycleDecision, string>([
   ['approved', 'approved'],
   ['revise', 'revise'],
+  ['corrected', CORRECTED_BY_REVIEWER.toLowerCase()],
   ['exhausted', 'exhausted'],
   ['overridden', 'passed by hand'],
   ['in_progress', 'in progress'],

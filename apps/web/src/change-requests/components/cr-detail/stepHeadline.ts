@@ -23,6 +23,7 @@ import { deriveRecordOutcomeDetail } from '@/change-requests/lib/recordOutcome';
 import { shortSha } from '@/change-requests/lib/stepState';
 import { reviewVerdictLabel, verdictLabel } from '@/shared/lib/status';
 import type { ActivityRecordRow } from '../../lib/snapshotTypes';
+import { turnHeadline } from './review/reviewFlowModel';
 import { asRecord, contractPayload, str, strList } from './stepPanelKit';
 
 // A rejected delivery never gets a `contractId` stamped (that only happens
@@ -269,6 +270,8 @@ export function stepHeadline(record: ActivityRecordRow | null): string | null {
   if (record === null) return null;
   const rejected = rejectedHeadline(record);
   if (rejected !== null) return rejected;
+  const turn = turnHeadline(record);
+  if (turn !== null) return turn;
   const contractId = levelRecordOf(record)?.contractId;
   const byContract =
     typeof contractId === 'string' ? CONTRACT_HEADLINES.get(contractId) : undefined;

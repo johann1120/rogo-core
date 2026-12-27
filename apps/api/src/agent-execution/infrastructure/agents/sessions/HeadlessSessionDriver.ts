@@ -43,13 +43,17 @@ import { type HarnessId, harnessCapabilities } from '../../../core/domain/execut
 import {
   continuationPrompt,
   decideResume,
+  decideSeatResume,
   nextRoundPrompt,
+  type ResumeDecision,
   type ResumeSkipReason,
   type RoundSessions,
   resumableAfter,
+  type SeatLink,
   type SessionBaseline,
   type SessionEndReason,
   type SessionSeat,
+  seatLinkOf,
   seatSessionKey,
 } from '../../../core/domain/session-anchor.js';
 import {
@@ -131,7 +135,10 @@ export interface HeadlessDrive {
 }
 
 // The links a run may land on, for the tuple check: its main, then its subscription fallbacks.
-function linksOf(drive: HeadlessDrive, params: RunParams): { harness: HarnessId; model: string }[] {
+function linksOf(
+  drive: HeadlessDrive,
+  params: RunParams,
+): [SeatLink<HarnessId>, ...SeatLink<HarnessId>[]] {
   return [
     { harness: drive.harness, model: params.model },
     ...(params.subscription?.links ?? []).map((link) => ({
@@ -396,14 +403,10 @@ export class HeadlessSessionDriver implements ISessionAnchors {
       !(await drive.rounds?.accepted(source.activityRecordId))
     )
       return skipped('not_accepted');
-    const links = linksOf(drive, params);
-    const link =
-      links.find((l) => l.harness === source.tuple.harness && l.model === source.tuple.model) ??
-      links[0];
+    const [main, ...fallbacks] = linksOf(drive, params);
     const wanted = {
       agentId: drive.agentId,
-      harness: link?.harness ?? drive.harness,
-      model: link?.model ?? params.model,
+      ...seatLinkOf(source.tuple, main, fallbacks),
       cwd: params.cwd,
       lookOnly: false,
     };
@@ -542,29 +545,15 @@ export class HeadlessSessionDriver implements ISessionAnchors {
     unwritten = false,
   ): { params: Partial<RunParams> } {
     const continuation = params.continuationBrief ?? drive.continuation;
-    const links = linksOf(drive, params);
-    // The link the anchor ran on, when it is one of this agent's; else the main.
-    const link =
-      links.find((l) => l.harness === anchor?.tuple.harness && l.model === anchor.tuple.model) ??
-      links[0];
-    const wanted = {
-      agentId: drive.agentId,
-      harness: link?.harness ?? drive.harness,
-      model: link?.model ?? params.model,
-      cwd: params.cwd,
-      lookOnly: false,
-    };
-    const anchored =
-      anchor === null
-        ? null
-        : {
-            providerSessionId: anchor.providerSessionId,
-            endReason: anchor.endReason,
-            tuple: anchor.tuple,
-          };
-    const decision: ReturnType<typeof decideResume> = unwritten
+    const [main, ...fallbacks] = linksOf(drive, params);
+    const { link: wanted, decision: decided } = decideSeatResume(
+      anchor,
+      { agentId: drive.agentId, cwd: params.cwd, main, fallbacks },
+      (harness) => harnessCapabilities(harness).resumes,
+    );
+    const decision: ResumeDecision = unwritten
       ? { resume: false, reason: 'not_resumable' }
-      : decideResume(anchored, wanted, harnessCapabilities(wanted.harness).resumes);
+      : decided;
     if (!decision.resume) {
       if (decision.reason !== 'no_anchor' || continuation !== undefined) {
         this.deps.logger.info(

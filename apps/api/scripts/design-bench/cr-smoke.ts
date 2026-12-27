@@ -37,12 +37,24 @@ interface Snapshot {
   };
   crActivityRecords: RecordSummary[];
   phases: { activityRecords: RecordSummary[]; phase: { status: string } }[];
-  openTickets: { status: string; activityType: string }[];
+  openTickets: { id: string; status: string; activityType: string }[];
 }
 
 interface Assignment {
   activityType: string;
   effective: { agentId: string | null } | null;
+}
+
+const SHYFOX_CLIENT_ID = '00000000-0000-4000-8000-000000000101';
+
+async function shyfoxCustomer(api: Api, signal: AbortSignal): Promise<string> {
+  const { data } = await api<{ data: { id: string; name: string }[] }>(
+    `/clients/${SHYFOX_CLIENT_ID}/customers`,
+    { signal },
+  );
+  const customer = data.find((row) => row.name === 'shyfox');
+  if (!customer) throw new Error('The shyfox customer is missing');
+  return customer.id;
 }
 
 async function verifyAssignments(api: Api, repositoryId: string, signal: AbortSignal) {
@@ -135,7 +147,9 @@ async function waitForCr(
   snapshot: () => Promise<Snapshot>,
   signal: AbortSignal,
   release: () => Promise<unknown>,
+  approve: (ticketId: string) => Promise<unknown>,
 ) {
+  const approved = new Set<string>();
   let requested = false;
   let progress = '';
   let lastChange = Date.now();
@@ -151,8 +165,12 @@ async function waitForCr(
     if (completed(state)) return modelEvidence(records);
     const ticket = state.openTickets.find((t) => t.status === 'pending');
     if (ticket?.activityType === 'integration_review') {
-      lastChange = Date.now();
-      await sleep(5000, undefined, { signal });
+      if (!approved.has(ticket.id)) {
+        modelEvidence(records);
+        await approve(ticket.id);
+        approved.add(ticket.id);
+      }
+      await sleep(1000, undefined, { signal });
       continue;
     }
     requested = await releaseIfStopped(state, requested, release);
@@ -193,10 +211,9 @@ export async function runCrSmoke(
   try {
     signal.throwIfAborted();
     const name = fixture.name;
-    const clientId = await create('/clients', { name });
-    cleanup.push(() => remove(`/clients/${clientId}`));
-    const customerId = await create('/customers', { name, clientId });
+    const customerId = await shyfoxCustomer(api, signal);
     const productId = await create('/products', { name, customerId });
+    cleanup.push(() => remove(`/products/${productId}`));
     const projectId = await create('/projects', { name, productId });
     const repositoryId = await create('/repositories', {
       name: 'sample-repo',
@@ -237,8 +254,15 @@ export async function runCrSmoke(
     stage = 'workflow';
     signal.throwIfAborted();
     await api(`${route}/start`, { method: 'POST', signal });
-    runs = await waitForCr(snapshot, signal, () =>
-      api(`${route}/release`, { method: 'POST', signal }),
+    runs = await waitForCr(
+      snapshot,
+      signal,
+      () => api(`${route}/release`, { method: 'POST', signal }),
+      (ticketId) =>
+        post(`${route}/tickets/${ticketId}/resolve`, {
+          outcome: 'approved',
+          comments: 'Approved by the post-deploy sample run',
+        }),
     );
     stage = 'merge';
     landed = await fixture.verify(cr.crNumber);

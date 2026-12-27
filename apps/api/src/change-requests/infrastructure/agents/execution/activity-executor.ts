@@ -4,6 +4,7 @@ import {
   assertTurnEvidence,
   reviewNoteOwners,
 } from '../../../core/doer-flows/doer-review-and-do/evidence.js';
+import { recordFixChanges } from '../../../core/doer-flows/doer-review-and-do/fix-changes.js';
 import { firstReviewDelivery } from '../../../core/doer-flows/doer-review-and-do/observations.js';
 import { completionExecutionFieldsOf } from '../../../core/domain/completion-input.js';
 import { findCompletionWorkspaceFactory } from '../../../core/ports/CompletionWorkspaceFactory.port.js';
@@ -185,6 +186,7 @@ import {
   isFinalFixDelivery,
   withDesignChangeBlocked,
 } from './final-fix-commit.js';
+import { FixedTree } from './fixed-tree.js';
 import {
   latestProducerAttempt,
   latestProducerRecord,
@@ -481,6 +483,8 @@ export class ActivityExecutor implements IActivityExecutor {
       cr: { id: string; repositoryId: string };
       excludeFamilies: readonly string[];
       members: readonly LoadedPanelMember[] | null;
+      seat: SessionSeat | null;
+      fixedTree: FixedTree | null;
     },
   ): Promise<AgentContext> {
     const gathered = await this.gatherContext(input, run.recordId, run.stepKey, run.agentConfig);
@@ -502,28 +506,21 @@ export class ActivityExecutor implements IActivityExecutor {
             owner: suppliedOwner,
             delegate: resolveBudgetContinuations(suppliedOwner),
           };
+    const { fixedTree, seat } = run;
     const restoreWorkspace =
       budgetContinuations === undefined
-        ? await workspaceRestore(gathered, run.agentConfig, run.cr)
+        ? await workspaceRestore(gathered, run.agentConfig, run.cr, fixedTree)
         : undefined;
     const caps = await headlessRunCapsOf(run.cr.id);
-    // Where the run's session sits (_plans/mvp-rework/01-session-resume.md, Decision 2): a later
-    // attempt of the same seat resumes the session an interruption left. None without a workflow
-    // step id — the run's step id is then its own record's, which no later attempt shares.
-    const seat = seatOf({
-      changeRequestId: run.cr.id,
-      workflowStepId: input.stepId,
-      runStepId: run.stepId,
-      phaseId: input.phaseId ?? null,
-      cycle: input.cycle ?? null,
-      activityType: input.activityType,
-      member: input.panel?.role === 'member' ? input.panel.key : null,
-      run: input.run,
-    });
-    const { rounds, lookOnlyCopy } = await roundsAndCopyFor(reviewSeat(input, seat), gathered, run);
+    const { rounds, lookOnlyCopy } = await roundsAndCopyFor(
+      reviewSeat(input, seat),
+      gathered,
+      run,
+      fixedTree !== null,
+    );
     const context: AgentContext = {
       ...gathered,
-      ...(await reviewProfile(input)),
+      ...(await reviewProfile(input, fixedTree !== null)),
       ...(budgetContinuations === undefined
         ? {}
         : {
@@ -563,9 +560,10 @@ export class ActivityExecutor implements IActivityExecutor {
   ): Promise<ExecuteActivityResult> {
     const progress: AttemptProgress = { running: false };
     try {
-      return (
-        (await acceptedPublication(input)) ?? (await this.executeAttempt(input, opts, progress))
-      );
+      const ran =
+        (await acceptedPublication(input)) ?? (await this.executeAttempt(input, opts, progress));
+      await keepFixChanges(input, ran.result);
+      return ran;
     } catch (error) {
       if (!progress.running) getLogger().error({ err: error }, 'executor.setup.failed');
       throw error;
@@ -739,6 +737,8 @@ export class ActivityExecutor implements IActivityExecutor {
     cr: {
       id: string;
       repositoryId: string;
+      crNumber: number;
+      slug: string;
       featureBranchName: string | null;
       worktreePath: string | null;
     };
@@ -852,6 +852,27 @@ export class ActivityExecutor implements IActivityExecutor {
       // here (never through the gatherer's serialisable params).
       // Where the time goes (cr-retro 1.6): context, the agent's own loop, delivery.
       const contextStartedMs = Date.now();
+      // Where the run's session sits (_plans/mvp-rework/01-session-resume.md, Decision 2): a later
+      // attempt of the same seat resumes the session an interruption left. None without a workflow
+      // step id — the run's step id is then its own record's, which no later attempt shares.
+      const seat = seatOf({
+        changeRequestId: cr.id,
+        workflowStepId: input.stepId,
+        runStepId: stepId,
+        phaseId: input.phaseId ?? null,
+        cycle: input.cycle ?? null,
+        activityType: input.activityType,
+        member: input.panel?.role === 'member' ? input.panel.key : null,
+        run: input.run,
+      });
+      const fixedTree = await FixedTree.open({
+        input,
+        cr,
+        agentConfig,
+        stepId,
+        recordId: record.id,
+        seat,
+      });
       const context = await this.agentContextFor(input, opts, {
         recordId: record.id,
         stepId,
@@ -861,6 +882,8 @@ export class ActivityExecutor implements IActivityExecutor {
         cr,
         excludeFamilies: independence.excludeFamilies,
         members,
+        seat,
+        fixedTree,
       });
       context.attempt = attemptNumber;
       const deliveryId = firstReviewDelivery(input);
@@ -906,10 +929,11 @@ export class ActivityExecutor implements IActivityExecutor {
       // What runs, before it runs (run-logging 5.2): a run that dies in its setup still says so.
       logAgentResolved(agent, agentConfig, context);
       const loopStartedMs = Date.now();
-      const ran =
+      const run = (): Promise<AgentResult> =>
         input.flowTurn?.role === 'publish'
-          ? await publishRevision(context, agent.id, revision)
-          : await this.runAgentWithCustomer(scope, agentConfig, context);
+          ? publishRevision(context, agent.id, revision)
+          : this.runAgentWithCustomer(scope, agentConfig, context);
+      const ran = await (fixedTree === null ? run() : fixedTree.around(opts.signal, run));
       // A run whose submit was accepted delivers even when its session could not be saved after
       // it (cr-diagnosis-finds-the-cause 1b.3); the driver noted the failure for this record.
       const saveFailure = takeSessionSaveFailure(record.id);
@@ -1881,7 +1905,9 @@ async function workspaceRestore(
   context: Omit<AgentContext, 'signal' | 'deadlineAt'>,
   config: AgentConfig,
   cr: { id: string; repositoryId: string },
+  fixedTree: FixedTree | null,
 ): Promise<(() => Promise<void>) | undefined> {
+  if (fixedTree !== null) return () => fixedTree.restore();
   if ((config.subscriptionFallbacks ?? []).length === 0) return undefined;
   const contract = context.structuredContract;
   if (contract === null || getStructuredContract(contract).writesWorktree !== true) {
@@ -1986,10 +2012,14 @@ async function roundsAndCopyFor(
   seat: SessionSeat | null,
   context: Omit<AgentContext, 'signal' | 'deadlineAt'>,
   run: { agentConfig: AgentConfig; cr: { id: string; repositoryId: string } },
+  fixes = false,
 ): Promise<{ rounds: RoundSessions | undefined; lookOnlyCopy: LookOnlyCopyAccess | undefined }> {
   const rounds = seat === null ? undefined : await roundSessionsFor(seat);
   const keptId = rounds === undefined || seat === null ? undefined : keptCopyIdOf(seat);
-  return { rounds, lookOnlyCopy: lookOnlyCopyFor(context, run.agentConfig, run.cr, keptId) };
+  return {
+    rounds,
+    lookOnlyCopy: fixes ? undefined : lookOnlyCopyFor(context, run.agentConfig, run.cr, keptId),
+  };
 }
 
 // A copy of the CR worktree for a look-only run whose agent's main or any
@@ -2217,6 +2247,26 @@ async function acceptedPublication(
   };
 }
 
+async function keepFixChanges(input: ExecuteActivityInput, result: AgentResult): Promise<void> {
+  const turn = input.flowTurn;
+  if (turn?.role !== 'publish' || result.status !== 'success') return;
+  try {
+    const { changeRequestId } = input;
+    const cr = await getChangeRequestService().findById(changeRequestId);
+    if (cr === null) throw new ChangeRequestNotFoundError(changeRequestId);
+    await recordFixChanges({
+      changeRequestId,
+      repositoryId: cr.repositoryId,
+      reviewId: turn.revisionId,
+    });
+  } catch (error) {
+    getLogger().warn(
+      { err: error, revisionId: turn.revisionId },
+      'executor.fix_changes.capture_failed',
+    );
+  }
+}
+
 async function verifyTurn(
   input: ExecuteActivityInput,
   actorId: string,
@@ -2256,7 +2306,7 @@ async function publishRevision(
 function reviewSeat(input: ExecuteActivityInput, seat: SessionSeat | null) {
   return input.flowTurn ? null : seat;
 }
-async function reviewProfile(input: ExecuteActivityInput) {
+async function reviewProfile(input: ExecuteActivityInput, fixes: boolean) {
   if (input.flowTurn?.role !== 'review') return {};
   const store = getCrStore();
   const owners = reviewNoteOwners(
@@ -2270,7 +2320,11 @@ async function reviewProfile(input: ExecuteActivityInput) {
       .filter((note) => note.authorType === 'agent')
       .map((note) => note.commentText),
   );
-  return { reviewAndDoProducer: input.flowTurn.producer, reviewHandoff };
+  return {
+    reviewAndDoProducer: input.flowTurn.producer,
+    reviewHandoff,
+    ...(fixes && { reviewAndDoWrites: true }),
+  };
 }
 function evidenceAsked(input: ExecuteActivityInput): boolean {
   return input.flowTurn?.role === 'review' && input.flowTurn.evidence === true;

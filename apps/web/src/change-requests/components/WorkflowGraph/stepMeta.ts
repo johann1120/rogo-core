@@ -29,6 +29,7 @@ import type {
   PreviewWait,
   WorkflowStepRow,
 } from '../../lib/snapshotTypes';
+import { correctedVerdictWords, turnHeadline } from '../cr-detail/review/reviewFlowModel';
 import { deriveRecordState, type NodeState } from '../WorkflowDiagram/deriveStepStatus';
 
 // Which of a gate's several validator activity types actually ran, for
@@ -301,7 +302,8 @@ export function summaryFor(
   activityType: string | null,
   records: StepRecordsInput,
 ): string | undefined {
-  const summary = levelRecordOf(latestRecordFor(activityType, records))?.summary;
+  const latest = latestRecordFor(activityType, records);
+  const summary = turnHeadline(latest) ?? levelRecordOf(latest)?.summary;
   return typeof summary === 'string' && summary !== '' ? summary : undefined;
 }
 
@@ -378,7 +380,7 @@ function groupRun(nodeId: string, record: ActivityRecordRow): PanelGroupRun {
   return {
     nodeId,
     family: ranOnFamily(record),
-    verdict: runVerdictOf(record),
+    verdict: runVerdictOf(record) ?? correctedVerdictWords(record),
     state: deriveRecordState(record),
     startedAt: record.startedAt,
     completedAt: record.completedAt,

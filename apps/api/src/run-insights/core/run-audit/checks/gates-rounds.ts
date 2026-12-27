@@ -8,7 +8,7 @@
 // run: the gates, their rounds, the most rounds one gate took, and the gates that took more than
 // one.
 
-import type { CheckRow } from '../../run-analysis/checks/rule-check.js';
+import type { CheckResult, CheckRow } from '../../run-analysis/checks/rule-check.js';
 import type { AuditCheck } from './audit-check.js';
 import { reviewerVerdictOf } from './reads.js';
 import {
@@ -18,33 +18,34 @@ import {
   reviewGateTurnsOf,
 } from './review-cycle.js';
 
+function roundsResult(gates: readonly ReviewGate[]) {
+  const rows: CheckRow[] = gates.flatMap((gate) => {
+    const reviews = gate.rounds.reduce((sum, round) => sum + round.reviews.length, 0);
+    return [
+      { scope: 'gate', key: gate.key, metric: 'rounds', value: gate.rounds.length },
+      { scope: 'gate', key: gate.key, metric: 'reviews', value: reviews },
+      { scope: 'gate', key: gate.key, metric: 'revises', value: gate.revises },
+    ];
+  });
+  const rounds = gates.map((gate) => gate.rounds.length);
+  return {
+    status: gates.length === 0 ? 'not_applicable' : 'pass',
+    findings: [],
+    metrics: {
+      gates: gates.length,
+      rounds: rounds.reduce((sum, n) => sum + n, 0),
+      maxRounds: Math.max(0, ...rounds),
+      gatesRevised: rounds.filter((n) => n > 1).length,
+    },
+    rows,
+  } satisfies CheckResult;
+}
+
 export const gatesRounds: AuditCheck = {
   id: 'gates.rounds@1',
   title: 'How many review rounds each gate took',
   severity: 'advisory',
-  run(view) {
-    const gates = reviewGatesOf(view);
-    const rows: CheckRow[] = gates.flatMap((gate) => {
-      const reviews = gate.rounds.reduce((sum, round) => sum + round.reviews.length, 0);
-      return [
-        { scope: 'gate', key: gate.key, metric: 'rounds', value: gate.rounds.length },
-        { scope: 'gate', key: gate.key, metric: 'reviews', value: reviews },
-        { scope: 'gate', key: gate.key, metric: 'revises', value: gate.revises },
-      ];
-    });
-    const rounds = gates.map((gate) => gate.rounds.length);
-    return {
-      status: gates.length === 0 ? 'not_applicable' : 'pass',
-      findings: [],
-      metrics: {
-        gates: gates.length,
-        rounds: rounds.reduce((sum, n) => sum + n, 0),
-        maxRounds: Math.max(0, ...rounds),
-        gatesRevised: rounds.filter((n) => n > 1).length,
-      },
-      rows,
-    };
-  },
+  run: (view) => roundsResult(reviewGatesOf(view)),
 };
 
 function approvedRounds(gate: ReviewGate): number {
@@ -58,8 +59,8 @@ export const gatesRoundsV2: AuditCheck = {
   title: gatesRounds.title,
   severity: 'advisory',
   run(view) {
-    const base = gatesRounds.run(view);
     const gates = reviewGateTurnsOf(view);
+    const base = roundsResult(gates);
     const rows: CheckRow[] = gates.flatMap((gate) => [
       {
         scope: 'gate',
@@ -85,7 +86,7 @@ export const gatesRoundsV2: AuditCheck = {
         reviewerRevisions: sum((gate) => gate.reviewerRevisions),
         sendBacks: sum((gate) => gate.revises - gate.reviewerRevisions),
       },
-      rows: [...(base.rows ?? []), ...rows],
+      rows: [...base.rows, ...rows],
     };
   },
 };

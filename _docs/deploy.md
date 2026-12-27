@@ -383,8 +383,9 @@ deployment enabled. Check `rogo-admin builds` for the trigger and `rogo-admin de
 for the image deployment. The GitHub push hook and the admin tip sweep feed the builder.
 
 The admin's design run for a deployed build starts with a sample CR. The API checks the stack,
-namespace and build SHA. It creates a temporary client and a private file-backed sample repository,
-then creates a draft directly through the development CR endpoint. The sample carries the
+namespace and build SHA. It creates a temporary product with a private file-backed sample repository
+under the existing `shyfox` customer (it never creates a client or customer), then creates a draft
+directly through the development CR endpoint. The sample carries the
 calculator requirements from an approved assessment. It creates no work item or intake.
 The driver checks the repository's effective assignments against the production policy and
 inherits the model and human assignments. The agents use real subscriptions. Only the
@@ -392,9 +393,10 @@ disposable CR's inactive remote CI step changes. A system handler runs the named
 test locally and rejects skipped or reused results. No remote CI result is claimed.
 
 The driver checks the target before starting. It releases its own repository policy stop once
-and waits for human integration review. It rejects Null agents, missing model evidence for
+and approves its own integration review once the model and verification evidence is there; no
+person is needed. It rejects Null agents, missing model evidence for
 design, planning, implementation or review, and missing local verification. The run has a
-90-minute limit and allows 15 minutes without activity progress outside human review.
+90-minute limit and allows 15 minutes without activity progress.
 Success requires completed phases and a single squash commit changing the calculator and
 its regression test, with no feature branch remaining. The report retains model names and
 the landed SHA after cleanup.

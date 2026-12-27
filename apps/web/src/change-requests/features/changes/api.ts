@@ -41,9 +41,18 @@ function headers(accessToken: string): Record<string, string> {
   return { authorization: `Bearer ${accessToken}` };
 }
 
+class ChangesReadError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 async function failure(res: Response, what: string): Promise<never> {
   const body = await res.text();
-  throw new Error(`${what} failed (${String(res.status)}): ${body}`);
+  throw new ChangesReadError(`${what} failed (${String(res.status)}): ${body}`, res.status);
 }
 
 export async function fetchChanges(
@@ -52,8 +61,13 @@ export async function fetchChanges(
   crId: string,
   phaseId: string | null,
   signal?: AbortSignal,
+  reviewRecordId?: string,
 ): Promise<PhaseChangesWire> {
-  const query = phaseId === null ? '' : `?phaseId=${encodeURIComponent(phaseId)}`;
+  const params = new URLSearchParams({
+    ...(phaseId !== null && { phaseId }),
+    ...(reviewRecordId !== undefined && { reviewRecordId }),
+  });
+  const query = params.size === 0 ? '' : `?${params.toString()}`;
   const res = await correlatedFetch(`${apiUrl}/api/change-requests/${crId}/changes${query}`, {
     headers: headers(accessToken),
     credentials: 'include',
@@ -69,8 +83,13 @@ export async function fetchFileDiff(
   crId: string,
   phaseId: string,
   path: string,
+  reviewRecordId?: string,
 ): Promise<{ diff: string; truncated: boolean }> {
-  const params = new URLSearchParams({ phaseId, path });
+  const params = new URLSearchParams({
+    phaseId,
+    path,
+    ...(reviewRecordId !== undefined && { reviewRecordId }),
+  });
   const res = await correlatedFetch(
     `${apiUrl}/api/change-requests/${crId}/changes/file?${params.toString()}`,
     { headers: headers(accessToken), credentials: 'include' },
@@ -203,6 +222,81 @@ export function usePhaseChanges(snapshot: CrSnapshot, enabled = true): PhaseChan
 
 const PhaseChangesContext = createContext<PhaseChangesState | null>(null);
 
+export interface FixRef {
+  readonly phaseId: string;
+  readonly reviewRecordId: string;
+}
+
+interface FixCache {
+  readonly files: Map<string, Promise<PhaseChangesWire>>;
+  readonly diffs: Map<string, Promise<{ diff: string; truncated: boolean }>>;
+}
+
+const newFixCache = (): FixCache => ({ files: new Map(), diffs: new Map() });
+
+const FixCacheContext = createContext<FixCache | null>(null);
+
+function once<T>(cache: Map<string, Promise<T>>, key: string, read: () => Promise<T>): Promise<T> {
+  const held = cache.get(key);
+  if (held !== undefined) return held;
+  const reading = read().catch((error: unknown) => {
+    cache.delete(key);
+    throw error;
+  });
+  cache.set(key, reading);
+  return reading;
+}
+
+export type FixChangesState =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'not_stored' }
+  | { readonly kind: 'error'; readonly message: string }
+  | { readonly kind: 'ready'; readonly files: readonly ChangedFileWire[] };
+
+function unreadFix(error: unknown): FixChangesState {
+  return error instanceof ChangesReadError && error.status === 404
+    ? { kind: 'not_stored' }
+    : { kind: 'error', message: errorMessage(error, 'could not read what the fix changed') };
+}
+
+export function useFixChanges({ phaseId, reviewRecordId }: FixRef): {
+  readonly state: FixChangesState;
+  readonly loadDiff: (path: string) => Promise<{ diff: string; truncated: boolean }>;
+} {
+  const { crId, apiUrl, accessToken } = useCr();
+  const shared = useContext(FixCacheContext);
+  const [own] = useState(newFixCache);
+  const cache = shared ?? own;
+  const [read, setRead] = useState<{ readonly of: string; readonly state: FixChangesState } | null>(
+    null,
+  );
+  useEffect(() => {
+    let live = true;
+    const show = (state: FixChangesState): void => {
+      if (live) setRead({ of: reviewRecordId, state });
+    };
+    once(cache.files, reviewRecordId, () =>
+      fetchChanges(apiUrl, accessToken, crId, phaseId, undefined, reviewRecordId),
+    )
+      .then((value) => {
+        show({ kind: 'ready', files: value.files });
+      })
+      .catch((error: unknown) => {
+        show(unreadFix(error));
+      });
+    return () => {
+      live = false;
+    };
+  }, [cache, apiUrl, accessToken, crId, phaseId, reviewRecordId]);
+  return {
+    state: read?.of === reviewRecordId ? read.state : { kind: 'loading' },
+    loadDiff: (path) =>
+      once(cache.diffs, `${reviewRecordId}\n${path}`, () =>
+        fetchFileDiff(apiUrl, accessToken, crId, phaseId, path, reviewRecordId),
+      ),
+  };
+}
+
 // The page's one `usePhaseChanges`, mounted inside `CrProvider` (it reads
 // `useCr()`) and above everything that shows a phase's files — the step
 // card and the plan panel's Files changed tab — so they share one cache and
@@ -215,7 +309,12 @@ export function PhaseChangesProvider({
   readonly children: ReactNode;
 }) {
   const value = usePhaseChanges(snapshot);
-  return createElement(PhaseChangesContext.Provider, { value }, children);
+  const [fixes] = useState(newFixCache);
+  return createElement(
+    PhaseChangesContext.Provider,
+    { value },
+    createElement(FixCacheContext.Provider, { value: fixes }, children),
+  );
 }
 
 // The page's shared changes; a reader rendered without the provider (a

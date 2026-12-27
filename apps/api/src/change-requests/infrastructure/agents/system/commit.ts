@@ -29,11 +29,10 @@ import {
   checkPlannedFilesTouched,
 } from '../../../core/domain/cross-phase-oracle.js';
 import { gitLimitsForCr } from '../../../core/domain/git-limits.js';
-import { PHASE_DIFF_BYTE_CAP, type PhaseChangedFile } from '../../../core/domain/phase-changes.js';
-import { isPipelineRecord } from '../../../core/domain/pipelineRecords.js';
+import type { PhaseChangedFile } from '../../../core/domain/phase-changes.js';
 import { getChangeRequestService } from '../../../core/ports/ChangeRequestService.port.js';
 import { getPhaseService } from '../../../core/ports/PhaseService.port.js';
-import { exportProvenanceOf } from '../../../core/review-protocol/export-provenance.js';
+import { boundedDiffOf, filesChangedIn } from '../../../core/scope/capture-changes.js';
 import { systemScopeAssessment } from '../../../core/scope/system-scope-assessment.js';
 import { designProposedAreas } from '../../../core/structured-contract/prior-outputs.js';
 
@@ -215,40 +214,16 @@ async function capturePhaseChanges(
   let captured: readonly PhaseChangedFile[] | null = null;
   try {
     const parentSha = (await git.commitParent(context.repositoryId, sha)) ?? EMPTY_TREE;
-    const rows = await git.changedFiles(
-      context.repositoryId,
-      context.changeRequestId,
-      parentSha,
-      sha,
-    );
-    const provenance = await exportProvenanceOf(context);
-    const files: PhaseChangedFile[] = rows.map((row) => ({
-      ...row,
-      pipeline: isPipelineRecord(row.path, provenance),
-    }));
+    const range = {
+      repositoryId: context.repositoryId,
+      changeRequestId: context.changeRequestId,
+      from: parentSha,
+      to: sha,
+    };
+    const files = await filesChangedIn(git, range);
     // Read is what the fact needs; the store write below may still fail.
     captured = files;
-    // The code files' diffs only — the pipeline records are counted, never
-    // read. Concatenated in row order, cut at the byte cap.
-    let diff = '';
-    let truncated = false;
-    for (const file of files) {
-      if (file.pipeline) continue;
-      const one = await git.fileDiff(
-        context.repositoryId,
-        context.changeRequestId,
-        parentSha,
-        sha,
-        file.path,
-      );
-      truncated ||= one.truncated;
-      const next = diff + one.diff;
-      if (Buffer.byteLength(next, 'utf8') > PHASE_DIFF_BYTE_CAP) {
-        truncated = true;
-        break;
-      }
-      diff = next;
-    }
+    const { diff, truncated } = await boundedDiffOf(git, range, files);
     await getChangeRequestService().recordPhaseChanges({
       phaseId,
       parentSha,

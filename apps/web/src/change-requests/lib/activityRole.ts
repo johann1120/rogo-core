@@ -39,9 +39,18 @@ const ACTIVITY_ROLE = new Map<string, string>([
     "Lays out this phase's steps from the approved plan — the plan the developer follows.",
   ],
   ['developer', 'Implements the phase plan in the worktree and reports the files it touched.'],
-  ['code_review_l1', "Reviews the phase's diff for defects at assurance level 1."],
-  ['code_review_l2', "Reviews the phase's diff for defects at assurance level 2."],
-  ['code_review_l3', "Reviews the phase's diff for defects at assurance level 3."],
+  [
+    'code_review_l1',
+    "Reviews the phase's diff for defects at assurance level 1, and may fix what it finds.",
+  ],
+  [
+    'code_review_l2',
+    "Reviews the phase's diff for defects at assurance level 2, and may fix what it finds.",
+  ],
+  [
+    'code_review_l3',
+    "Reviews the phase's diff for defects at assurance level 3, and may fix what it finds.",
+  ],
   ['refutation', 'Tries to reproduce each finding for real before it reaches the developer.'],
   [
     'answer_review_questions',

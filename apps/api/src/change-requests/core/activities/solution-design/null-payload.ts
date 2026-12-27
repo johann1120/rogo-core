@@ -77,9 +77,10 @@ function scenarioPayload(
   requirementIds: readonly string[],
 ): SubmitDesignInput {
   switch (scenario) {
-    // `dispute` is a reviewer's scenario: a contract that does not declare it runs it as `full`
-    // (`scenarioFor`).
+    // `dispute` and `fix` are a reviewer's scenarios: a contract that does not declare one runs it
+    // as `full` (`scenarioFor`).
     case 'dispute':
+    case 'fix':
     case 'full': {
       return fullPayload(requirementIds);
     }

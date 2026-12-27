@@ -5,12 +5,16 @@
 
 import type { ActivityRecordRow } from '@/change-requests/lib/snapshotTypes';
 
+import { CORRECTED_BY_REVIEWER, correctedByReviewer } from '../review/reviewFlowModel';
+import { whatItFixed, whoReviewsNext } from '../review/whatItFixed';
 import type { Tone } from './blocks';
 import {
   arr,
+  CHECKS_FIRST,
   decisionOf,
   fileChangesOf,
   firstSentence,
+  fixesToCheck,
   type Json,
   ledgerOf,
   mustChange,
@@ -683,6 +687,42 @@ function reviewAnswer(ok: boolean | null, mustFix: number): string {
   return ok ? 'Yes, approved.' : `No: ${n(mustFix, 'thing')} must change.`;
 }
 
+function corrected(record: ActivityRecordRow, ctx: Ctx, what: string): Digest {
+  const next = whoReviewsNext(record, ctx.snapshot);
+  return {
+    ...simple(CORRECTED_BY_REVIEWER, 'neutral'),
+    sub: next,
+    actualTitle: 'What the reviewer fixed',
+    actual: whatItFixed(record, ctx.snapshot).map((text) => ({ key: null, text })),
+    questions: [{ q: `Is ${what} good?`, a: `Not decided: the reviewer fixed it. ${next}` }],
+  };
+}
+
+function reviewExpects(
+  toCheck: readonly string[],
+  obligations: readonly Json[],
+  what: string,
+): Pick<Digest, 'expectedTitle' | 'expected' | 'expectedVisual'> {
+  if (toCheck.length > 0) {
+    return {
+      expectedTitle: CHECKS_FIRST,
+      expected: toCheck.map((text) => ({ key: null, text })),
+      expectedVisual: null,
+    };
+  }
+  return {
+    expectedTitle: `Will check ${what} against`,
+    expected: obligations.map((o) => ({
+      key: str(o['id']),
+      text: str(o['title']) ?? str(o['text']) ?? '',
+    })),
+    expectedVisual:
+      obligations.length === 0
+        ? null
+        : { kind: 'dots', total: obligations.length, bad: 0, label: 'points to check' },
+  };
+}
+
 function review(ctx: Ctx): Digest {
   const { step, record } = ctx;
   const p = payload(record);
@@ -693,6 +733,7 @@ function review(ctx: Ctx): Digest {
   const mustFix = mustChange(record);
   const said = arr<unknown>(p['comments']).filter((c): c is string => typeof c === 'string');
   const what = reviewedThing(producerType);
+  if (record !== null && correctedByReviewer(record)) return corrected(record, ctx, what);
   const author = producerType === 'developer' ? 'developer' : 'author';
   return {
     ...EMPTY,
@@ -700,11 +741,7 @@ function review(ctx: Ctx): Digest {
     sub: firstSentence(said[0] ?? str(p['summary'])),
     subFromAgent: true,
     tone: ok === false ? 'bad' : 'good',
-    expectedTitle: `Will check ${what} against`,
-    expected: obligations.map((o) => ({
-      key: str(o['id']),
-      text: str(o['title']) ?? str(o['text']) ?? '',
-    })),
+    ...reviewExpects(record?.completedAt == null ? fixesToCheck(ctx) : [], obligations, what),
     actualTitle: ok === false ? 'Must change' : 'What the reviewer said',
     actual:
       ok === false
@@ -737,10 +774,6 @@ function review(ctx: Ctx): Digest {
             bad: ok ? 0 : mustFix.length,
             label: ok ? 'all points hold' : 'points that failed',
           },
-    expectedVisual:
-      obligations.length === 0
-        ? null
-        : { kind: 'dots', total: obligations.length, bad: 0, label: 'points to check' },
   };
 }
 

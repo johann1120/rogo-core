@@ -795,8 +795,8 @@ async function worktreeIdentity(worktreePath: string): Promise<string> {
   const marker = path.join(worktreePath, '.git');
   const info = await lstat(marker, { bigint: true }).catch(absentOn);
   if (info === undefined) return 'none';
-  const identity = [info.dev, info.ino, info.birthtimeNs].join(':');
-  return info.isFile() ? `${identity}:${sha256(await readFile(marker))}` : identity;
+  if (info.isFile()) return [info.dev, info.mtimeNs, sha256(await readFile(marker))].join(':');
+  return [info.dev, info.ino, info.birthtimeNs].join(':');
 }
 
 // A check with nothing to run: not a pass, and not a failure of the code.

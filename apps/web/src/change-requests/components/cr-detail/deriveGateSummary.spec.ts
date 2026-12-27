@@ -15,6 +15,15 @@ import type { GateCycleStepConfig } from '../../lib/snapshotTypes';
 import { phaseStepNodeId } from '../WorkflowGraph/stepMeta';
 
 import { deriveGateSummary } from './deriveGateSummary';
+import {
+  codeFixSnapshot,
+  fixingReview,
+  handoffReview,
+  handoffSnapshot,
+  independentApproval,
+  publishedFix,
+} from './review/__fixtures__/developerReviewAndFix';
+import { reviewAndFixSnapshot, reviewOne } from './review/__fixtures__/reviewAndFix';
 
 // `discountable` and `levelSource` are real on the wire (the domain config,
 // core/domain/workflow.ts) but not typed on the client's
@@ -759,5 +768,40 @@ describe('deriveGateSummary — a concern lens the change did not need', () => {
     expect(cost?.verdictLabel).toBe('not needed');
     expect(cost?.severity).toBe('neutral');
     expect(cost?.tone).toBe('text-muted-foreground');
+  });
+});
+
+const verdicts = (snap: Parameters<typeof deriveGateSummary>[0], of: ReturnType<typeof record>) =>
+  deriveGateSummary(snap, of)?.validators.map((v) => [v.verdictLabel, v.tone, v.severity]);
+
+describe('deriveGateSummary — a review and its fix', () => {
+  it('a fix is corrected by the reviewer, neither a pass nor a block', () => {
+    expect(verdicts(codeFixSnapshot(), fixingReview())).toEqual([
+      ['approved', 'text-success', 'pass'],
+      ['corrected by the reviewer', 'text-muted-foreground', 'neutral'],
+    ]);
+  });
+
+  it('beside a published fix: the verification of its tree and the fresh approval', () => {
+    const approved = [
+      ['approved', 'text-success', 'pass'],
+      ['approved', 'text-success', 'pass'],
+    ];
+    expect(verdicts(codeFixSnapshot(), publishedFix())).toEqual(approved);
+    expect(verdicts(codeFixSnapshot(), independentApproval())).toEqual(approved);
+  });
+
+  it('a handoff verdict still blocks', () => {
+    expect(verdicts(handoffSnapshot(), handoffReview())?.at(1)).toEqual([
+      'revision requested',
+      'text-warning',
+      'blocking',
+    ]);
+  });
+
+  it('says the same for a corrected design', () => {
+    expect(verdicts(reviewAndFixSnapshot(), reviewOne())).toEqual([
+      ['corrected by the reviewer', 'text-muted-foreground', 'neutral'],
+    ]);
   });
 });

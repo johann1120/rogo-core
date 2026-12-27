@@ -427,6 +427,7 @@ function scenarioContext(scenario: ContractScenario): PlanningTriageGateContext 
     }
     // The reviewer's scenario, which a contract that does not declare it runs as `full`.
     case 'dispute':
+    case 'fix':
     case 'full': {
       return {
         requirementIds: ['R1', 'D1'],

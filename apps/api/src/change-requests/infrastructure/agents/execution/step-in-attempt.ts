@@ -29,6 +29,7 @@ import { findRunInterventions } from '../../../core/ports/RunInterventions.port.
 import {
   findStepIns,
   type IStepIns,
+  isCycleOf,
   type StepInAnchor,
   type StepInRow,
 } from '../../../core/ports/StepIns.port.js';
@@ -110,6 +111,14 @@ function carryOn(context: AgentContext, row: StepInRow, resumed: { value: boolea
       resumed.value = value;
     },
   });
+}
+
+export async function carriedOnSeat(
+  changeRequestId: string,
+  stepId: string,
+): Promise<SessionSeat | undefined> {
+  const waiting = await findStepIns()?.unclaimedCarriedOn(changeRequestId);
+  return seatOf(waiting?.find((row) => isCycleOf(row.stepKey, stepId))?.anchor ?? null);
 }
 
 function seatOf(anchor: StepInAnchor | null): SessionSeat | undefined {

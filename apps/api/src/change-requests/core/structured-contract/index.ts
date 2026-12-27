@@ -86,6 +86,7 @@ export type {
   FeatureToolsInput,
   GateContextInput,
   NullPrepareRun,
+  NullRevisionRun,
   PromptBriefPanelSeat,
   PromptBriefRun,
   RenderContext,

@@ -17,8 +17,15 @@ import {
   snapshot,
   ticket,
 } from '../../../shared/lib/__fixtures__/snapshot';
+import {
+  CODE_REVIEW,
+  DEVELOPER,
+  fixingReview,
+  handoffReview,
+  independentApproval,
+  publishedFix,
+} from '../cr-detail/review/__fixtures__/developerReviewAndFix';
 import { deriveStepStatus } from '../WorkflowDiagram/deriveStepStatus';
-
 import {
   ASSESSMENT_STAGES,
   aggregateAssessmentState,
@@ -513,5 +520,27 @@ describe('panel row node ids', () => {
     // A reviewer row itself is not a panel row: the gate node is not lit by it.
     expect(nodeHoldsSelection('g', gateReviewerNodeId('g', 'design_review_l3'))).toBe(false);
     expect(nodeHoldsSelection('s3', panelMemberNodeId('g', 'rec-9'))).toBe(false);
+  });
+});
+
+describe('a review and its fix on the graph', () => {
+  it.each([
+    ['a fix', CODE_REVIEW, fixingReview(), 'Corrected by the reviewer'],
+    ['a published fix', DEVELOPER, publishedFix(), 'Reviewer revision'],
+    ['an independent approval', CODE_REVIEW, independentApproval(), 'approve'],
+    ['a handoff verdict', CODE_REVIEW, handoffReview(), 'revise'],
+  ])('the node says %s', (_name, activityType, row, summary) => {
+    expect(summaryFor(activityType, [row])).toBe(summary);
+  });
+
+  it('a panel run that fixed the work says so where it shows a verdict', () => {
+    const step = activityStep({ id: 'p2', activityType: CODE_REVIEW });
+    const member = panelMember('m1', 1, { activityType: CODE_REVIEW });
+    const consolidator = panelConsolidator([member], 1, { activityType: CODE_REVIEW });
+    const [group] = panelGroupsFor(step, 'p2', [
+      member,
+      { ...fixingReview({ id: consolidator.id }), inputData: consolidator.inputData },
+    ]);
+    expect(group?.consolidator?.verdict).toBe('corrected by the reviewer');
   });
 });

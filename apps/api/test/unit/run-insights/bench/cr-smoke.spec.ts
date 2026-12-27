@@ -8,6 +8,30 @@ import {
   HEADLESS_ACTIVITIES,
 } from '../../../../src/agent-execution/core/assignments/global-default-policy.js';
 
+function bodyOf(init?: RequestInit): unknown {
+  if (typeof init?.body !== 'string') throw new Error('Missing body');
+  return JSON.parse(init.body);
+}
+
+const atReview = (state: string) => ['review', 'review-missing'].includes(state);
+
+function pendingTickets(state: string, polls: number) {
+  return atReview(state) && polls > 0 && polls <= 4
+    ? [{ id: 'ticket', activityType: 'integration_review', status: 'pending' }]
+    : [];
+}
+
+function sessionOf(state: string, activityType: string) {
+  const none =
+    ['missing', 'review-missing'].includes(state) ||
+    ['local_verification', 'remote_ci'].includes(activityType);
+  return none ? null : { model: 'live' };
+}
+
+function customersOf(state: string) {
+  return state === 'no-customer' ? [] : [{ id: 'shyfox-customer', name: 'shyfox' }];
+}
+
 function harness(state: string) {
   const { defaultAgentFor } = globalDefaultPolicy('dsh');
   const agentFor = (type: string) =>
@@ -25,19 +49,18 @@ function harness(state: string) {
     activityType,
     agentId: state === 'stub' ? CATALOG_AGENT_IDS.nullAgent : agentFor(activityType),
     status: 'success',
-    session:
-      state === 'missing' || ['local_verification', 'remote_ci'].includes(activityType)
-        ? null
-        : { model: 'live' },
+    session: sessionOf(state, activityType),
   }));
   const removed: string[] = [];
   let started = false;
   const releases: string[] = [];
+  const created: string[] = [];
+  const approvals: unknown[] = [];
   let polls = 0;
   const statusOf = () => {
     if (!started) return 'draft';
     if (['stub', 'missing'].includes(state)) return 'completed';
-    if (state === 'review') return polls++ < 2 ? 'final_review' : 'completed';
+    if (atReview(state)) return polls++ < 4 ? 'final_review' : 'completed';
     if (state !== 'stop') return state;
     return polls++ < 2 ? 'paused' : 'completed';
   };
@@ -45,6 +68,11 @@ function harness(state: string) {
     if (init?.method === 'DELETE') {
       removed.push(route);
       return;
+    }
+    if (route.endsWith('/customers')) return customersOf(state);
+    if (route.endsWith('/resolve')) {
+      approvals.push([route, bodyOf(init)]);
+      return {};
     }
     if (route.startsWith('/activity-assignments/effective'))
       return [...HEADLESS_ACTIVITIES].map((activityType) => ({
@@ -55,8 +83,7 @@ function harness(state: string) {
         },
       }));
     if (route === '/dev/change-requests') {
-      if (typeof init?.body !== 'string') throw new Error('Missing CR body');
-      const body: unknown = JSON.parse(init.body);
+      const body = bodyOf(init);
       expect(body).toMatchObject({
         repositoryId: 'repositories',
         targetBranch: 'develop',
@@ -95,16 +122,16 @@ function harness(state: string) {
         },
         phases: [{ phase: { status: 'completed' }, activityRecords: records }],
         crActivityRecords: [],
-        openTickets:
-          state === 'review' && polls <= 2
-            ? [{ activityType: 'integration_review', status: 'pending' }]
-            : [],
+        openTickets: pendingTickets(state, polls),
       };
     }
     if (route.endsWith('/start')) {
       started = true;
       return {};
     }
+    created.push(route);
+    if (route === '/products')
+      expect(bodyOf(init)).toMatchObject({ customerId: 'shyfox-customer' });
     return { id: route.slice(1) };
   };
   const api: Api = <T>(route: string, init?: RequestInit) =>
@@ -123,6 +150,8 @@ function harness(state: string) {
   return {
     removed,
     releases,
+    created,
+    approvals,
     started: () => started,
     run: () =>
       runCrSmoke(
@@ -149,23 +178,45 @@ describe('sample CR', () => {
     expect(test.removed.at(-1)).toBe('fixture');
   });
 
-  it('waits for a human integration review without answering it', async () => {
+  it('approves its integration review once and lands', async () => {
     vi.useFakeTimers();
     try {
       const test = harness('review');
       const pending = test.run();
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(test.removed).toEqual([]);
-      expect(test.releases).toEqual([]);
-      await vi.advanceTimersByTimeAsync(5000);
+      await vi.advanceTimersByTimeAsync(10_000);
       expect(await pending).toMatchObject({
         errors: [],
         landed: 'merge-42',
         runs: expect.arrayContaining([{ activity: 'developer', model: 'live' }]),
       });
+      expect(test.releases).toEqual([]);
+      expect(test.approvals).toEqual([
+        [
+          '/change-requests/owned/tickets/ticket/resolve',
+          { outcome: 'approved', comments: 'Approved by the post-deploy sample run' },
+        ],
+      ]);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('does not approve a review without model evidence', async () => {
+    const test = harness('review-missing');
+    const result = await test.run();
+    expect(result.errors[0]).toContain('Missing model evidence');
+    expect(test.approvals).toEqual([]);
+  });
+
+  it('runs under the existing shyfox customer and creates none', async () => {
+    const test = harness('completed');
+    await test.run();
+    expect(test.created).toEqual(['/products', '/projects', '/repositories']);
+    const missing = harness('no-customer');
+    const result = await missing.run();
+    expect(result.errors[0]).toContain('The shyfox customer is missing');
+    expect(missing.created).toEqual([]);
+    expect(missing.removed).toEqual(['fixture']);
   });
 
   it('releases the sample once at its repository stop and waits for completion', async () => {
@@ -209,6 +260,6 @@ describe('sample CR', () => {
     expect(test.started()).toBe(state !== 'wrong' && state !== 'cancel');
     expect(result.landed).toBe(state === 'completed' ? 'merge-42' : undefined);
     expect(result.errors.length).toBe(state === 'completed' ? 0 : 1);
-    expect(test.removed).toEqual(['/change-requests/owned', '/clients/clients', 'fixture']);
+    expect(test.removed).toEqual(['/change-requests/owned', '/products/products', 'fixture']);
   });
 });

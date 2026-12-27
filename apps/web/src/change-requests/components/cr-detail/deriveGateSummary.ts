@@ -30,6 +30,7 @@ import type {
   WorkflowStepRow,
 } from '@/change-requests/lib/snapshotTypes';
 import { DEFAULT_STATUS_CHIP, reviewVerdictChip, reviewVerdictLabel } from '@/shared/lib/status';
+import { correctedVerdictWords } from './review/reviewFlowModel';
 import { contractPayload } from './stepPanelKit';
 
 export interface GateValidatorVerdict {
@@ -283,6 +284,15 @@ export function deriveGateSummary(
         // A verdict that asked the doer questions is provisional (design-review-convergence 8.4):
         // the gate is getting the answers and runs this reviewer again, and that verdict
         // replaces it. Neither a pass nor the block yet.
+        const corrected = correctedVerdictWords(sibling);
+        if (corrected !== null) {
+          return {
+            ...base,
+            verdictLabel: corrected,
+            tone: textTone(DEFAULT_STATUS_CHIP),
+            severity: 'neutral',
+          };
+        }
         const { key, decision } = verdictOf(sibling);
         if (questionsAsked(sibling) > 0) {
           return {

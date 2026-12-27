@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
+import { ActivityFailure, RetryState, TimeoutFailure } from '@temporalio/common';
 import { vi } from 'vitest';
 import { SEED_AGENTS, SEED_MODEL_ENTRIES, seedAgentFields } from '../../prisma/seed-agents.js';
 import { resolvePanels } from '../../src/agent-execution/core/assignments/resolve-panels.js';
@@ -45,7 +46,10 @@ import {
   registerPersonAskStore,
 } from '../../src/change-requests/core/ports/PersonAsks.port.js';
 import { requireCrInput } from '../../src/change-requests/core/state/control-inputs.js';
-import { createNullHost } from '../../src/change-requests/core/structured-contract/index.js';
+import {
+  type ContractScenario,
+  createNullHost,
+} from '../../src/change-requests/core/structured-contract/index.js';
 import type { ActivityExecutor } from '../../src/change-requests/infrastructure/agents/execution/activity-executor.js';
 import { runContractActivity } from '../../src/change-requests/infrastructure/agents/execution/contract-run.js';
 import type { EvidenceAssignment } from '../../src/change-requests/infrastructure/agents/execution/review-experiment.js';
@@ -200,7 +204,7 @@ function ordered(
   });
 }
 
-function storePrisma(store: InMemoryStore): PrismaClient {
+export function storePrisma(store: InMemoryStore): PrismaClient {
   let clock = CREATED.getTime();
   const tick = (): Date => {
     clock += 1000;
@@ -264,21 +268,52 @@ function storePrisma(store: InMemoryStore): PrismaClient {
   } as unknown as PrismaClient;
 }
 
-class Canned extends BaseAgent {
+export class Canned extends BaseAgent {
   constructor(
     config: AgentConfig,
     private readonly seen: (context: AgentContext) => void,
+    private readonly scenario: ContractScenario = 'full',
   ) {
     super(config);
   }
 
   protected async doExecute(context: AgentContext): Promise<AgentResult> {
     this.seen(context);
-    const outcome = await runContractActivity(context, createNullHost('full'), this.config.id);
+    const outcome = await runContractActivity(
+      context,
+      createNullHost(this.scenario),
+      this.config.id,
+    );
     return outcome.delivered
       ? { status: 'success', outputData: outcome.output, artifacts: outcome.artifacts }
       : { status: 'failed', outputData: null, artifacts: [], errorMessage: outcome.message };
   }
+}
+
+export function enableAskingOn(
+  store: InMemoryStore,
+  crId: string,
+  activityTypes: readonly string[],
+): TestPersonAsks {
+  const asks = new TestPersonAsks(store);
+  registerPersonAskStore(asks);
+  registerPersonAskService(
+    new PersonAskService({
+      store: getPersonAskStore,
+      tickets: getInteractiveTicketService,
+      states: getCrStateReader,
+      input: requireCrInput,
+      events: getEventPublisher,
+      notifier: getCrChangeNotifier,
+      chat: noChat,
+      logger: getLogger(),
+    }),
+  );
+  (getFrozenSettings() as FakeFrozenSettings).snapshots.set(crId, {
+    'workflow.askPerson.activities': [...activityTypes],
+    'workflow.askPerson.maxPerStep': 3,
+  });
+  return asks;
 }
 
 export interface FlowWorldOptions {
@@ -595,25 +630,7 @@ export class FlowWorld {
   }
 
   enableAsking(activityTypes: readonly string[] = REVIEWS): TestPersonAsks {
-    const asks = new TestPersonAsks(this.store);
-    registerPersonAskStore(asks);
-    registerPersonAskService(
-      new PersonAskService({
-        store: getPersonAskStore,
-        tickets: getInteractiveTicketService,
-        states: getCrStateReader,
-        input: requireCrInput,
-        events: getEventPublisher,
-        notifier: getCrChangeNotifier,
-        chat: noChat,
-        logger: getLogger(),
-      }),
-    );
-    (getFrozenSettings() as FakeFrozenSettings).snapshots.set(this.crId, {
-      'workflow.askPerson.activities': [...activityTypes],
-      'workflow.askPerson.maxPerStep': 3,
-    });
-    return asks;
+    return enableAskingOn(this.store, this.crId, activityTypes);
   }
 
   record(id: string): ActivityRecordRow {
@@ -664,6 +681,17 @@ export class FlowWorld {
       ...over,
     });
   }
+}
+
+export function heartbeatTimeout(): ActivityFailure {
+  return new ActivityFailure(
+    'timeout',
+    'executeActivityFn',
+    '1',
+    RetryState.MAXIMUM_ATTEMPTS_REACHED,
+    'worker',
+    new TimeoutFailure('timeout', undefined, 'HEARTBEAT'),
+  );
 }
 
 export function flowTurnOf(row: ActivityRecordRow): Json | undefined {

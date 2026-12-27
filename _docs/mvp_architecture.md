@@ -548,8 +548,9 @@ User starts workflow (API → Temporal)
 │         │                                         │
 │  4. For each phase:                               │
 │     ┌─ Phase Workflow (child) ──────────────┐     │
-│     │  Planner → Developer → Code Review L1 │     │
-│     │  → Verification → Commit → Close      │     │
+│     │  Planner → Developer → Verification   │     │
+│     │  → Code Review (it fixes; another     │     │
+│     │  agent approves) → Commit → Close     │     │
 │     └───────────────────────────────────────┘     │
 │         │                                         │
 │  5. Final checks ──→ Deploy preview               │
@@ -749,7 +750,7 @@ reviewer's `run_check`, and the base run beside the design steps (`base_verifica
   (or on files), `test`, `spec` (named spec files the spec patterns admit), `stage` (one gate stage,
   read at the base) — through the run tools `run_check`, `check_status`, `check_results`,
   `check_environment` and `base_checks` (`change-requests/features/agent-tools/checks.ts`). A
-  detailed design reviewer and the optional evidence session also have `run_experiment`
+  reviewer in review and fix and the optional evidence session also have `run_experiment`
   (`features/agent-tools/experiments.ts`): one package script or spec in a fresh offline copy of
   the change request, with optional edits, discarded after the call. The
   request is resolved in code (`core/verification/check-requests.ts`): a file is validated and
@@ -761,7 +762,7 @@ reviewer's `run_check`, and the base run beside the design steps (`base_verifica
   whose tree fingerprint moved `tree_changed`. Only a full `completion` run that passed on an
   unchanged tree is kept under the check fingerprint, so `RepoChecksPassCheck` reuses it at the
   submit; a partial run is information only. A reviewer's checks run guarded (`undoWrites`); the
-  developer's do not. The failure shaping (`formatFailures`, the structured `check_results`,
+  developer's, and those of a reviewer that fixes the code, do not. The failure shaping (`formatFailures`, the structured `check_results`,
   terminal escapes stripped) is `core/verification/check-failures.ts`.
 
 ### Logging

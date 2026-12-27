@@ -86,6 +86,7 @@ export interface IssuedQuestionWire {
   ref: string;
   obligationId?: string;
   level?: ObligationLevel;
+  subject?: string;
 }
 
 export interface ReadyCheckTurnWire {

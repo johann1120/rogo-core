@@ -148,6 +148,10 @@ export function conversationOwnerReason(stack: string, conversationId: string): 
   return `rogo:${stack}:conversation:${conversationId}`;
 }
 
+export function siblingsOwnerReason(stack: string, crId: string): string {
+  return `rogo:${stack}:cr-siblings:${crId}`;
+}
+
 export function intakeOwnerReason(stack: string, intakeId: string): string {
   return `rogo:${stack}:cr-intake:${intakeId}`;
 }

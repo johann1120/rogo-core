@@ -29,10 +29,11 @@ const KIND_NAMES: readonly IntakeKindName[] = ['request', 'bug', 'tech_debt', 'e
 
 /** Every proposed change request's criteria numbered by position, as on the request intake. */
 export function numberProposalCriteria(raw: Record<string, unknown>): Record<string, unknown> {
-  const changeRequests = raw['changeRequests'];
-  if (!Array.isArray(changeRequests)) return raw;
+  const own = Object.fromEntries(Object.entries(raw).filter(([key]) => key !== 'needs'));
+  const changeRequests = own['changeRequests'];
+  if (!Array.isArray(changeRequests)) return own;
   return {
-    ...raw,
+    ...own,
     changeRequests: changeRequests.map((entry: unknown) =>
       isRecord(entry) ? numberAcceptanceCriteria(entry) : entry,
     ),
@@ -58,7 +59,7 @@ const advertisedChangeRequest = z.object({
 /** `submit_proposal`'s shape as the model is asked for it: no criterion ids, the kind's notes. */
 export function advertisedProposalSchema(notes: z.ZodType = proposalSchema.shape.notes) {
   return z.object({
-    ...proposalSchema.shape,
+    ...proposalSchema.omit({ needs: true }).shape,
     changeRequests: z.array(advertisedChangeRequest).max(8),
     notes,
   });
@@ -67,7 +68,7 @@ export function advertisedProposalSchema(notes: z.ZodType = proposalSchema.shape
 /** `update_proposal`'s shape: every field optional, as before, with the same two changes. */
 export function advertisedProposalDraftSchema(notes: z.ZodType = proposalSchema.shape.notes) {
   return z.object({
-    ...proposalDraftSchema.shape,
+    ...proposalDraftSchema.omit({ needs: true }).shape,
     changeRequests: z
       .array(
         advertisedChangeRequest

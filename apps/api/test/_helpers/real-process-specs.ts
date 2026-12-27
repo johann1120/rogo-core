@@ -39,6 +39,8 @@ export const REAL_PROCESS_SPEC_REASONS: Readonly<Record<string, string>> = {
   'test/integration/check-fingerprint.int.spec.ts':
     'the fingerprint of a real checkout, taken by git and npm',
   'test/integration/dev-worktree.int.spec.ts': 'a developer worktree cut from a real bare clone',
+  'test/integration/experiment-workspace.process.spec.ts':
+    'an experiment workspace on a real repository: its checkout, install and one test run',
   'test/integration/functional-area-store.int.spec.ts':
     'the area list read from real clones at a ref',
   'test/integration/git-base-moves.int.spec.ts': 'the BaseMoves contract against its git adapter',

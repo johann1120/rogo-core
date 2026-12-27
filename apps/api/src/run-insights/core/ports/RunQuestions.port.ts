@@ -14,6 +14,14 @@ export interface StepRunQuestion {
   scope: RunQuestionScope;
 }
 
+// A question of a feature's run, which has no change request (an intake): over its customer's
+// newest final records.
+export interface FeatureRunQuestion {
+  feature: string;
+  customerId: string;
+  question: string;
+}
+
 export type StepRunAnswer =
   | {
       state: 'answered';
@@ -26,7 +34,7 @@ export type StepRunAnswer =
   | { state: 'unavailable' | 'failed'; analysisId: string | null; reason: string };
 
 export interface RunQuestions {
-  ask(question: StepRunQuestion): Promise<StepRunAnswer>;
+  ask(question: StepRunQuestion | FeatureRunQuestion): Promise<StepRunAnswer>;
 }
 
 let _questions: RunQuestions | undefined;

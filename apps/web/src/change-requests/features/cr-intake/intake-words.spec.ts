@@ -8,6 +8,7 @@ import {
   coverage,
   intakeStateWords,
   movedWords,
+  mustBeSubmittedAgain,
   partState,
   runWords,
 } from './intake-words';
@@ -233,6 +234,48 @@ describe('approveWords', () => {
     expect(words.starts).toBe(
       'Approving starts nothing: the Dispatcher starts C1 when its turn comes, or you do.',
     );
+  });
+});
+
+describe('what the owner approves, in the footer and the coverage', () => {
+  const needs = [
+    { ...cr('C1').requirements[0], id: 'R1', derivedFrom: 'DW2' },
+    { ...cr('C1').requirements[0], id: 'R2', derivedFrom: undefined },
+  ] as NonNullable<Proposal['needs']>;
+
+  it('counts the needs where the proposal has them, never the analyst’s own list', () => {
+    const words = approveWords({ ...proposal([cr('C1', [], 5)]), needs }, [], name);
+    expect(words.creates).toBe('Creates 1 change request with 2 requirements.');
+    expect(approveWords(proposal([cr('C1', [], 5)]), [], name).creates).toBe(
+      'Creates 1 change request with 5 requirements.',
+    );
+  });
+
+  it('points a "Done when" line at the need that delivers it', () => {
+    const lines = coverage(
+      [
+        { id: 'DW1', text: 'one' },
+        { id: 'DW2', text: 'two' },
+      ],
+      { ...proposal([cr('C1')]), needs },
+    );
+    expect(lines.map((l) => [l.id, l.by])).toEqual([
+      ['DW1', null],
+      ['DW2', 'C1 › R1'],
+    ]);
+  });
+
+  it('says which version must be submitted again', () => {
+    const request = { kind: 'request', purpose: 'shape' };
+    expect(mustBeSubmittedAgain(request, proposal([cr('C1')]))).toBe(true);
+    expect(mustBeSubmittedAgain(request, { ...proposal([cr('C1')]), needs })).toBe(false);
+    expect(mustBeSubmittedAgain({ kind: 'epic', purpose: 'shape' }, proposal([cr('C1')]))).toBe(
+      false,
+    );
+    expect(mustBeSubmittedAgain({ kind: 'request', purpose: 'rework' }, proposal([cr('C1')]))).toBe(
+      false,
+    );
+    expect(mustBeSubmittedAgain(request, proposal([cr('C1'), cr('C2')]))).toBe(false);
   });
 });
 

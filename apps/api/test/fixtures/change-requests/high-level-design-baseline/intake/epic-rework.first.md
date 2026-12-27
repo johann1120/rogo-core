@@ -220,4 +220,4 @@ The admin lists every refund.
 Not checked out. The change request goes in one of the work item's own repositories; what one of these would need goes in its scope.out.
 - ledgerly-mobile
 
-Read the work item and the code, post your first draft with `update_proposal`, then ask the product owner only what you truly cannot settle yourself — often nothing.
+Read the work item and the code, post your first draft with `update_proposal`, then ask the product owner only what you truly cannot settle yourself.

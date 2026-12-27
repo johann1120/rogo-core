@@ -156,7 +156,29 @@ export const crIntakeContract: FeatureContract<Proposal, CrIntakeGateContext> = 
   // It reads and asks; nothing can write, and the checkouts are read-only too.
   disallowedTools: READ_ONLY_DISALLOWED_TOOLS,
   // Run tools this step mounts (model-step-tools 1.1): its dry run (3.1); its checkouts' files (4.1).
-  stepTools: ['check_submission', 'read_file', 'obligations', 'code_map'],
+  stepTools: [
+    'check_submission',
+    'read_file',
+    'obligations',
+    'code_map',
+    'locate_symbol',
+    'references',
+    'quote_at',
+    'check_citation',
+    'list_files',
+    'search_files',
+    'spec_files',
+    'file_at',
+    'history',
+    'check_environment',
+    'run_check',
+    'check_status',
+    'check_results',
+    'write_experiment',
+    'reset_experiment',
+    'view_screen',
+  ],
+  asksAboutRuns: true,
 };
 
 async function buildGateContext(input: FeatureGateContextInput): Promise<CrIntakeGateContext> {

@@ -1,5 +1,11 @@
 import type { TicketTriageDevItem, TicketTriageEnrichment } from '@rogo/api-schemas';
 
+import {
+  TRIAGE_CODE_READ,
+  TRIAGE_LIKELY_CODE,
+  TRIAGE_POSSIBLE_CAUSE,
+} from '../../../shared/core/domain/triage-sections.js';
+
 export interface TicketProposalText {
   readonly workKind: 'bug' | 'request';
   readonly title: string;
@@ -34,14 +40,11 @@ export function proposalTextOf(
     bug ? enrichment.summary : wanted,
     ...(bug || wanted === enrichment.summary ? [] : section('Summary', enrichment.summary)),
     ...section(
-      'Code read during triage',
+      TRIAGE_CODE_READ,
       bullets(item.codeEvidence.map((cited) => `${cited.path}: ${cited.why}`)),
     ),
-    ...section(
-      'Likely code (a hypothesis from the code map, not a reading of the code)',
-      bullets(enrichment.likelyCode),
-    ),
-    ...section('Possible cause', enrichment.cause),
+    ...section(TRIAGE_LIKELY_CODE, bullets(enrichment.likelyCode)),
+    ...section(TRIAGE_POSSIBLE_CAUSE, enrichment.cause),
     ...(bug ? [] : section('How to reproduce', enrichment.reproduction)),
     ...section('Source', `Monday ticket ${ticket.id}: ${ticket.name}`),
   ].join('\n\n');

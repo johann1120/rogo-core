@@ -91,7 +91,7 @@ function harness(
     judge,
     latch,
     submitted: () => submitted.value,
-    ...(over.held !== undefined && { heldForDispute: () => over.held?.value === true }),
+    ...(over.held !== undefined && { held: () => over.held?.value === true }),
     judged: (fact) => facts.push(fact),
   });
   return { tool, store, judge, latch, facts, submitted };
@@ -314,5 +314,46 @@ describe('ask_person on a claim dispute', () => {
     const h = harness({ held: { value: true } });
     await call(h, { items: [Q1] });
     expect(h.latch.overSubmission?.()).toBe(false);
+  });
+});
+
+describe('whether a question asked now would be taken', () => {
+  it('is yes for a fresh run, and stays yes after an accepted submit', () => {
+    const h = harness();
+    expect(h.latch.available?.()).toBe(true);
+    h.submitted.value = true;
+    expect(h.latch.available?.()).toBe(true);
+  });
+
+  it('after a submit, an ask is taken while the step questions hold the submission', async () => {
+    const h = harness({ held: { value: true } });
+    h.submitted.value = true;
+    expect(h.latch.available?.()).toBe(true);
+    expect(await call(h, { items: [Q1] })).toMatchObject({ asked: true });
+    expect(h.latch.available?.()).toBe(false);
+  });
+
+  it('is no once the step has spent its asks, and the tool refuses the same way', async () => {
+    const h = harness({ askedSoFar: 3, maxPerStep: 3 });
+    expect(h.latch.available?.()).toBe(false);
+    await expect(call(h, { items: [Q1] })).rejects.toThrow('its limit');
+  });
+
+  it('is no after the one ask of a headless run, and yes again on the resumed turn', async () => {
+    const first = harness({ maxPerStep: 2 });
+    await call(first, { items: [Q1] });
+    expect(first.latch.available?.()).toBe(false);
+
+    const resumed = harness({ maxPerStep: 2, askedSoFar: 1 });
+    expect(resumed.latch.available?.()).toBe(true);
+    const spent = harness({ maxPerStep: 1, askedSoFar: 1 });
+    expect(spent.latch.available?.()).toBe(false);
+  });
+
+  it('counts the asks of a hosted session as they are made', async () => {
+    const h = harness({ mode: 'in_session', maxPerStep: 1 });
+    expect(h.latch.available?.()).toBe(true);
+    await call(h, { items: [Q1] }, ctx({ pending: true, questionIds: ['q1'] }));
+    expect(h.latch.available?.()).toBe(false);
   });
 });

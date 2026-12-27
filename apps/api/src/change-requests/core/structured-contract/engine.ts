@@ -28,6 +28,7 @@ import {
   type CrViewPlanAmendment,
   type DeliveryIdentityRecord,
   deliveryExtensionOf,
+  type Experiment,
   type FailedEntryRecord,
   type ReviewedPart,
   type RunPart,
@@ -167,9 +168,12 @@ import {
   toldUpstream,
 } from '../review-protocol/upstream-reads.js';
 import type { CrRunFacts } from '../run-tools/run-facts.js';
-import type { RunReadsFactory } from '../scope/run-reads-port.js';
+import type { RunReads, RunReadsFactory } from '../scope/run-reads-port.js';
+import { workingReadsOf } from '../scope/working-reads.js';
 import type { FileEdit } from '../scope/worktree-edits.js';
 import { closeRunChecks, openRunChecks } from '../verification/check-runs.js';
+import { EXPERIMENTS_KEY, ExperimentLog, experimentsOf } from '../verification/experiment-log.js';
+import type { Screens } from '../verification/experiment-workspace.js';
 import type { WorkTreeReader } from '../verification/work-tree-port.js';
 import { withRunQuestions } from './ask-about-runs.js';
 import {
@@ -187,7 +191,7 @@ import {
 import { withKnownFactTexts } from './claim-facts.js';
 import type { CheckedClaim } from './claim-rule.js';
 import { claimDisputeHeld, recordClaimDispute } from './completion/claim-verifier-check.js';
-import { readyQuestionsFor } from './completion/ready-for-review.js';
+import { readyQuestionsFor, stepQuestionsOpen } from './completion/ready-for-review.js';
 import {
   boundStateOf,
   unreportedWorkMessage,
@@ -425,7 +429,7 @@ function bindReadiness<TPayload, TGateCtx>(
 
 // A change request's run's run tools (model-step-tools Phase 3): the facts each needs, the live
 // dry run, preview and claim check among them, bound to the session the submit judges in.
-function withStepTools<TPayload, TGateCtx>(
+async function withStepTools<TPayload, TGateCtx>(
   composed: ComposedContractSession<TPayload>,
   run: {
     spec: ActivitySpec<TPayload, TGateCtx>;
@@ -433,10 +437,12 @@ function withStepTools<TPayload, TGateCtx>(
     gateContext: TGateCtx;
     consolidation: Consolidation | undefined;
     definition: DefinitionSnapshot | null | undefined;
+    experiments: ExperimentLog | undefined;
     ports: EnginePorts;
+    canAskPerson: boolean;
   },
-): ComposedContractSession<TPayload> {
-  const { spec, context, gateContext, consolidation, definition, ports } = run;
+): Promise<ComposedContractSession<TPayload>> {
+  const { spec, context, gateContext, consolidation, definition, experiments, ports } = run;
   const { contract } = spec;
   // The ready-for-review turn may be answered alone (model-step-tools 3.4), bound to the accepted
   // payload and the tree it was accepted on.
@@ -452,21 +458,17 @@ function withStepTools<TPayload, TGateCtx>(
     verificationLimits: context.verificationLimits ?? verificationLimitsOf(),
     phaseId: context.phaseId,
     planPhaseId: context.planPhaseId,
+    ...(experiments !== undefined && {
+      experiments: { seat: experimentSeatOf(context), log: experiments },
+    }),
     gateContext,
   });
+  const screens = await screensFor(contract, reads);
   const repository = lazyCodeMapRepository('repository', () =>
     compileAreaIndex(context.worktreePath),
   );
   const crAreas = () => crAreasOfRun(ports.functionalAreaLists, context);
   const listWorking = workingFiles(context.worktreePath);
-  const working = reads && {
-    readWorking: (path: string) => reads.git.readWorking(path),
-    listWorking,
-  };
-  const files =
-    working && contract.stepTools?.includes('run_experiment') && reads.reviewFiles
-      ? reads.reviewFiles(working)
-      : working;
   // What the submit judges a candidate with: the live gate context and session state (3.1).
   const judging = {
     contract,
@@ -511,7 +513,7 @@ function withStepTools<TPayload, TGateCtx>(
     // Its reads of its own work (model-step-tools Phase 4).
     ...(reads !== undefined && {
       git: reads.git,
-      ...files,
+      ...workingReadsOf(contract, reads, listWorking),
       resolveScope: (scope: RunScope) => reads.resolveScope(scope),
       changes: (scope: RunScope) => reads.changes(scope),
       restoreFile: (path: string) => reads.restoreFile(path),
@@ -523,6 +525,8 @@ function withStepTools<TPayload, TGateCtx>(
       phaseSteps: () => reads.phaseSteps(),
       // The checks Rogo runs for it on its worktree (Phase 6).
       checks: reads.checks,
+      ...(reads.experiments !== undefined && { experiments: reads.experiments }),
+      ...(screens !== null && { screens }),
       // Each phase's changes, the seams between them, the requirements' proof (9.4).
       phaseChanges: () => reads.phaseChanges(),
       phaseFileDiff: (phaseId: string, path: string) => reads.phaseFileDiff(phaseId, path),
@@ -558,6 +562,7 @@ function withStepTools<TPayload, TGateCtx>(
             gateContext: judged,
             limits: defaultHeadlessRunCaps(),
             run: {
+              canAskPerson: run.canAskPerson,
               stepParameters: context.stepParameters,
               priorOutputs: context.priorOutputs,
               activityRecordId: context.activityRecordId,
@@ -575,7 +580,7 @@ function withStepTools<TPayload, TGateCtx>(
         gateContext,
         candidate,
         render: (payload, judged) =>
-          contract.render(payload, renderContextOf(context, false), judged),
+          contract.render(payload, renderContextOf(context, false, experiments), judged),
         judgement: {
           recordId: context.activityRecordId,
           changeRequestId: context.changeRequestId,
@@ -585,6 +590,14 @@ function withStepTools<TPayload, TGateCtx>(
     // The claims a draft states, checked as the gate checks them (model-step-tools 3.3).
     checkClaims: draftClaimsCheckOf(context.worktreePath, gateContext, context.changeRequestId),
   });
+}
+
+async function screensFor(
+  contract: Pick<StructuredContract, 'stepTools'>,
+  reads: RunReads | undefined,
+): Promise<Screens | null> {
+  if (reads === undefined || contract.stepTools?.includes('view_screen') !== true) return null;
+  return await reads.screens();
 }
 
 // What a change request's run tells the run tools its step mounts (model-step-tools 1.1).
@@ -601,6 +614,46 @@ function crRunFactsOf(context: CrRunContext): CrRunFacts {
     verificationLimits: context.verificationLimits ?? verificationLimitsOf(),
     responseLimit: context.toolResponseLimit ?? responseLimitOf(null),
   };
+}
+
+// A panel member experiments in a workspace of its own seat.
+function experimentSeatOf(context: CrRunContext): string {
+  return context.panel?.role === 'member'
+    ? `member-${context.stepKey.replaceAll(/[^A-Za-z0-9]+/g, '-')}`.slice(0, 120)
+    : 'main';
+}
+
+// The run's experiments: what its own record kept, else what the asking run or the delivery it
+// revises did.
+async function experimentLogOf<TPayload, TGateCtx>(
+  ports: EnginePorts,
+  contract: StructuredContract<TPayload, TGateCtx>,
+  context: CrRunContext,
+  revise: ReviseBase | undefined,
+): Promise<ExperimentLog | undefined> {
+  if (contract.stepTools?.includes('write_experiment') !== true) return undefined;
+  const earlier: Experiment[] = [];
+  for (const recordId of [context.activityRecordId, context.hydrateFrom, revise?.baseRecordId]) {
+    if (recordId === undefined) continue;
+    earlier.push(...experimentsOf(await ports.persister.readOutputData(recordId)));
+    if (earlier.length > 0) break;
+  }
+  return new ExperimentLog({
+    earlier,
+    save: (patch) =>
+      ports.inspection === true
+        ? Promise.resolve()
+        : ports.persister.mergeOutputData(context.activityRecordId, patch),
+  });
+}
+
+function withExperiments(
+  output: StructuredOutput,
+  experiments: ExperimentLog | undefined,
+): StructuredOutput {
+  const tried = experiments?.list() ?? [];
+  if (tried.length === 0 || !inDeliveryLayout(output)) return output;
+  return amendDelivery(output, { extensions: { [EXPERIMENTS_KEY]: tried } });
 }
 
 // A run's checks opened with it (model-step-tools 6.2); an inspection opens nothing.
@@ -712,6 +765,8 @@ export interface PreparedRun<
   // taken before its gate context and its first turn, when the delivery it reviews delivered a
   // tree marked with the exclusion set. Absent: none taken.
   treeUnderReview?: TreeUnderReview;
+  // What the run tries in its experiment workspace.
+  experiments?: ExperimentLog | undefined;
 }
 
 // A host is handed either run. What it reads — the contract's submit tool and
@@ -1103,6 +1158,7 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
       ),
       await knownFactsOfRun(ports.knownFacts, contract, context, ports.inspection === true),
     );
+    const experiments = await experimentLogOf(ports, contract, context, revise);
     const composed = composeContractSession({
       ...(ports.submissionWaivers !== undefined && { submissionWaivers: ports.submissionWaivers }),
       contract,
@@ -1135,19 +1191,21 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
       // `degraded` is false at submit time: the projection cannot claim a
       // degradation the host has not reported yet. The authored render at the
       // end of `runActivity` is the one that stamps it.
-      renderContext: renderContextOf(context, false),
+      renderContext: renderContextOf(context, false, experiments),
       ...(consolidation !== undefined && { consolidation }),
       // A claim a document refuted, proposed as a known fact (verified-review-cycle 10.1) — a
       // panel member's included: the refutation is the same whoever stated the claim.
       ...knownFactsObserverOf(ports, context),
     });
-    const withTools = withStepTools(composed, {
+    const withTools = await withStepTools(composed, {
       spec,
       context,
       gateContext,
       consolidation,
       definition,
+      experiments,
       ports,
+      canAskPerson: canAskNow(host, context, ports.personAsks),
     });
     const session = withPersonAsk(
       withRunQuestions(withOwnerDialogue(withTools, contract, host), contract, ports.runQuestions, {
@@ -1169,6 +1227,7 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
     const protocolField = {
       ...(completion !== undefined && { completion }),
       runContext: context,
+      experiments,
       ...(protocol === null ? {} : { protocol }),
       ...(definition !== undefined && { definition }),
       ...(treeUnderReview !== null && { treeUnderReview }),
@@ -1252,7 +1311,7 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
     const rendered = contract.render(
       payload,
       {
-        ...renderContextOf(context, degraded),
+        ...renderContextOf(context, degraded, prepared.experiments),
         ...(completionView.state === 'absent' ? {} : { completion: completionView }),
       },
       gateContext,
@@ -1275,6 +1334,7 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
     output = inDeliveryLayout(output)
       ? amendDelivery(output, { delivered: { documents: written } })
       : (amendStepOutput(output, { written, degraded, revised: [] }) as StructuredOutput);
+    output = withExperiments(output, prepared.experiments);
     // On the run's own record, a member's included: its reject comment is
     // that member's, never the step's.
     await fileRejectComment(ports.comments, context, output);
@@ -1366,7 +1426,7 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
       ...(context.toolResponseLimit !== undefined && { responseLimit: context.toolResponseLimit }),
       renderContext: featureRenderContextOf(context, false),
     });
-    const session = withOwnerDialogue(
+    const withTools = withOwnerDialogue(
       withRunTools(composed, contract, ports.runTools, {
         owner: context.owner,
         activityType: context.activityType,
@@ -1398,6 +1458,10 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
       contract,
       host,
     );
+    const session = withRunQuestions(withTools, contract, ports.runQuestions, {
+      feature: context.activityType,
+      customerId: context.owner.customerId,
+    });
     session.state.hydrate(await sink.readDraft());
     await contract.onRunStart?.(composed.toolsInput, session.state);
     return { gateContext, session, outputSchema: outputSchemaSection(contract) };
@@ -2442,7 +2506,10 @@ function withOwnerDialogue<TPayload, TToolsInput>(
 // (`PersonAskPorts.disputes`).
 function withPersonAsk<TPayload, TToolsInput>(
   session: ComposedContractSession<TPayload, TToolsInput>,
-  contract: Pick<StructuredContract, 'serverName' | 'reviewProtocol'>,
+  contract: Pick<
+    StructuredContract<TPayload>,
+    'serverName' | 'reviewProtocol' | 'readyQuestionsOf'
+  >,
   host: ActivityHost,
   context: CrRunContext,
   with_: { ports: PersonAskPorts | undefined; audit: IAuditEmitter },
@@ -2451,14 +2518,14 @@ function withPersonAsk<TPayload, TToolsInput>(
   const ask = context.askPerson;
   const mode = host.personAsk;
   if (ask === undefined || mode === undefined || ports === undefined) return session;
-  if (context.panel?.role === 'member') return session;
+  if (!personAskBound(host, context, ports)) return session;
   const latch = createPersonAskLatch(ports.store);
   const disputed = () => {
     const submitted = finalSubmission(session.state);
     if (submitted === undefined) return [];
     return claimDisputeHeld(
       session.state.validationRecord?.(),
-      claimsOf(contract.reviewProtocol, submitted),
+      claimsOf(contract.reviewProtocol, submitted as TPayload),
     );
   };
   const openQuestions = priorPayload(context.priorOutputs, 'detailed_design')['openQuestions'];
@@ -2479,7 +2546,17 @@ function withPersonAsk<TPayload, TToolsInput>(
     judge: ports.judge,
     latch,
     submitted: () => finalSubmission(session.state) !== undefined,
-    heldForDispute: () => safely(() => disputed().length > 0, false),
+    held: () =>
+      safely(
+        () =>
+          disputed().length > 0 ||
+          stepQuestionsOpen(
+            contract,
+            finalSubmission(session.state),
+            session.state.validationRecord?.()?.readyCheck ?? [],
+          ),
+        false,
+      ),
     judged: (fact) => {
       recordAskJudged(audit, context, fact);
       if (fact.askId !== undefined) {
@@ -2494,6 +2571,29 @@ function withPersonAsk<TPayload, TToolsInput>(
     allowedTools: [...session.allowedTools, toolWireName(contract.serverName, ASK_PERSON_TOOL)],
     personAsk: latch,
   };
+}
+
+function personAskBound(
+  host: Pick<ActivityHost, 'personAsk'>,
+  context: Pick<CrRunContext, 'askPerson' | 'panel'>,
+  ports: PersonAskPorts | undefined,
+): boolean {
+  return (
+    context.askPerson !== undefined &&
+    host.personAsk !== undefined &&
+    ports !== undefined &&
+    context.panel?.role !== 'member'
+  );
+}
+
+function canAskNow(
+  host: Pick<ActivityHost, 'personAsk'>,
+  context: Pick<CrRunContext, 'askPerson' | 'panel'>,
+  ports: PersonAskPorts | undefined,
+): boolean {
+  const ask = context.askPerson;
+  if (ask === undefined || !personAskBound(host, context, ports)) return false;
+  return ask.askedSoFar < ask.maxPerStep;
 }
 
 // What a check over the run's own state says, or `fallback` when it throws (logged): a witness or a
@@ -2566,8 +2666,13 @@ function relayThrough(tool: SessionToolDefinition, dialogue: OwnerDialogue): Ses
   };
 }
 
-function renderContextOf(context: CrRunContext, degraded: boolean): RenderContext {
+function renderContextOf(
+  context: CrRunContext,
+  degraded: boolean,
+  experiments?: ExperimentLog,
+): RenderContext {
   return {
+    ...(experiments !== undefined && { experiments: () => experiments.list() }),
     crNumber: context.crNumber,
     crSlug: context.crSlug,
     crTitle: context.crTitle,

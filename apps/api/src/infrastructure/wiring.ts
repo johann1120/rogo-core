@@ -307,6 +307,7 @@ import {
   barePath,
   conversationOwnerReason,
   repoEnvFile,
+  siblingsOwnerReason,
   worktreesRoot,
 } from '../change-requests/core/domain/worktree-layout.js';
 import { gateActivityTypes } from '../change-requests/core/gate-history/index.js';
@@ -414,6 +415,12 @@ import {
   registerCustomerReleaseStore,
 } from '../change-requests/core/ports/CustomerReleaseStore.port.js';
 import {
+  crExperimentsOwner,
+  getExperimentCheckouts,
+  registerExperimentCheckouts,
+} from '../change-requests/core/ports/ExperimentCheckouts.port.js';
+import { registerFeatureExperiments } from '../change-requests/core/ports/FeatureExperiments.port.js';
+import {
   getFeatureHeadlessRuns,
   registerFeatureHeadlessRuns,
 } from '../change-requests/core/ports/FeatureHeadlessRuns.port.js';
@@ -431,6 +438,7 @@ import {
   registerIntakesInFlight,
 } from '../change-requests/core/ports/IntakesInFlight.port.js';
 import { registerKeptChecksStore } from '../change-requests/core/ports/KeptChecksStore.port.js';
+import { registerNeedsWriter } from '../change-requests/core/ports/NeedsWriter.port.js';
 import { registerParallelWork } from '../change-requests/core/ports/ParallelWork.port.js';
 import {
   getPersonAskStore,
@@ -485,6 +493,10 @@ import {
 } from '../change-requests/core/ports/ScopeContextResolver.port.js';
 import { registerSeedService } from '../change-requests/core/ports/SeedService.port.js';
 import {
+  getSiblingCheckouts,
+  registerSiblingCheckouts,
+} from '../change-requests/core/ports/SiblingCheckouts.port.js';
+import {
   getStepCommentService,
   registerStepCommentService,
 } from '../change-requests/core/ports/StepCommentService.port.js';
@@ -513,7 +525,11 @@ import {
   CrStoreRunHistory,
 } from '../change-requests/core/run-history/cr-store-runs.js';
 import { registerCrRunTools, runToolsPorts } from '../change-requests/core/run-tools/registry.js';
-import { registerReviewPins } from '../change-requests/core/scope/review-repositories.js';
+import { IntakeExperiments } from '../change-requests/core/scope/feature-experiments.js';
+import {
+  intakePinsReader,
+  registerReviewPins,
+} from '../change-requests/core/scope/review-repositories.js';
 import { requireCrInput } from '../change-requests/core/state/control-inputs.js';
 import { CrStoreControlInputs } from '../change-requests/core/state/cr-store-control-inputs.js';
 import { CrStoreEvidence } from '../change-requests/core/state/cr-store-evidence.js';
@@ -637,6 +653,7 @@ import { ReadOnlyCheckouts } from '../change-requests/infrastructure/git/cr-inta
 import { GitAskHotfix } from '../change-requests/infrastructure/git/GitAskHotfix.js';
 import { GitAskSandbox } from '../change-requests/infrastructure/git/GitAskSandbox.js';
 import { GitBaseMoves } from '../change-requests/infrastructure/git/GitBaseMoves.js';
+import { GitExperimentCheckouts } from '../change-requests/infrastructure/git/GitExperimentCheckouts.js';
 import { IntegratorResolver } from '../change-requests/infrastructure/git/IntegratorResolver.js';
 import {
   browserRoot,
@@ -812,6 +829,10 @@ import {
   SubscriptionClaimVerifier,
 } from '../models/infrastructure/agents/subscriptions/SubscriptionClaimVerifier.js';
 import { SubscriptionGate } from '../models/infrastructure/agents/subscriptions/SubscriptionGate.js';
+import {
+  INTAKE_NEEDS_ACTIVITY,
+  SubscriptionNeedsWriter,
+} from '../models/infrastructure/agents/subscriptions/SubscriptionNeedsWriter.js';
 import { CachingProviderProbe } from '../models/infrastructure/CachingProviderProbe.js';
 import { PrismaAskLog } from '../models/infrastructure/data/prisma/PrismaAskLog.js';
 import { PrismaModelRateOverrides } from '../models/infrastructure/data/prisma/PrismaModelRateOverrides.js';
@@ -2060,6 +2081,14 @@ function wireAsk(prisma: PrismaClient, boot: BootValues): void {
       });
     }),
   );
+  registerNeedsWriter(
+    new SubscriptionNeedsWriter({
+      agentOf: ({ repositoryId }) =>
+        assignedAgent(INTAKE_NEEDS_ACTIVITY, repositoryId === undefined ? {} : { repositoryId }),
+      runner: (harness) => getHeadlessRunner(harness),
+      logger: getLogger(),
+    }),
+  );
   // The judge of a run's ask of the person (_plans/mvp-rework/05-asking-the-person.md): whoever
   // `ask_judge` resolves to at the change request's scope, on its own chain.
   registerAskJudge(
@@ -2166,6 +2195,7 @@ export async function wireSharedPorts(
   registerActivityContracts();
   // The run tool table (model-step-tools 1.1): the tools a step's contract names in `stepTools`.
   registerCrRunTools(runToolTable());
+  registerFeatureExperiments(new IntakeExperiments());
   // The record parts `cr_record` reads (model-step-tools 5.1).
   registerBuiltInCrParts();
 
@@ -2343,6 +2373,37 @@ export async function wireSharedPorts(
       const settings = r?.settings !== null && typeof r?.settings === 'object' ? r.settings : {};
       return readRepoGitSettings(settings as Record<string, unknown>).author;
     },
+    async (crId) => {
+      await getExperimentCheckouts().remove(crExperimentsOwner(crId));
+      await getSiblingCheckouts().release(crId);
+    },
+  );
+  const siblings = new ReadOnlyWorktrees({
+    execution: processGitExecution,
+    baseDir: path.join(env.DATA_DIR, 'worktrees', 'cr-siblings'),
+    owner: (id) => siblingsOwnerReason(env.ROGO_STACK, id),
+    sourceRoot: env.SOURCE_ROOT,
+    resolveRepoRoot,
+    git: gitService,
+    repositories: new PrismaRepositoryService(prisma),
+    logger: log,
+  });
+  registerSiblingCheckouts({
+    prepare: async (crId, pins) => {
+      const { dirs } = await siblings.prepare(crId, pins);
+      return { dirs: dirs.map(({ repositoryId, path: dir }) => ({ repositoryId, path: dir })) };
+    },
+    release: (crId) => siblings.release(crId),
+  });
+  registerExperimentCheckouts(
+    new GitExperimentCheckouts({
+      execution: processGitExecution,
+      dataDir: env.DATA_DIR,
+      sourceRoot: env.SOURCE_ROOT,
+      resolveRepoRoot,
+      git: gitService,
+      repositories: new PrismaRepositoryService(prisma),
+    }),
   );
   // J3 — faultable: e.g. fail cleanupCrWorktree to prove cancel still completes.
   registerGitService(faults.wrap('GitService', gitService));
@@ -2372,6 +2433,7 @@ export async function wireSharedPorts(
       });
       return cr?.baseSha ?? null;
     },
+    repoEnvForRepository,
   );
   registerVerificationRunner(verificationRunner);
   registerCompletionWorkspaceFactory(new CompletionWorkspaceFactory());
@@ -2684,18 +2746,7 @@ export async function wireSharedPorts(
       log.warn(fields, message);
     }),
   );
-  registerReviewPins(async (intakeId, cr) => {
-    const store = getIntakeStoreForPlaceEvents();
-    const created = await store.changeRequests(intakeId);
-    if (
-      !created.some(
-        (entry) => entry.changeRequestId === cr.id && entry.repositoryId === cr.repositoryId,
-      )
-    )
-      return {};
-    const intake = await store.get(intakeId);
-    return intake?.pinned ?? {};
-  });
+  registerReviewPins(intakePinsReader(() => getIntakeStoreForPlaceEvents()));
   log.info('infrastructure.redis.wired');
 
   // Agent system (Phase 4). Tracker + gatherer + resolver + factory feed
@@ -5784,10 +5835,17 @@ async function providersDegraded(): Promise<string | null> {
 
 // The agent `claim_verifier` resolves to at the change request's or repository's scope, else the
 // global row; null when none.
-export async function claimVerifierAgent(scope: {
+export function claimVerifierAgent(scope: {
   repositoryId?: string;
   changeRequestId?: string;
 }): Promise<AgentRow | null> {
+  return assignedAgent(CLAIM_VERIFIER_ACTIVITY, scope);
+}
+
+async function assignedAgent(
+  activityType: string,
+  scope: { repositoryId?: string; changeRequestId?: string },
+): Promise<AgentRow | null> {
   const cr =
     scope.repositoryId === undefined && scope.changeRequestId !== undefined
       ? await getChangeRequestService().findById(scope.changeRequestId)
@@ -5795,14 +5853,14 @@ export async function claimVerifierAgent(scope: {
   const repositoryId = scope.repositoryId ?? cr?.repositoryId;
   if (repositoryId !== undefined) {
     const resolved = await getEffectiveAgentResolver().resolve({
-      activityType: CLAIM_VERIFIER_ACTIVITY,
+      activityType,
       repositoryId,
       ...(scope.changeRequestId !== undefined && { changeRequestId: scope.changeRequestId }),
     });
     const agentId = resolved?.assignment.agentId ?? null;
     return agentId === null ? null : await getAgentService().findById(agentId);
   }
-  const agentId = await globalAgentFor(CLAIM_VERIFIER_ACTIVITY);
+  const agentId = await globalAgentFor(activityType);
   return agentId === null ? null : await getAgentService().findById(agentId);
 }
 

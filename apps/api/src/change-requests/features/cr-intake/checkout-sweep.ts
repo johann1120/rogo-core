@@ -9,12 +9,15 @@ import { getLogger } from '../../../logger.js';
 import { noteSweepFailure, startSweep } from '../../../run-context.js';
 import { getIntakeCheckouts } from '../../core/cr-intake/ports/IntakeCheckouts.port.js';
 import { getIntakeStore } from '../../core/cr-intake/ports/IntakeStore.port.js';
+import { getFeatureExperiments } from '../../core/ports/FeatureExperiments.port.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 async function sweepOnce(): Promise<void> {
   try {
-    const released = await getIntakeCheckouts().sweep(await getIntakeStore().openIds());
+    const open = await getIntakeStore().openIds();
+    const released = await getIntakeCheckouts().sweep(open);
+    await getFeatureExperiments().sweep(open);
     if (released.length > 0) getLogger().info({ released }, 'cr_intake.checkouts.swept');
   } catch (error) {
     noteSweepFailure();

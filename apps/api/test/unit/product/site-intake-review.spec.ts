@@ -435,6 +435,33 @@ describe('SiteIntakeReview', () => {
       });
     });
 
+    it("an edit to what the owner needs marks the requirements; one to intake's own does not", async () => {
+      const needs = [
+        {
+          id: 'R1',
+          title: 'Export every invoice',
+          type: 'functional' as const,
+          statement: ['Every invoice can be exported.'],
+          acceptanceCriteria: [
+            { id: 'R1-AC1', criterion: 'The file holds each one.', shape: 'example' as const },
+          ],
+        },
+      ];
+      const { id } = await intake();
+      await submit(id, proposal({ needs }), ['needs']);
+      const edited = await one();
+      expect(edited.changes).toEqual({ 'C1.requirements': { by: 'analyst' } });
+      expect(edited.changeRequests[0]?.requirements.map((r) => r.title)).toEqual([
+        'Export every invoice',
+      ]);
+
+      await submit(id, proposal({ needs }), ['C1.requirements', 'C1.scope']);
+      expect((await one()).changes).toEqual({ 'C1.scope': { by: 'analyst' } });
+
+      await submit(id, proposal(), ['C1.requirements']);
+      expect((await one()).changes).toEqual({ 'C1.requirements': { by: 'analyst' } });
+    });
+
     it('an answer shows no question to a person who may not answer', async () => {
       answers = false;
       const { id } = await intake();

@@ -36,7 +36,7 @@
 // person with both evidence sets. That finding is the ask's opening: the verdict is marked
 // `askOffered`, and while it stands on the claim the accepted submission is HELD for the dispute
 // (`claimDisputeHeld`) — the run may ask though it submitted, and an ask it makes is the attempt's
-// end, not a delivery (`ask_person`'s `heldForDispute`, the host's `overSubmission`). A refutation
+// end, not a delivery (`ask_person`'s `held`, the host's `overSubmission`). A refutation
 // the doer never acts on is delivered `refuted`, with the verifier's evidence, for the reviewers.
 //
 // No silent skip (the invariant: every delivered claim has a current verdict). The completion

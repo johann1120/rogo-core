@@ -528,6 +528,7 @@ export function IntakeWorkspace({
             waiting={waiting}
             decisions={detail.decisions}
             comments={detail.comments}
+            tried={detail.tried}
             readOnly={readOnly}
             lit={lit}
             titles={titles}

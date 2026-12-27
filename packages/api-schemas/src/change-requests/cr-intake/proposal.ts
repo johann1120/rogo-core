@@ -193,6 +193,7 @@ export const proposalSchema = z.object({
   epicPlan: epicPlanSchema.optional(),
   // Required on a rework of an Epic's plan (stage 4, 9b), absent otherwise.
   rework: proposalReworkSchema.optional(),
+  needs: z.array(assessmentRequirementSchema).min(1).optional(),
 });
 export type Proposal = z.infer<typeof proposalSchema>;
 
@@ -213,6 +214,7 @@ export const proposalDraftSchema = z.object({
   notes: z.record(z.string(), z.unknown()).optional(),
   epicPlan: epicPlanDraftSchema.optional(),
   rework: proposalReworkSchema.partial().optional(),
+  needs: z.array(assessmentRequirementSchema).optional(),
 });
 export type ProposalDraft = z.infer<typeof proposalDraftSchema>;
 

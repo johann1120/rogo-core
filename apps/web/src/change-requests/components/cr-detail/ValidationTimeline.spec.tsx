@@ -33,6 +33,11 @@ function entryOf(kind: string, nth = 0): HTMLElement {
   return found;
 }
 
+function the<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('not on the page');
+  return value;
+}
+
 describe('ValidationTimeline', () => {
   it('reads the run in order under its section, counted in the header', () => {
     render(<ValidationTimeline record={checkedDoerRecord()} />);
@@ -262,6 +267,53 @@ describe('ValidationTimeline', () => {
     const fold = within(call).getByTestId('validation-round-evidence');
     expect(fold.hasAttribute('open')).toBe(false);
     expect(within(fold).getByTestId('validation-round-evidence-text').textContent).toBe(judgeReply);
+  });
+
+  it('shows what a question about a risk or a guess was about, beside its answer', () => {
+    const base = checkedDoerRecord();
+    const turn = {
+      issuedAt: '2026-12-26T10:00:00Z',
+      questions: [
+        { ref: 'risk:RK1', subject: 'The list is lost after Close' },
+        { ref: 'guess:1', subject: 'Can Clear be spoken?' },
+      ],
+    };
+    render(
+      <ValidationTimeline
+        record={{
+          ...base,
+          outputData: {
+            ...base.outputData,
+            payload: {
+              readyCheck: [
+                { ref: 'risk:RK1', outcome: 'confirmed', proof: 'Tried it: the list is kept.' },
+              ],
+            },
+            validationRecord: { ...VALIDATION_RECORD, readyCheck: [turn] },
+            validation: undefined,
+          },
+        }}
+      />,
+    );
+    const questions = within(entryOf('ready_check')).getAllByTestId('validation-ready-question');
+    expect(questions).toHaveLength(2);
+    expect(questions[0]?.textContent).toContain('risk:RK1');
+    expect(within(the(questions[0])).getByTestId('validation-ready-subject').textContent).toBe(
+      'The list is lost after Close',
+    );
+    expect(questions[0]?.textContent).toContain('Tried it: the list is kept.');
+    expect(within(the(questions[1])).getByTestId('validation-ready-subject').textContent).toBe(
+      'Can Clear be spoken?',
+    );
+    expect(questions[1]?.textContent).toContain('no answer');
+  });
+
+  it('a record from before subjects were kept shows the question’s code alone', () => {
+    render(<ValidationTimeline record={checkedDoerRecord()} />);
+    const ready = entryOf('ready_check');
+    expect(within(ready).getAllByTestId('validation-ready-question')).toHaveLength(2);
+    expect(within(ready).queryByTestId('validation-ready-subject')).toBeNull();
+    expect(ready.textContent).toContain('check.harness-change#1');
   });
 
   it('reads the ready check off the answers alone on a record that keeps no questions', () => {

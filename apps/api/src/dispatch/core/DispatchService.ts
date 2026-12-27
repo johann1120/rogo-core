@@ -44,6 +44,7 @@ import { Viewer } from '../../shared/core/domain/access-scope.js';
 import type { ActionAuditContext } from '../../shared/core/domain/action-audit.js';
 import { actorId, DISPATCHER, type RecordedActor } from '../../shared/core/domain/actor.js';
 import { AlreadyStartedError } from '../../shared/core/domain/errors.js';
+import { withoutTriageCode } from '../../shared/core/domain/triage-sections.js';
 import {
   StartRefusedError,
   type WorkItemChangeRequests,
@@ -968,7 +969,10 @@ export class DispatchService {
       degree: conflict.degree,
       status: 'ready' as const,
       reason: conflict.reason,
-      changes: oneLine(briefs.get(other.ref.id)?.requirements ?? other.ref.title, 1600),
+      changes: oneLine(
+        withoutTriageCode(briefs.get(other.ref.id)?.requirements ?? other.ref.title),
+        1600,
+      ),
       files: other.files?.paths ?? [],
       prUrl: summaries.find((summary) => summary.id === other.ref.id)?.prUrl ?? null,
     }));

@@ -2,6 +2,7 @@
 // chunk 4e "API", read by 4f's screens): an intake and its record, dates as
 // ISO strings.
 
+import type { Experiment } from '../../governance/delivery-declarations.js';
 import type { Proposal, ProposalDraft } from './proposal.js';
 
 export type IntakeStatusName =
@@ -147,6 +148,7 @@ export interface IntakeDetail {
   decisions: IntakeDecisionView[];
   comments: IntakeCommentView[];
   changeRequests: CreatedChangeRequestView[];
+  tried?: Experiment[];
 }
 
 export interface ApprovedChangeRequest {

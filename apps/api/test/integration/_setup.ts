@@ -59,6 +59,7 @@ import {
   registerCustomerReleaseStore,
   resetCustomerReleaseStore,
 } from '../../src/change-requests/core/ports/CustomerReleaseStore.port.js';
+import { registerFeatureExperiments } from '../../src/change-requests/core/ports/FeatureExperiments.port.js';
 import {
   getFinishedActivities,
   registerFinishedActivities,
@@ -70,6 +71,7 @@ import {
 } from '../../src/change-requests/core/ports/RunInterventions.port.js';
 import { registerWorkspace } from '../../src/change-requests/core/ports/Workspace.port.js';
 import { CrStorePreviewLeases } from '../../src/change-requests/core/preview-leases/cr-store-preview-leases.js';
+import { IntakeExperiments } from '../../src/change-requests/core/scope/feature-experiments.js';
 import { CrStoreControlInputs } from '../../src/change-requests/core/state/cr-store-control-inputs.js';
 import { CrStoreEvidence } from '../../src/change-requests/core/state/cr-store-evidence.js';
 import { ServiceInFlightItems } from '../../src/dispatch/core/in-flight/ServiceInFlightItems.js';
@@ -391,6 +393,7 @@ import { CodeWorkflowDefinitionService } from '../../src/change-requests/core/pi
 import { CoreChangeRequestGateway } from '../../src/change-requests/core/pipeline/change-request-gateway.js';
 import { CrStorePhases } from '../../src/change-requests/core/pipeline/cr-store-phases.js';
 import { inMemoryPipelineView } from '../../src/change-requests/core/pipeline/in-flight/__fakes__/in-memory-pipeline-view.js';
+import { FakeNeedsWriter } from '../../src/change-requests/core/ports/__fakes__/FakeNeedsWriter.js';
 import { FakeRestartCloser } from '../../src/change-requests/core/ports/__fakes__/FakeRestartCloser.js';
 import {
   registerActivityCatalog,
@@ -492,6 +495,7 @@ import {
   registerIntakesInFlight,
   resetIntakesInFlight,
 } from '../../src/change-requests/core/ports/IntakesInFlight.port.js';
+import { registerNeedsWriter } from '../../src/change-requests/core/ports/NeedsWriter.port.js';
 import { resetPersonAskStore } from '../../src/change-requests/core/ports/PersonAsks.port.js';
 import {
   registerPhaseService,
@@ -1014,6 +1018,7 @@ import {
   wireCrIntake,
 } from '../_helpers/cr-intake-harness.js';
 import { closeLoopbackServers, onLoopback } from '../_helpers/loopback.js';
+import { needsReply } from '../_helpers/needs-reply.js';
 import { FakeStartAdmission } from '../_helpers/start-admission.js';
 import { TestCrStore } from '../_helpers/store-runs.js';
 import { EVERYONE } from '../_helpers/tool-call.js';
@@ -1315,6 +1320,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   registerActivityContracts();
   // The run tool table, as `wireSharedPorts` registers it (model-step-tools 1.1).
   registerCrRunTools(runToolTable());
+  registerFeatureExperiments(new IntakeExperiments());
   registerBuiltInCrParts();
   resetIdCounter();
   const store = createInMemoryStore();
@@ -1450,6 +1456,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   registerBaseConflicts(new TestBaseConflicts(store));
   const textCompletion = new FakeTextCompletion(() => '{"verdict":"accept","reasons":[]}');
   registerTextCompletion(textCompletion);
+  registerNeedsWriter(new FakeNeedsWriter((prompt) => needsReply(prompt)));
   const seedDir = mkdtempSync(path.join(tmpdir(), 'rogo-seeds-'));
   seedDirs.push(seedDir);
   const seedStore = new FsSeedStore(seedDir);

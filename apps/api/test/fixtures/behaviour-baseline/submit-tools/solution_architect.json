@@ -7,7 +7,7 @@
     "tools": [
       {
         "name": "submit_design",
-        "description": "Submit the design. THIS CALL is the deliverable — chat prose is discarded and no document you write by hand is read.\nThe gate checks the whole payload at once and lists every failing check in one rejection; fix all of them and call again once. What it holds you to:\n- `depth` is the triage verdict.\n- `mustCoverEcho`: one row per mustCover point in the triage verdict, carrying that point's `id` (C1, C2, …) and `where` — the design section that answers it. Rogo fills in the point's text.\n- `decisions`: only what you have not already recorded with record_design_decision — recorded decisions are merged in for you. An obligation a decision creates goes in that decision's own `derivedRequirements`; Rogo builds the design's registry from them.\n- `altitude` is 'high': this is the high-level design — components, areas, the interfaces between them, decisions, risks and the views. No files, symbols, schemas, mechanics, analyses or verification: the detailed design carries them, file by file.\n- `interfaces`: one per interface between your components, ids I1, I2, … in order — `from` a component's key, `to` a component's key or 'external' (something outside the change), and what it `carries`: what flows across it, never its schema or a file. A route the request names is what its interface carries. An interface whose `from` or `to` names no component is reported to your reviewer.\n- `claims`: a statement about how existing code, configuration or docs behave today is written only as a claim — one each, ids `k1`, `k2`, …: its `kind`, the file it is about (`subject`), the `path:line` places that show it, and what it asserts (`expected`, in the kind's shape). The design cites a claim by id (`claim:k1`) and never states current behaviour on its own. The gate checks each claim against the code: one the code contradicts is refused with what is there; one it cannot check as stated is refused for you to restate or drop. A design that relies on nothing existing states none.\n- `alternatives` are the roads NOT taken — never the chosen approach; each carries `whyRejected`.\n- `components`: every one has its own `key` (P1, P2, … in the order listed) and a `kind` (its runtime role).\n- `highLevel`: required — the change's `profile`, a one-sentence `headline`, and 0–3 `views`. A view names components only by those keys, and must show something that changes.\n- `documentConformance.locator`: exactly one repo path (or one `path — test name` / one path:line), never two paths or a path plus a remark. An obligation marked `answered in the work` cites the design itself — `<CR docs folder>/design/design.md#<heading>` of the section that answers it — never existing code.\n- This repository has no code map: leave `areas` out.\n- `functionalAreas`: the change request's functional area list as this design leaves it — keep every entry of the incoming list (completing it) or drop it in `droppedFunctionalAreas` with why; list every functional area a component lands in. A new one (status 'new') names its `parent` when it sits inside an existing functional area, and `dir` for a folder of its own (or leave the folder to the detailed design); process labels and `coversSubfolders` belong to that folder, so they need a `dir`. An amendment (status 'amend') lists only what changes in `changes`. An entry no component lands in needs an `unusedReason`. The coder writes a new functional area into the map during development — never you.",
+        "description": "Submit the design. THIS CALL is the deliverable — chat prose is discarded and no document you write by hand is read.\nThe gate checks the whole payload at once and lists every failing check in one rejection; fix all of them and call again once. What it holds you to:\n- `depth` is the triage verdict.\n- `mustCoverEcho`: one row per mustCover point in the triage verdict, carrying that point's `id` (C1, C2, …) and `where` — the design section that answers it. Rogo fills in the point's text.\n- `decisions`: only what you have not already recorded with record_design_decision — recorded decisions are merged in for you. An obligation a decision creates goes in that decision's own `derivedRequirements`; Rogo builds the design's registry from them.\n- `altitude` is 'high': this is the high-level design — components, areas, the interfaces between them, decisions, risks and the views. No files, symbols, schemas or mechanics: the detailed design carries them, file by file.\n- `interfaces`: one per interface between your components, ids I1, I2, … in order — `from` a component's key, `to` a component's key or 'external' (something outside the change), and what it `carries`: what flows across it, never its schema or a file. A route the request names is what its interface carries. An interface whose `from` or `to` names no component is reported to your reviewer.\n- `claims`: a statement about how existing code, configuration or docs behave today is written only as a claim — one each, ids `k1`, `k2`, …: its `kind`, the file it is about (`subject`), the `path:line` places that show it, and what it asserts (`expected`, in the kind's shape). The design cites a claim by id (`claim:k1`) and never states current behaviour on its own. The gate checks each claim against the code: one the code contradicts is refused with what is there; one it cannot check as stated is refused for you to restate or drop. A design that relies on nothing existing states none.\n- `alternatives` are the roads NOT taken — never the chosen approach; each carries `whyRejected`.\n- `components`: every one has its own `key` (P1, P2, … in the order listed) and a `kind` (its runtime role).\n- `highLevel`: required — the change's `profile`, a one-sentence `headline`, and 0–3 `views`. A view names components only by those keys, and must show something that changes.\n- `documentConformance.locator`: exactly one repo path (or one `path — test name` / one path:line), never two paths or a path plus a remark. An obligation marked `answered in the work` cites the design itself — `<CR docs folder>/design/design.md#<heading>` of the section that answers it — never existing code.\n- This repository has no code map: leave `areas` out.\n- `functionalAreas`: the change request's functional area list as this design leaves it — keep every entry of the incoming list (completing it) or drop it in `droppedFunctionalAreas` with why; list every functional area a component lands in. A new one (status 'new') names its `parent` when it sits inside an existing functional area, and `dir` for a folder of its own (or leave the folder to the detailed design); process labels and `coversSubfolders` belong to that folder, so they need a `dir`. An amendment (status 'amend') lists only what changes in `changes`. An entry no component lands in needs an `unusedReason`. The coder writes a new functional area into the map during development — never you.",
         "inputSchema": {
           "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
@@ -3240,6 +3240,224 @@
           },
           "required": ["name"]
         }
+      },
+      {
+        "name": "list_files",
+        "description": "The working tree's files, repository-relative, sorted, paged: all of them, or those at or under `prefix`, or those matching `glob`. Ignored files and build output are left out; one is listed when `prefix` is its own path.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "prefix": {
+              "description": "A directory or file, repository-relative: only paths at or under it. Absent: all.",
+              "type": "string",
+              "maxLength": 300
+            },
+            "glob": {
+              "description": "A glob over the repository-relative path, such as `**/*.spec.ts`; one without a `/` matches the file name in any directory (`*.md`).",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "search_files",
+        "description": "Search the working tree's files for a text: every line holding `query`, as path, line number and the line. `regex: true` reads `query` as a regular expression (no repeated group, no backreference); `ignoreCase` matches either case. Narrow it with `prefix` and `glob`. Ignored files and build output are not searched unless `prefix` is the file itself. One call reads a bounded number of files: `next` carries the search on.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "regex": {
+              "type": "boolean"
+            },
+            "ignoreCase": {
+              "type": "boolean"
+            },
+            "prefix": {
+              "description": "A directory or file, repository-relative: only paths at or under it. Absent: all.",
+              "type": "string",
+              "maxLength": 300
+            },
+            "glob": {
+              "description": "A glob over the repository-relative path, such as `**/*.spec.ts`; one without a `/` matches the file name in any directory (`*.md`).",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["query"]
+        }
+      },
+      {
+        "name": "spec_files",
+        "description": "The specs for a source path under the repository's spec patterns — beside it first, then anywhere in the tree — each with its test titles and their lines; a spec path gives its own titles. Also the patterns a spec path is held to (a deferred spec must match one).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "verification_facts",
+        "description": "What Rogo runs to verify this work, and where: the commands the submit runs in your sandbox, the required scripts local verification runs on a managed lease after you, and every name that runs outside the developer — never yours to run or name as done.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "check_environment",
+        "description": "What this sandbox has for checks: its platform, node_modules and the platform they were installed for, the tools on its PATH, the services it reaches, the limit each command is held to and how long one call waits — and the checks this repository offers by name (its gate stages, its preparation, its file commands). Runs nothing.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "run_check",
+        "description": "Have Rogo run one of the repository's checks in this worktree and read its result — you never compose a command. `check`: `completion` (the whole set the submit runs; a pass on an unchanged tree is reused by the submit), `typecheck` (after the repository's preparation; `package` for one workspace package folder), `prepare` (code generation and builds alone), `lint` (the whole repository, or `files`), `test`, `spec` (the spec `files` you name) or `stage` (one gate stage by `stage` name). A check that outlasts this call goes on in the background: it answers with an id for `check_status`, and edits through Rogo wait until it ends. A partial run (one spec, one package, some files) is information only.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "check": {
+              "type": "string",
+              "enum": ["completion", "typecheck", "prepare", "lint", "test", "spec", "stage"]
+            },
+            "files": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "package": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "stage": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "required": ["check"]
+        }
+      },
+      {
+        "name": "check_status",
+        "description": "A check `run_check` started, by its id: waits for it to end within this call, then answers its state (running, passed, failed, skipped, unavailable, tree_changed, aborted) and result. Still running: call it again later — it waits on its own, so do not call it in a loop.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          },
+          "required": ["id"]
+        }
+      },
+      {
+        "name": "check_results",
+        "description": "Rogo's last check in this run as data, or one by `id` — the submit's own completion check included: each command passed, failed (its exit), timed out, not run or failed on the environment, its failing tests named and its output tail with colour codes stripped; `tree_changed` when the tree changed while it ran (reported, never reused).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        }
+      },
+      {
+        "name": "base_checks",
+        "description": "What the repository's checks found on this change request's base before any code was written (passed, red with each failing check, unavailable, running, not run) — and, for the last check you ran, which failing commands already failed on the base (the red is the base's) and which passed there (the red is the change's).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "write_experiment",
+        "description": "Try something out. Writes one whole file in a workspace of your own — a checkout of the pinned commit, apart from the change request and its branch — either a new small test or a trial change to existing code. Put a test beside the code it tests and name it as the repository names its tests; then run it with `run_check` (`check: spec`, the file in `files`). What you wrote and each result are kept with your work. Nothing here is delivered as code. Waits while a check runs.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "content": {
+              "type": "string",
+              "maxLength": 200000
+            }
+          },
+          "required": ["path", "content"]
+        }
+      },
+      {
+        "name": "reset_experiment",
+        "description": "Put one file of your experiment workspace back as the pinned commit has it (`path`; a file you added is removed), or the whole workspace when you name none. What you wrote before and its results stay on record. Waits while a check runs.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          }
+        }
       }
     ]
   },
@@ -3249,7 +3467,7 @@
     "tools": [
       {
         "name": "submit_design",
-        "description": "THIS RUN IS A REVISE: submit your edits to your previous work, not the whole payload — `base` exactly as \"Your previous work\" names it, `edits` by part, a `fixes` row naming the failed entries it fixes for every part you change, and only the answer rows you change.\nRogo merges the edits onto your previous work and judges the whole result with the rules below. Every submit carries every edit: each is merged onto the same base.\n\nSubmit the design. THIS CALL is the deliverable — chat prose is discarded and no document you write by hand is read.\nThe gate checks the whole payload at once and lists every failing check in one rejection; fix all of them and call again once. What it holds you to:\n- `depth` is the triage verdict.\n- `mustCoverEcho`: one row per mustCover point in the triage verdict, carrying that point's `id` (C1, C2, …) and `where` — the design section that answers it. Rogo fills in the point's text.\n- `decisions`: only what you have not already recorded with record_design_decision — recorded decisions are merged in for you. An obligation a decision creates goes in that decision's own `derivedRequirements`; Rogo builds the design's registry from them.\n- `altitude` is 'high': this is the high-level design — components, areas, the interfaces between them, decisions, risks and the views. No files, symbols, schemas, mechanics, analyses or verification: the detailed design carries them, file by file.\n- `interfaces`: one per interface between your components, ids I1, I2, … in order — `from` a component's key, `to` a component's key or 'external' (something outside the change), and what it `carries`: what flows across it, never its schema or a file. A route the request names is what its interface carries. An interface whose `from` or `to` names no component is reported to your reviewer.\n- `claims`: a statement about how existing code, configuration or docs behave today is written only as a claim — one each, ids `k1`, `k2`, …: its `kind`, the file it is about (`subject`), the `path:line` places that show it, and what it asserts (`expected`, in the kind's shape). The design cites a claim by id (`claim:k1`) and never states current behaviour on its own. The gate checks each claim against the code: one the code contradicts is refused with what is there; one it cannot check as stated is refused for you to restate or drop. A design that relies on nothing existing states none.\n- `alternatives` are the roads NOT taken — never the chosen approach; each carries `whyRejected`.\n- `components`: every one has its own `key` (P1, P2, … in the order listed) and a `kind` (its runtime role).\n- `highLevel`: required — the change's `profile`, a one-sentence `headline`, and 0–3 `views`. A view names components only by those keys, and must show something that changes.\n- `documentConformance.locator`: exactly one repo path (or one `path — test name` / one path:line), never two paths or a path plus a remark. An obligation marked `answered in the work` cites the design itself — `<CR docs folder>/design/design.md#<heading>` of the section that answers it — never existing code.\n- This repository has no code map: leave `areas` out.\n- `functionalAreas`: the change request's functional area list as this design leaves it — keep every entry of the incoming list (completing it) or drop it in `droppedFunctionalAreas` with why; list every functional area a component lands in. A new one (status 'new') names its `parent` when it sits inside an existing functional area, and `dir` for a folder of its own (or leave the folder to the detailed design); process labels and `coversSubfolders` belong to that folder, so they need a `dir`. An amendment (status 'amend') lists only what changes in `changes`. An entry no component lands in needs an `unusedReason`. The coder writes a new functional area into the map during development — never you.",
+        "description": "THIS RUN IS A REVISE: submit your edits to your previous work, not the whole payload — `base` exactly as \"Your previous work\" names it, `edits` by part, a `fixes` row naming the failed entries it fixes for every part you change, and only the answer rows you change.\nRogo merges the edits onto your previous work and judges the whole result with the rules below. Every submit carries every edit: each is merged onto the same base.\n\nSubmit the design. THIS CALL is the deliverable — chat prose is discarded and no document you write by hand is read.\nThe gate checks the whole payload at once and lists every failing check in one rejection; fix all of them and call again once. What it holds you to:\n- `depth` is the triage verdict.\n- `mustCoverEcho`: one row per mustCover point in the triage verdict, carrying that point's `id` (C1, C2, …) and `where` — the design section that answers it. Rogo fills in the point's text.\n- `decisions`: only what you have not already recorded with record_design_decision — recorded decisions are merged in for you. An obligation a decision creates goes in that decision's own `derivedRequirements`; Rogo builds the design's registry from them.\n- `altitude` is 'high': this is the high-level design — components, areas, the interfaces between them, decisions, risks and the views. No files, symbols, schemas or mechanics: the detailed design carries them, file by file.\n- `interfaces`: one per interface between your components, ids I1, I2, … in order — `from` a component's key, `to` a component's key or 'external' (something outside the change), and what it `carries`: what flows across it, never its schema or a file. A route the request names is what its interface carries. An interface whose `from` or `to` names no component is reported to your reviewer.\n- `claims`: a statement about how existing code, configuration or docs behave today is written only as a claim — one each, ids `k1`, `k2`, …: its `kind`, the file it is about (`subject`), the `path:line` places that show it, and what it asserts (`expected`, in the kind's shape). The design cites a claim by id (`claim:k1`) and never states current behaviour on its own. The gate checks each claim against the code: one the code contradicts is refused with what is there; one it cannot check as stated is refused for you to restate or drop. A design that relies on nothing existing states none.\n- `alternatives` are the roads NOT taken — never the chosen approach; each carries `whyRejected`.\n- `components`: every one has its own `key` (P1, P2, … in the order listed) and a `kind` (its runtime role).\n- `highLevel`: required — the change's `profile`, a one-sentence `headline`, and 0–3 `views`. A view names components only by those keys, and must show something that changes.\n- `documentConformance.locator`: exactly one repo path (or one `path — test name` / one path:line), never two paths or a path plus a remark. An obligation marked `answered in the work` cites the design itself — `<CR docs folder>/design/design.md#<heading>` of the section that answers it — never existing code.\n- This repository has no code map: leave `areas` out.\n- `functionalAreas`: the change request's functional area list as this design leaves it — keep every entry of the incoming list (completing it) or drop it in `droppedFunctionalAreas` with why; list every functional area a component lands in. A new one (status 'new') names its `parent` when it sits inside an existing functional area, and `dir` for a folder of its own (or leave the folder to the detailed design); process labels and `coversSubfolders` belong to that folder, so they need a `dir`. An amendment (status 'amend') lists only what changes in `changes`. An entry no component lands in needs an `unusedReason`. The coder writes a new functional area into the map during development — never you.",
         "inputSchema": {
           "$schema": "http://json-schema.org/draft-07/schema#",
           "type": "object",
@@ -4197,6 +4415,224 @@
             }
           },
           "required": ["name"]
+        }
+      },
+      {
+        "name": "list_files",
+        "description": "The working tree's files, repository-relative, sorted, paged: all of them, or those at or under `prefix`, or those matching `glob`. Ignored files and build output are left out; one is listed when `prefix` is its own path.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "prefix": {
+              "description": "A directory or file, repository-relative: only paths at or under it. Absent: all.",
+              "type": "string",
+              "maxLength": 300
+            },
+            "glob": {
+              "description": "A glob over the repository-relative path, such as `**/*.spec.ts`; one without a `/` matches the file name in any directory (`*.md`).",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "search_files",
+        "description": "Search the working tree's files for a text: every line holding `query`, as path, line number and the line. `regex: true` reads `query` as a regular expression (no repeated group, no backreference); `ignoreCase` matches either case. Narrow it with `prefix` and `glob`. Ignored files and build output are not searched unless `prefix` is the file itself. One call reads a bounded number of files: `next` carries the search on.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "regex": {
+              "type": "boolean"
+            },
+            "ignoreCase": {
+              "type": "boolean"
+            },
+            "prefix": {
+              "description": "A directory or file, repository-relative: only paths at or under it. Absent: all.",
+              "type": "string",
+              "maxLength": 300
+            },
+            "glob": {
+              "description": "A glob over the repository-relative path, such as `**/*.spec.ts`; one without a `/` matches the file name in any directory (`*.md`).",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["query"]
+        }
+      },
+      {
+        "name": "spec_files",
+        "description": "The specs for a source path under the repository's spec patterns — beside it first, then anywhere in the tree — each with its test titles and their lines; a spec path gives its own titles. Also the patterns a spec path is held to (a deferred spec must match one).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          },
+          "required": ["path"]
+        }
+      },
+      {
+        "name": "verification_facts",
+        "description": "What Rogo runs to verify this work, and where: the commands the submit runs in your sandbox, the required scripts local verification runs on a managed lease after you, and every name that runs outside the developer — never yours to run or name as done.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "page": {
+              "description": "Only to read on: the `next` an earlier answer to the same input returned.",
+              "type": "string",
+              "maxLength": 20
+            }
+          }
+        }
+      },
+      {
+        "name": "check_environment",
+        "description": "What this sandbox has for checks: its platform, node_modules and the platform they were installed for, the tools on its PATH, the services it reaches, the limit each command is held to and how long one call waits — and the checks this repository offers by name (its gate stages, its preparation, its file commands). Runs nothing.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "run_check",
+        "description": "Have Rogo run one of the repository's checks in this worktree and read its result — you never compose a command. `check`: `completion` (the whole set the submit runs; a pass on an unchanged tree is reused by the submit), `typecheck` (after the repository's preparation; `package` for one workspace package folder), `prepare` (code generation and builds alone), `lint` (the whole repository, or `files`), `test`, `spec` (the spec `files` you name) or `stage` (one gate stage by `stage` name). A check that outlasts this call goes on in the background: it answers with an id for `check_status`, and edits through Rogo wait until it ends. A partial run (one spec, one package, some files) is information only.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "check": {
+              "type": "string",
+              "enum": ["completion", "typecheck", "prepare", "lint", "test", "spec", "stage"]
+            },
+            "files": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 300
+              }
+            },
+            "package": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "stage": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "required": ["check"]
+        }
+      },
+      {
+        "name": "check_status",
+        "description": "A check `run_check` started, by its id: waits for it to end within this call, then answers its state (running, passed, failed, skipped, unavailable, tree_changed, aborted) and result. Still running: call it again later — it waits on its own, so do not call it in a loop.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          },
+          "required": ["id"]
+        }
+      },
+      {
+        "name": "check_results",
+        "description": "Rogo's last check in this run as data, or one by `id` — the submit's own completion check included: each command passed, failed (its exit), timed out, not run or failed on the environment, its failing tests named and its output tail with colour codes stripped; `tree_changed` when the tree changed while it ran (reported, never reused).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            }
+          }
+        }
+      },
+      {
+        "name": "base_checks",
+        "description": "What the repository's checks found on this change request's base before any code was written (passed, red with each failing check, unavailable, running, not run) — and, for the last check you ran, which failing commands already failed on the base (the red is the base's) and which passed there (the red is the change's).",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        }
+      },
+      {
+        "name": "write_experiment",
+        "description": "Try something out. Writes one whole file in a workspace of your own — a checkout of the pinned commit, apart from the change request and its branch — either a new small test or a trial change to existing code. Put a test beside the code it tests and name it as the repository names its tests; then run it with `run_check` (`check: spec`, the file in `files`). What you wrote and each result are kept with your work. Nothing here is delivered as code. Waits while a check runs.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "content": {
+              "type": "string",
+              "maxLength": 200000
+            }
+          },
+          "required": ["path", "content"]
+        }
+      },
+      {
+        "name": "reset_experiment",
+        "description": "Put one file of your experiment workspace back as the pinned commit has it (`path`; a file you added is removed), or the whole workspace when you name none. What you wrote before and its results stay on record. Waits while a check runs.",
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            }
+          }
         }
       }
     ]

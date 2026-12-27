@@ -460,12 +460,13 @@ export interface IGitService {
   // worktree is found too (a merge resolution, merge-conflict-with-main 4.2).
   commitParents(repoId: string, sha: string): Promise<string[] | null>;
 
-  // The files changed between `from` and `to`. `to === null` means the
+  // The files changed between `from` and `to`; `crId === null` compares two commits in the bare
+  // clone, with no worktree. `to === null` means the
   // working tree — unioned with `git ls-files --others --exclude-standard`
   // as `A` rows, because `git diff` never shows an unstaged new file.
   changedFiles(
     repoId: string,
-    crId: string,
+    crId: string | null,
     from: string,
     to: string | null,
   ): Promise<ChangedFile[]>;
@@ -475,7 +476,7 @@ export interface IGitService {
   // `FILE_DIFF_LINE_CAP` lines with `truncated: true`.
   fileDiff(
     repoId: string,
-    crId: string,
+    crId: string | null,
     from: string,
     to: string | null,
     relPath: string,
@@ -638,8 +639,9 @@ export interface IGitService {
     paths: readonly ResolvedPath[],
   ): Promise<WorktreeMerge>;
   // Commits reachable from `to` and not from `from` (`from..to`): how many,
-  // and the newest `limit` of them, newest first. In the bare clone.
-  logRange(repoId: string, from: string, to: string, limit: number): Promise<CommitRange>;
+  // and the newest `limit` of them, newest first. In the bare clone. `from === null`: from the
+  // first commit.
+  logRange(repoId: string, from: string | null, to: string, limit: number): Promise<CommitRange>;
   // Whether `theirs` merges into `ours` cleanly, and the files that conflict
   // when it does not (`git merge-tree --write-tree`): no checkout is touched.
   mergeCheck(repoId: string, ours: string, theirs: string): Promise<MergeCheck>;

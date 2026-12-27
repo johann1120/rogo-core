@@ -34,6 +34,7 @@ export interface ProposedChangeRequestCardProps {
   readonly areaLabel: AreaLabelOf;
   readonly part: (anchor: string, title: string, body: ReactNode) => ReactNode;
   readonly plan: ProposalDraft['epicPlan'];
+  readonly needs?: ProposalDraft['needs'];
   readonly onDrop?: (key: string) => Promise<void>;
 }
 
@@ -45,6 +46,35 @@ function Facts({ items }: { readonly items: readonly string[] | undefined }) {
     <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
       {items.map((item, index) => (
         <li key={`${String(index)}-${item}`}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
+type DraftRequirement = NonNullable<DraftCr['requirements']>[number];
+
+export function Requirements({ items }: { readonly items: readonly DraftRequirement[] }) {
+  return (
+    <ul className="flex flex-col gap-3 text-sm">
+      {items.map((requirement) => (
+        <li key={requirement.id} className="flex flex-col gap-1">
+          <span className="flex items-center gap-2">
+            <b>{requirement.id}</b>
+            <span className="font-medium">{requirement.title}</span>
+            {requirement.derivedFrom !== undefined && (
+              <Pill className="bg-muted text-muted-foreground">from {requirement.derivedFrom}</Pill>
+            )}
+          </span>
+          {/* The analyst's list: its summary as the line, the rest folded. */}
+          <Brief items={requirement.statement} />
+          <ul className="flex flex-col gap-0.5 pl-5 text-muted-foreground">
+            {requirement.acceptanceCriteria.map((criterion) => (
+              <li key={criterion.id}>
+                <span className="font-mono text-xs">{criterion.id}</span> {criterion.criterion}
+              </li>
+            ))}
+          </ul>
+        </li>
       ))}
     </ul>
   );
@@ -67,30 +97,7 @@ export function ProposedChangeRequestDetails({
       {part(
         `${cr.key}.requirements`,
         'Requirements',
-        <ul className="flex flex-col gap-3 text-sm">
-          {(cr.requirements ?? []).map((requirement) => (
-            <li key={requirement.id} className="flex flex-col gap-1">
-              <span className="flex items-center gap-2">
-                <b>{requirement.id}</b>
-                <span className="font-medium">{requirement.title}</span>
-                {requirement.derivedFrom !== undefined && (
-                  <Pill className="bg-muted text-muted-foreground">
-                    from {requirement.derivedFrom}
-                  </Pill>
-                )}
-              </span>
-              {/* The analyst's list: its summary as the line, the rest folded. */}
-              <Brief items={requirement.statement} />
-              <ul className="flex flex-col gap-0.5 pl-5 text-muted-foreground">
-                {requirement.acceptanceCriteria.map((criterion) => (
-                  <li key={criterion.id}>
-                    <span className="font-mono text-xs">{criterion.id}</span> {criterion.criterion}
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>,
+        <Requirements items={cr.requirements ?? []} />,
       )}
       {part(
         `${cr.key}.scope`,
@@ -198,7 +205,11 @@ export function ProposedChangeRequestCard(props: ProposedChangeRequestCardProps)
 
   const body = (
     <div className="flex flex-col gap-1">
-      <ProposedChangeRequestDetails cr={cr} part={part} areaLabel={props.areaLabel} />
+      {props.needs === undefined ? (
+        <ProposedChangeRequestDetails cr={cr} part={part} areaLabel={props.areaLabel} />
+      ) : (
+        part(`${cr.key}.requirements`, 'What you need', <Requirements items={props.needs} />)
+      )}
       {props.onDrop !== undefined && (
         <div className="flex justify-end px-3">
           <Button

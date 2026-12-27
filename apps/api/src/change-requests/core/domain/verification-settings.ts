@@ -89,6 +89,8 @@ export interface RunCheckSettings {
   // `fixCommands` (model-step-tools 7.2): the commands that fix files in place — a formatter, a
   // linter's `--fix` — each run with the files after it as argv. Empty: none named.
   fixCommands: string[];
+  // The command that takes pictures of the screen named after it. Absent: the repository has none.
+  screenCommand?: string;
 }
 
 export function readRunCheckSettings(settings: Record<string, unknown>): RunCheckSettings {
@@ -99,6 +101,7 @@ export function readRunCheckSettings(settings: Record<string, unknown>): RunChec
     typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
   const lint = command(files['lint']);
   const spec = command(files['spec']);
+  const screen = command(verification['screenCommand']);
   return {
     prepare: Array.isArray(prepare)
       ? prepare.flatMap((entry) => {
@@ -113,6 +116,7 @@ export function readRunCheckSettings(settings: Record<string, unknown>): RunChec
           return named === undefined ? [] : [named];
         })
       : [],
+    ...(screen !== undefined && { screenCommand: screen }),
   };
 }
 

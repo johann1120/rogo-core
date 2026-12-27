@@ -410,7 +410,7 @@ describe('scope preparation and exact reviewer consumption', () => {
           { id: 'phase-2', phaseNumber: 2, commitSha: null },
         ]),
     } as never);
-    changedFiles = vi.fn((_repo: string, _cr: string, from: string, _to: string | null) =>
+    changedFiles = vi.fn((_repo: string, _cr: string | null, from: string, _to: string | null) =>
       Promise.resolve(
         (from === 'phase-1-commit'
           ? ['README.md', 'src/unreported.ts']

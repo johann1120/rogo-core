@@ -11,10 +11,16 @@ import type {
   Proposal,
   ProposalDraft,
 } from '@rogo/api-schemas';
-import { partState as partStateOf } from '@rogo/api-schemas';
+import { ownerApproves, partState as partStateOf } from '@rogo/api-schemas';
 import { countOf } from '@rogo/api-schemas/primitives';
 
-export { PROGRESS_STEPS, partOf, progressStep } from '@rogo/api-schemas';
+export {
+  changedForReview,
+  mustBeSubmittedAgain,
+  PROGRESS_STEPS,
+  partOf,
+  progressStep,
+} from '@rogo/api-schemas';
 
 // ── The waiting batch ───────────────────────────────────────────────────────
 
@@ -166,7 +172,7 @@ export function approveWords(
   repositoryName: (id: string) => string,
 ): ApproveWords {
   const crs = proposal.changeRequests;
-  const requirements = crs.reduce((n, cr) => n + cr.requirements.length, 0);
+  const requirements = crs.reduce((n, cr) => n + ownerApproves(proposal, cr).length, 0);
   const assumed = decisions.filter((d) => d.source === 'default').length;
   const first = crs[0];
   // An Epic's plan (several change requests are one: a Request, a Bug or Tech debt takes one)
@@ -257,9 +263,11 @@ export function coverage(
   const crs = proposal.changeRequests ?? [];
   return doneWhen.map((line) => {
     for (const cr of crs) {
-      const requirement = (cr.requirements ?? []).find((r) => r.derivedFrom === line.id);
+      const approved: readonly { id?: string | undefined; derivedFrom?: string | undefined }[] =
+        proposal.needs ?? cr.requirements ?? [];
+      const requirement = approved.find((r) => r.derivedFrom === line.id);
       if (requirement !== undefined)
-        return { ...line, by: `${cr.key} › ${requirement.id}`, out: null };
+        return { ...line, by: `${cr.key} › ${requirement.id ?? ''}`, out: null };
     }
     for (const cr of crs) {
       const out = (cr.scope?.out ?? []).find((entry) => entry.includes(line.id));

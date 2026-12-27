@@ -160,6 +160,13 @@ function attributionFields(
   };
 }
 
+/** What a run printed that its reader wants: each failed command's output, else the last one's. */
+export function outputOf(result: VerificationResult, outputChars = 4000): string {
+  const failed = result.checks.filter((check) => !check.ok);
+  const shown = failed.length > 0 ? failed : result.checks.slice(-1);
+  return tail(shown.map((check) => plainOutput(check.outputTail).trim()).join('\n'), outputChars);
+}
+
 function commandResultOf(check: VerificationCheck, outputChars: number): CheckCommandResult {
   const base = { name: check.name, command: check.command };
   if (check.reusedFrom !== undefined)

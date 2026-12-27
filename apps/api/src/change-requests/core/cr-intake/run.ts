@@ -36,6 +36,7 @@ import {
   getChangeRequestGateway,
 } from '../ports/ChangeRequestGateway.port.js';
 import type { DocumentSink } from '../ports/DocumentSink.port.js';
+import { getFeatureExperiments } from '../ports/FeatureExperiments.port.js';
 import { getProducedDocumentRepository } from '../ports/ProducedDocumentRepository.port.js';
 import type { FeatureRunContext } from '../structured-contract/index.js';
 import { intakeKindFor, intakeStrategy } from './kinds/registry.js';
@@ -103,6 +104,8 @@ export interface PreparedIntakeRun {
   workItem: WorkItemForIntake;
   root: string;
   dirs: string[];
+  // Where the pictures it takes are, outside `root`; none when it can take none.
+  pictureDirs: string[];
   context: FeatureRunContext;
   prompt: { system: string; first: string };
 }
@@ -234,10 +237,20 @@ async function prepareInFrame(
         : null,
   });
 
+  const documents = intakeSink(intake.id);
+  const stepFacts = await getFeatureExperiments().open(
+    intake.id,
+    documents,
+    checkouts.map(({ repositoryId, name, sha }) => ({ repositoryId, name, sha })),
+  );
+  // The pictures it takes lie outside its checkouts.
+  const pictureDirs =
+    stepFacts.screens === undefined ? [] : [await getFeatureExperiments().folderOf(intake.id)];
   const context: FeatureRunContext = {
     owner: intakeOwner(intake),
-    workspace: { cwd: root, readOnlyDirs: dirs.map((dir) => dir.path) },
-    documents: intakeSink(intake.id),
+    workspace: { cwd: root, readOnlyDirs: [...dirs.map((dir) => dir.path), ...pictureDirs] },
+    documents,
+    stepFacts,
     stepKey: `intake-${String(intake.number)}`,
     activityType: CR_INTAKE_ACTIVITY,
     agentId,
@@ -250,7 +263,7 @@ async function prepareInFrame(
     },
     priorOutputs: {},
   };
-  return { workItem, root, dirs: dirs.map((dir) => dir.path), context, prompt };
+  return { workItem, root, dirs: dirs.map((dir) => dir.path), pictureDirs, context, prompt };
 }
 
 // The owner's shape, for a work item that takes one change request (3.3): an Epic's intake and a

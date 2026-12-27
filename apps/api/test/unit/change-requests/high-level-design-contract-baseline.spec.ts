@@ -163,7 +163,7 @@ describe('the advertised submit_proposal schema', () => {
   it('the contract advertises from a schema with no $ref, of this size', () => {
     expect(measure(proposalSchema)).toMatchInlineSnapshot(`
       {
-        "bytes": 41001,
+        "bytes": 44729,
         "hasRef": false,
       }
     `);

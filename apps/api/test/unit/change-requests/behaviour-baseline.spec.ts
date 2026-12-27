@@ -353,6 +353,7 @@ function readsOf(factory: typeof UNREAD_RUN_READS) {
     doneMeansFacts: reads.doneMeansFacts,
     phaseSteps: reads.phaseSteps,
     checks: reads.checks,
+    ...(reads.experiments !== undefined && { experiments: reads.experiments }),
     phaseChanges: reads.phaseChanges,
     phaseFileDiff: reads.phaseFileDiff,
     seams: reads.seams,

@@ -8,6 +8,28 @@ import { getChangeRequestService } from '../ports/ChangeRequestService.port.js';
 import { intakeIdOfMetadata } from '../timing/intake-timing.js';
 
 export type ReviewFiles = Required<Pick<GitRunFacts, 'readWorking' | 'listWorking'>>;
+
+const REPOSITORIES_FOLDER = '_repositories';
+
+export interface PinnedRepository {
+  readonly repositoryId: string;
+  readonly sha: string;
+  readonly folder: string;
+}
+
+export function isPinnedPath(path: string): boolean {
+  return path.startsWith(`${REPOSITORIES_FOLDER}/`);
+}
+
+export function pinnedPathOf(folder: string, file: string): string {
+  return `${REPOSITORIES_FOLDER}/${folder}/${file}`;
+}
+
+export function pinnedPartsOf(path: string): { folder: string; file: string } | null {
+  const [top, folder, ...rest] = path.split('/');
+  if (top !== REPOSITORIES_FOLDER || !folder || rest.length === 0) return null;
+  return { folder, file: rest.join('/') };
+}
 type ReviewPins = (
   intakeId: string,
   cr: ChangeRequest,
@@ -17,6 +39,28 @@ let pinsOf: ReviewPins | undefined;
 
 export function registerReviewPins(reader?: ReviewPins): void {
   pinsOf = reader;
+}
+
+interface IntakePins {
+  changeRequests(
+    intakeId: string,
+  ): Promise<readonly { changeRequestId: string | null; repositoryId: string }[]>;
+  get(intakeId: string): Promise<{ pinned?: Readonly<Record<string, string>> | null } | null>;
+}
+
+export function intakePinsReader(storeOf: () => IntakePins): ReviewPins {
+  return async (intakeId, cr) => {
+    const store = storeOf();
+    const created = await store.changeRequests(intakeId);
+    if (
+      !created.some(
+        (entry) => entry.changeRequestId === cr.id && entry.repositoryId === cr.repositoryId,
+      )
+    )
+      return {};
+    const intake = await store.get(intakeId);
+    return intake?.pinned ?? {};
+  };
 }
 
 export async function reviewPinsFor(cr: ChangeRequest): Promise<Readonly<Record<string, string>>> {
@@ -45,10 +89,12 @@ export async function reviewPinsFor(cr: ChangeRequest): Promise<Readonly<Record<
   return Object.fromEntries(pins);
 }
 
-async function pinnedFiles(cr: ChangeRequest) {
-  const files = new Map<string, () => Promise<string | null>>();
+export async function pinnedRepositoriesOf(
+  cr: ChangeRequest,
+): Promise<readonly PinnedRepository[]> {
   const pins = await reviewPinsFor(cr);
   const used = new Set<string>();
+  const pinned: PinnedRepository[] = [];
   for (const [id, sha] of Object.entries(pins)) {
     if (id === cr.repositoryId) continue;
     const repo = await getRepositoryService().findById(id);
@@ -56,9 +102,17 @@ async function pinnedFiles(cr: ChangeRequest) {
     const name = repo.name.replaceAll('/', '-');
     const folder = used.has(name) || !name || name === '.' || name === '..' ? id : name;
     used.add(folder);
-    const git = getGitService();
-    for (const file of await git.listFilesAtSha(id, sha, '')) {
-      files.set(`_repositories/${folder}/${file}`, () => git.readFileAtSha(id, sha, file));
+    pinned.push({ repositoryId: id, sha, folder });
+  }
+  return pinned;
+}
+
+async function pinnedFiles(cr: ChangeRequest) {
+  const files = new Map<string, () => Promise<string | null>>();
+  const git = getGitService();
+  for (const { repositoryId, sha, folder } of await pinnedRepositoriesOf(cr)) {
+    for (const file of await git.listFilesAtSha(repositoryId, sha, '')) {
+      files.set(pinnedPathOf(folder, file), () => git.readFileAtSha(repositoryId, sha, file));
     }
   }
   return files;
@@ -92,7 +146,7 @@ export function reviewFilesOf(
       return [...local, ...siblings.keys()].toSorted((a, b) => a.localeCompare(b));
     },
     readWorking: async (path) => {
-      if (path.startsWith('_repositories/')) return read(path);
+      if (isPinnedPath(path)) return read(path);
       return working.readWorking(path);
     },
   };

@@ -49,18 +49,26 @@ import {
   buildSolutionDesignTools,
   SOLUTION_DESIGN_CONTRACT_ID,
 } from '../../../src/change-requests/core/activities/solution-design/tools.js';
+import { FakeAskJudge } from '../../../src/change-requests/core/ports/__fakes__/FakeAskJudge.js';
 import {
   getArtifactPersister,
   registerArtifactPersister,
   resetArtifactPersister,
 } from '../../../src/change-requests/core/ports/ArtifactPersister.port.js';
-import type { ContractScenario } from '../../../src/change-requests/core/structured-contract/index.js';
+import type {
+  ActivityHost,
+  ContractScenario,
+} from '../../../src/change-requests/core/structured-contract/index.js';
 import {
   createEngine,
   createFinalizeHost,
   gateSubmit,
   outputSchemaSection,
 } from '../../../src/change-requests/core/structured-contract/index.js';
+import {
+  emptyValidationRecord,
+  withReadyQuestions,
+} from '../../../src/change-requests/core/structured-contract/validation-record.js';
 import { compileAreaIndexFromFiles } from '../../../src/governance/core/code-map-driven-governance/area-map.js';
 import {
   registerCoChangeIndex,
@@ -82,6 +90,7 @@ import {
 } from '../../../src/shared/core/ports/__fakes__/store.js';
 import { listingOf } from '../../_helpers/citation-fixtures.js';
 import { specRunTools } from '../../_helpers/run-tools.js';
+import { TestPersonAsks } from '../../_helpers/store-asks.js';
 import { TestStepComments } from '../../_helpers/store-records.js';
 
 // ── fixtures ───────────────────────────────────────────────────────────────
@@ -2951,6 +2960,19 @@ describe('null payloads', () => {
 // verification written — the detailed design carries them. A design without `altitude` is a whole
 // design from before the split, judged as before.
 
+const CLEAR_QUESTION = {
+  kind: 'question',
+  id: 'q1',
+  question: 'Does Clear ask first?',
+  why: 'Customers see it.',
+  affects: ['design.clear'],
+  context: 'The request does not say.',
+  options: [
+    { id: 'a', label: 'At once', detail: '', recommended: true, reason: 'Fewer steps' },
+    { id: 'b', label: 'It asks', detail: '' },
+  ],
+};
+
 function highLevelPayload(over: Record<string, unknown> = {}): SubmitDesignInput {
   const components = (BASE_FULL['components'] as Record<string, unknown>[]).map((entry) =>
     Object.fromEntries(Object.entries(entry).filter(([key]) => key !== 'citations')),
@@ -3031,6 +3053,117 @@ describe('the high-level design', () => {
     expect(traceability).toContain(
       '## Verification\n\nIn the detailed design (`detailed-design.md#Verification`).',
     );
+  });
+
+  it('can ask the owner after its design is accepted, until it answered the finish check', async () => {
+    const worktree = await mkdtemp(path.join(tmpdir(), 'rogo-high-level-'));
+    const store = createInMemoryStore();
+    store.activityRecords.set('rec-1', {
+      id: 'rec-1',
+      changeRequestId: 'cr-1',
+      phaseId: null,
+      activityType: 'solution_architect',
+      agentId: null,
+      status: 'running',
+      attemptNumber: 1,
+      maxAttempts: 3,
+      inputData: null,
+      outputData: null,
+      errorMessage: null,
+      correlationId: 'corr-1',
+      startedAt: new Date(),
+      completedAt: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    registerDecisionMemory(new FakeDecisionMemory());
+    registerCoChangeIndex(new FakeCoChangeIndex());
+    try {
+      const engine = createEngine({
+        ...specRunTools(),
+        persister: new FakeArtifactPersister(store),
+        comments: new TestStepComments(store),
+        audit: new FakeAuditEmitter(),
+        personAsks: { store: new TestPersonAsks(store), judge: new FakeAskJudge() },
+      });
+      const triage = {
+        depth: 'full',
+        payload: {
+          mustCover: [MUST_COVER_POINT],
+          requiredAnalyses: [{ kind: 'failure_modes' }],
+        },
+      };
+      const design = highLevelPayload();
+      const results: unknown[] = [];
+      const host: ActivityHost = {
+        personAsk: 'end_attempt',
+        obtainSubmission: async ({ session }) => {
+          const { state } = session;
+          if (!(state instanceof DesignSessionState)) throw new Error('not the design state');
+          const call = async () => {
+            const tool = session.sessionTools.tools.find((entry) => entry.name === 'ask_person');
+            try {
+              results.push(
+                await tool?.handler(
+                  { items: [CLEAR_QUESTION] },
+                  {
+                    callId: 'call-1',
+                    emitEvent: vi.fn(),
+                    awaitOwnerAnswer: () => Promise.reject(new Error('no owner')),
+                  },
+                ),
+              );
+            } catch (error) {
+              results.push(error instanceof Error ? error.message : error);
+            }
+          };
+          state.recordSubmission(design);
+          await call();
+          const record = state.validationRecord() ?? emptyValidationRecord('rec-1');
+          state.recordValidationRecord(
+            withReadyQuestions(record, [{ ref: 'risk:RISK-1' }], '2026-10-18T00:00:00.000Z'),
+          );
+          state.recordSubmission({ ...design, readyCheck: [] });
+          await call();
+          state.recordSubmission(design);
+          await call();
+          return { payload: undefined, degraded: false, reason: 'asked' };
+        },
+      };
+      await engine.runActivity(
+        { contract: solutionDesignContract, activityRole: 'designer' },
+        host,
+        {
+          activityRecordId: 'rec-1',
+          changeRequestId: 'cr-1',
+          phaseId: null,
+          planPhaseId: null,
+          activityType: 'solution_architect',
+          crNumber: 1,
+          crSlug: 'x',
+          crTitle: 'X',
+          worktreePath: worktree,
+          crDocsDir: `${worktree}/_rogo/change-requests/CR-1-x`,
+          stepKey: 'step/cycle-1',
+          priorOutputs: {
+            design_triage: triage,
+            request_intake: { submitted: { requirements: [{ id: 'R1' }, { id: 'R2' }] } },
+          },
+          stepParameters: { cycle: 1 },
+          documents: null,
+          today: '2026-10-18',
+          agentId: 'agent-person',
+          askPerson: { maxPerStep: 3, askedSoFar: 0, priorItems: [], judgeDeadlineMs: 1000 },
+        },
+      );
+      expect(results[0]).toContain('Your submission was accepted');
+      expect(results[1]).toContain('Your submission was accepted');
+      expect(results[2]).toMatchObject({ asked: true });
+    } finally {
+      resetDecisionMemory();
+      resetCoChangeIndex();
+      await rm(worktree, { recursive: true, force: true });
+    }
   });
 
   it('runs through the finalize host as a person’s `result.json`, unnormalised', async () => {

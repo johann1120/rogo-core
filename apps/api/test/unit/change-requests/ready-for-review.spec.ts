@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { registerActivityContracts } from '../../../src/change-requests/core/activities/index.js';
 import { NO_SUBMITS } from '../../../src/change-requests/core/domain/submit-evidence.js';
 import { statesClaims } from '../../../src/change-requests/core/structured-contract/completion/claim-verifier-check.js';
+import { stepQuestionsOpen } from '../../../src/change-requests/core/structured-contract/completion/ready-for-review.js';
 import { SELF_REVIEW_CHECK_ID } from '../../../src/change-requests/core/structured-contract/completion/self-review.js';
 import {
   activityCompletionChecks,
@@ -1177,6 +1178,136 @@ describe('the turn asks structural questions only — truth is answered apart (4
 });
 
 const releasePlanner = (): StructuredContract => contractFor('release_planner');
+
+const ask = (activityType: string, payload: unknown, over: Partial<CompletionContext> = {}) =>
+  readyForReviewCheckOf(contractFor(activityType))?.check(ctx(activityType, payload, over));
+
+describe('the architect is asked about its risks and guesses', () => {
+  const design = {
+    ...DOER_PAYLOAD,
+    risks: [{ id: 'RK1', risk: 'The list is lost after Close' }],
+    assumptions: {
+      none: false,
+      items: [
+        { assumption: 'Clear can be spoken', insteadOfAsking: 'Can Clear be spoken?' },
+        { assumption: 'The host stays on one version' },
+      ],
+    },
+  };
+
+  const asking = {
+    run: { canAskPerson: true, stepParameters: { assuranceLevel: 2 }, priorOutputs: {} },
+  };
+
+  it('asks one question per risk and one per guess, before everything else', () => {
+    const finding = ask('solution_architect', design, asking);
+    const message = finding?.message ?? '';
+    expect(finding?.issued?.slice(0, 2)).toEqual([
+      { ref: 'risk:RK1', subject: 'The list is lost after Close' },
+      { ref: 'guess:1', subject: 'Can Clear be spoken?' },
+    ]);
+    expect(message).toContain('What did you try, and what happened?');
+    expect(message).toContain('If customers would see something wrong, change the design');
+    expect(message).toContain('ask the owner now with `ask_person`');
+    expect(message).not.toContain('guess:2');
+    expect(message.indexOf('risk:RK1')).toBeLessThan(
+      message.indexOf('checklists.side-effects#1`:'),
+    );
+  });
+
+  it('keeps the risk or guess with the issued question, and no subject on any other', () => {
+    const issued = ask('solution_architect', design)?.issued ?? [];
+    const own = issued.filter(({ ref }) => ref.startsWith('risk:') || ref.startsWith('guess:'));
+    expect(own.map(({ subject }) => subject)).toEqual([
+      'The list is lost after Close',
+      'Can Clear be spoken?',
+    ]);
+    expect(issued.length).toBeGreaterThan(own.length);
+    for (const question of issued.filter((one) => !own.includes(one))) {
+      expect(question).not.toHaveProperty('subject');
+    }
+  });
+
+  it('cuts a long subject to 200 characters on one line', () => {
+    const long = `A risk\nover two lines ${'x'.repeat(300)}`;
+    const [risk] = ask('solution_architect', { ...design, risks: [{ id: 'RK1', risk: long }] })
+      ?.issued ?? [undefined];
+    expect(risk?.subject).toHaveLength(200);
+    expect(risk?.subject).not.toContain('\n');
+  });
+
+  it('a reworded risk and a reordered guess are issued under the same ref with their new subject', () => {
+    const reworded = {
+      ...design,
+      risks: [{ id: 'RK1', risk: 'The list is kept after Close' }],
+      assumptions: {
+        none: false,
+        items: [
+          { assumption: 'Sorting stays', insteadOfAsking: 'Does the sort order stay?' },
+          { assumption: 'Clear can be spoken', insteadOfAsking: 'Can Clear be spoken?' },
+        ],
+      },
+    };
+    const issued = ask('solution_architect', reworded)?.issued ?? [];
+    expect(issued.slice(0, 3)).toEqual([
+      { ref: 'risk:RK1', subject: 'The list is kept after Close' },
+      { ref: 'guess:1', subject: 'Does the sort order stay?' },
+      { ref: 'guess:2', subject: 'Can Clear be spoken?' },
+    ]);
+  });
+
+  it('tells a seat that cannot ask to keep the question in its delivery, never to call ask_person', () => {
+    for (const run of [
+      { stepParameters: { assuranceLevel: 2 }, priorOutputs: {} },
+      { canAskPerson: false, stepParameters: { assuranceLevel: 2 }, priorOutputs: {} },
+    ]) {
+      const finding = ask('solution_architect', design, { run });
+      const message = finding?.message ?? '';
+      const own = message
+        .split('\n')
+        .filter((line) => line.startsWith('- `risk:') || line.startsWith('- `guess:'));
+      expect(own).toHaveLength(2);
+      for (const line of own) {
+        expect(line).not.toContain('ask_person');
+        expect(line).toContain('You cannot ask the owner from this seat');
+        expect(line).toContain('`insteadOfAsking`');
+        expect(line).toContain('the consolidator');
+      }
+      expect(own[0]).toContain('What did you try, and what happened?');
+      expect(own[0]).toContain('change the design; do not accept it yourself');
+      expect(finding?.issued?.slice(0, 2)).toEqual([
+        { ref: 'risk:RK1', subject: 'The list is lost after Close' },
+        { ref: 'guess:1', subject: 'Can Clear be spoken?' },
+      ]);
+    }
+  });
+
+  it('asks every one of them, past the cap on the rest', () => {
+    const risks = Array.from({ length: 35 }, (_, at) => ({ id: `RK${String(at)}`, risk: 'r' }));
+    const issued = ask('solution_architect', { ...design, risks })?.issued ?? [];
+    expect(issued.filter(({ ref }) => ref.startsWith('risk:'))).toHaveLength(35);
+  });
+
+  it('asks no other step', () => {
+    for (const type of ['release_planner', 'detailed_design']) {
+      const refs = (ask(type, design)?.issued ?? []).map(({ ref }) => ref);
+      expect(refs.some((ref) => ref.startsWith('risk:') || ref.startsWith('guess:'))).toBe(false);
+    }
+  });
+
+  it('stays open from the turn until the submission answers it', () => {
+    const contract = contractFor('solution_architect');
+    const issued = withReadyQuestions(
+      emptyValidationRecord('rec-1'),
+      ask('solution_architect', design)?.issued ?? [],
+      '2026-01-01T00:00:00.000Z',
+    ).readyCheck;
+    expect(stepQuestionsOpen(contract, design, [])).toBe(false);
+    expect(stepQuestionsOpen(contract, design, issued)).toBe(true);
+    expect(stepQuestionsOpen(contract, { ...design, readyCheck: [] }, issued)).toBe(false);
+    expect(stepQuestionsOpen(contractFor('release_planner'), design, issued)).toBe(false);
+  });
+});
 
 describe('once per run, after the first accepted submit, never beside `submit-called`', () => {
   const contract = releasePlanner;

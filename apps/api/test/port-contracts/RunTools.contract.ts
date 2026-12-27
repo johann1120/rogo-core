@@ -78,6 +78,12 @@ export function describeRunToolsContract(
       );
     });
 
+    it('leaves an optional entry out where the run lacks its fact', () => {
+      const optional = ENTRIES.map((entry) => ({ ...entry, optional: true as const }));
+      const bound = make(optional).bind(['where', 'which'], { worktreePath: '/w' });
+      expect(bound.map((tool) => tool.name)).toEqual(['where']);
+    });
+
     it('refuses a name it does not hold, and a name given twice', () => {
       expect(() => make(ENTRIES).bind(['nope'], {})).toThrow(/run tool "nope" is not registered/u);
       expect(() => make(ENTRIES).bind(['where', 'where'], { worktreePath: '/w' })).toThrow(

@@ -33,6 +33,7 @@ import type {
 import { buildSubmitTool } from '../structured-contract/build-config.js';
 import type { ContractSessionConfig, FeatureToolsInput } from '../structured-contract/index.js';
 import { DraftState } from '../structured-contract/index.js';
+import { withNeeds } from './needs.js';
 import { getIntakeStore, type IIntakeStore } from './ports/IntakeStore.port.js';
 import { changedParts } from './proposal-diff.js';
 import { judgeQuestions } from './question-judge.js';
@@ -147,7 +148,7 @@ function askOwnerTool(
   return {
     name: ASK_OWNER,
     description:
-      'Ask the product owner what only they can settle, in plain product words: one batch of as few questions as needed (at most 5; none is normal), each with why it matters, what it affects, and 2–4 options with one recommended and its reason. Never anything technical (files, functions, data, APIs, libraries, architecture, code paths) and never the shape (Request or Epic, how many change requests): decide those yourself and record them as decisions. Waits for the answers.',
+      'Ask the product owner what only they can settle, in plain product words: one batch of as few questions as needed (at most 5), each with why it matters, what it affects, and 2–4 options with one recommended and its reason. Never anything technical (files, functions, data, APIs, libraries, architecture, code paths): leave technical choices to the architect. Never the shape (Request or Epic, how many change requests): decide that yourself and record it as a decision. Waits for the answers.',
     inputSchema: askIntakeOwnerSchema.shape,
     handler: async (raw, ctx) => {
       const parsed = askIntakeOwnerSchema.safeParse(raw);
@@ -420,8 +421,9 @@ function submitProposalTool(
     ...base,
     handler: async (raw, ctx) => {
       const result = await base.handler(raw, ctx);
-      const proposal = state.submitted();
-      if (proposal === undefined) return result;
+      const accepted = state.submitted();
+      if (accepted === undefined) return result;
+      const proposal = await withNeeds(intakeId, accepted, { canned: false });
       const previous = await store().latestProposal(intakeId);
       const changed = changedParts(previous?.proposal, proposal);
       const consumedRevision = consumedRevisionOf(input);

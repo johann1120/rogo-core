@@ -27,6 +27,7 @@ type Constraint = SubmitAssessmentInput['constraints'][number];
 // Only reached when neither the form nor the change request says: the gate
 // asks every change request of a kind whose form does not settle it to say.
 const UNSTATED_KIND: RequestKind = 'change';
+const AREA_REASON = 'Where intake expects the work. The design decides.';
 
 // Kept out of `primitives`' `truncate` on purpose (_plans/one-citation-reader-and-shared-helpers.md
 // 5.1): it writes the stored decision fields below, whose bytes a Phase 0 row pins
@@ -122,6 +123,7 @@ export function toIntakeResult(input: {
   workItem: WorkItemForIntake;
   // For the verdict's reason: "Shaped by intake 1 of RQ-22".
   intake: { number: number; workItemRef: string };
+  ownerDecisions?: RecordDecisionInput[];
 }): SubmitAssessmentInput {
   const { proposal, key, workItem, intake } = input;
   const cr = proposal.changeRequests.find((candidate) => candidate.key === key);
@@ -132,6 +134,27 @@ export function toIntakeResult(input: {
   }
   const plan = proposal.epicPlan;
   const epicRef = workItem.displayNumber;
+  const { needs } = proposal;
+  if (needs !== undefined) {
+    return {
+      request: {
+        restated: [workItem.title],
+        kind: kind.crKind(workItem) ?? cr.kind ?? UNSTATED_KIND,
+      },
+      verdict: {
+        outcome: 'proceed',
+        reason: [`Shaped by intake ${String(intake.number)} of ${intake.workItemRef}.`],
+      },
+      requirements: needs,
+      smells: [],
+      decisions: input.ownerDecisions ?? [],
+      scope: { in: needs.map((need) => clip(need.title, 200)), out: [] },
+      areas: cr.areas.map((area) => ({ ...area, reason: AREA_REASON })),
+      constraints: [],
+      openQuestions: [],
+      handover: 'needs',
+    };
+  }
   return {
     // The kind the form settled wins over the change request's own reading.
     request: {

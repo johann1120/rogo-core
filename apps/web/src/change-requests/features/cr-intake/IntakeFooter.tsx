@@ -21,6 +21,7 @@ import { Kbd } from '@/shared/components/ui/kbd';
 import {
   type ApproveWords,
   approveWords,
+  mustBeSubmittedAgain,
   ownerShapeOf,
   runWords,
   shapeWords,
@@ -121,6 +122,38 @@ function Approve({
         </span>
       ))}
     </span>
+  );
+}
+
+const SUBMIT_AGAIN = 'Submit the proposal again.';
+
+// A version from before the owner's needs were written: it cannot be approved as it is.
+function SubmitAgainBar(props: IntakeFooterProps) {
+  return (
+    <Bar>
+      <span className="flex-1" data-testid="intake-submit-again">
+        This version must be submitted again: it does not say what you need, so it cannot be
+        approved.
+      </span>
+      {errorLine(props.error)}
+      <SubmitAgainButton {...props} />
+    </Bar>
+  );
+}
+
+function SubmitAgainButton({ busy, actions }: Pick<IntakeFooterProps, 'busy' | 'actions'>) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={busy}
+      onClick={() => {
+        void actions.tellAnalyst(SUBMIT_AGAIN);
+      }}
+    >
+      Have the analyst submit it again
+    </Button>
   );
 }
 
@@ -458,6 +491,7 @@ export function IntakeFooter(props: IntakeFooterProps) {
 
   switch (proposal.verdict.outcome) {
     case 'proceed': {
+      if (mustBeSubmittedAgain(detail.intake, proposal)) return <SubmitAgainBar {...props} />;
       return (
         <Bar>
           {offers(props, 'approve') ? (
@@ -610,6 +644,7 @@ function verdictPrimary(props: IntakeFooterProps, proposal: Proposal) {
   const { actions, workItemRef } = props;
   switch (proposal.verdict.outcome) {
     case 'proceed': {
+      if (mustBeSubmittedAgain(props.detail.intake, proposal)) return null;
       return (
         <ApproveButton
           label={approveWords(proposal, props.detail.decisions, props.repositoryName).label}

@@ -35,6 +35,55 @@ export function partOf(path: string): string {
   return path;
 }
 
+const REQUIREMENTS_PART = /^C\d+\.requirements$/;
+
+export function ownerApproves<R>(
+  proposal: { readonly needs?: readonly R[] | undefined },
+  cr: { readonly requirements?: readonly R[] | undefined },
+): readonly R[] {
+  return proposal.needs ?? cr.requirements ?? [];
+}
+
+export function needsAreDue(
+  intake: { readonly kind: string; readonly purpose: string },
+  proposal: {
+    readonly verdict?: { readonly outcome?: string | undefined } | undefined;
+    readonly epicPlan?: unknown;
+    readonly changeRequests?: readonly unknown[] | undefined;
+  },
+): boolean {
+  return (
+    intake.kind !== 'epic' &&
+    intake.purpose === 'shape' &&
+    proposal.verdict?.outcome === 'proceed' &&
+    proposal.epicPlan === undefined &&
+    proposal.changeRequests?.length === 1
+  );
+}
+
+export function mustBeSubmittedAgain(
+  intake: { readonly kind: string; readonly purpose: string },
+  proposal: Parameters<typeof needsAreDue>[1] & { readonly needs?: unknown },
+): boolean {
+  return needsAreDue(intake, proposal) && proposal.needs === undefined;
+}
+
+export function changedForReview(
+  changed: readonly string[],
+  proposal: {
+    readonly needs?: readonly unknown[] | undefined;
+    readonly changeRequests?: readonly { readonly key: string }[] | undefined;
+  },
+): string[] {
+  const keys = (proposal.changeRequests ?? []).map((cr) => cr.key);
+  const marked = changed.flatMap((path) => {
+    if (path === 'needs') return keys.map((key) => `${key}.requirements`);
+    if (proposal.needs !== undefined && REQUIREMENTS_PART.test(partOf(path))) return [];
+    return [path];
+  });
+  return [...new Set(marked)];
+}
+
 export type PartChangedBy =
   | { type: 'answer'; questionId: string }
   | { type: 'comment' }

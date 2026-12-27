@@ -124,6 +124,8 @@ export interface VerifyOptions {
   // file. Told, never sniffed out of the worktree path. Omitted: the commands
   // run with the base environment alone.
   changeRequestId?: string;
+  // The repository whose env file a run with no change request takes.
+  repositoryId?: string;
   // Leave the worktree as the run found it: whatever the commands wrote that
   // git can see — a file they created, a committed file they changed, an
   // uncommitted change they touched again — is put back and listed in

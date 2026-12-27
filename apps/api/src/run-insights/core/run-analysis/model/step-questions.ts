@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import type { Logger } from 'pino';
 import { Viewer } from '../../../../shared/core/domain/access-scope.js';
 import type {
+  FeatureRunQuestion,
   RunQuestions,
   StepRunAnswer,
   StepRunQuestion,
@@ -42,7 +43,21 @@ export interface StepRunQuestionsDeps {
 export class StepRunQuestions implements RunQuestions {
   constructor(private readonly deps: StepRunQuestionsDeps) {}
 
-  async ask(q: StepRunQuestion): Promise<StepRunAnswer> {
+  async ask(q: StepRunQuestion | FeatureRunQuestion): Promise<StepRunAnswer> {
+    if ('feature' in q) {
+      const { customerId } = q;
+      const found = await this.deps.catalog.find({
+        customerId,
+        kind: 'final',
+        limit: REPOSITORY_RECORDS,
+      });
+      if (found.length === 0) return refused('no change request here has a finished run yet');
+      return await this.askOver(q.question, found, {
+        kind: 'service',
+        name: q.feature,
+        customerId,
+      });
+    }
     const repositoryId = await this.deps.repositoryOf(q.changeRequestId, ROGO);
     if (repositoryId === null) return refused(`no change request ${q.changeRequestId}`);
     const customerId = await this.deps.customerOf(repositoryId);
@@ -55,7 +70,19 @@ export class StepRunQuestions implements RunQuestions {
           : 'this repository has no finished run on record yet',
       );
     }
-    const asker: Asker = { kind: 'step', activityRecordId: q.activityRecordId, customerId };
+    return await this.askOver(q.question, records, {
+      kind: 'step',
+      activityRecordId: q.activityRecordId,
+      customerId,
+    });
+  }
+
+  private async askOver(
+    question: string,
+    records: readonly RecordSummary[],
+    asker: Asker & { customerId: string },
+  ): Promise<StepRunAnswer> {
+    const { customerId } = asker;
     const recordIds = records.map((r) => r.id);
     const analysis = await this.deps.analyses.create({
       id: (this.deps.newId ?? randomUUID)(),
@@ -68,7 +95,7 @@ export class StepRunQuestions implements RunQuestions {
       analyst: 'model',
       checks: null,
       kind: RUN_QUESTION_KIND,
-      question: q.question,
+      question,
       state: 'queued',
     });
     return this.answer(analysis.id);

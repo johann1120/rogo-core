@@ -34,6 +34,23 @@ const idsSchema = z.array(z.string());
 
 const designerDelivered = { renderedDocuments: renderedDocumentsSchema, size: deliverySizeSchema };
 
+export const experimentSchema = z.looseObject({
+  path: z.string(),
+  content: z.string(),
+  diff: z.string().optional(),
+  at: z.string(),
+  results: z.array(
+    z.looseObject({
+      check: z.string(),
+      state: z.string(),
+      output: z.string().optional(),
+      at: z.string(),
+    }),
+  ),
+});
+export type Experiment = z.infer<typeof experimentSchema>;
+export const experimentsPartSchema = z.array(experimentSchema);
+
 /** The architect (`solution_architect`): the areas it proposes and how much of it is unmapped. */
 export const SOLUTION_DESIGN_DELIVERY = defineDeliveryExtension({
   contractIds: ['solution_design@1'],
@@ -41,6 +58,7 @@ export const SOLUTION_DESIGN_DELIVERY = defineDeliveryExtension({
   parts: {
     proposedAreas: { schema: idsSchema, empty: [] },
     unmappedComponents: { schema: z.number().int().min(0) },
+    experiments: { schema: experimentsPartSchema },
   },
   delivered: designerDelivered,
   flatOrder: [
@@ -52,6 +70,7 @@ export const SOLUTION_DESIGN_DELIVERY = defineDeliveryExtension({
     'unmappedComponents',
     'renderedDocuments',
     'size',
+    'experiments',
   ],
 });
 

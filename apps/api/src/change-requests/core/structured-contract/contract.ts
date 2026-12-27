@@ -25,6 +25,7 @@ import type {
   CompletionPart,
   CrFunctionalAreaEntry,
   DroppedFunctionalArea,
+  Experiment,
   SavedCompletionView,
   SubmitRejection,
 } from '@rogo/api-schemas';
@@ -50,6 +51,7 @@ import type {
 import type { ReviseBase } from '../review-protocol/revise-base.js';
 import type { BudgetContinuationState } from './budget-continuation-state.js';
 import type { AsyncCompletionCheck, CompletionCheck } from './completion/completion-check.js';
+import type { StepReadyQuestion, StepSeat } from './completion/step-questions.js';
 import type { GateFinding } from './gate-findings.js';
 import type { AnswersObligations, AttestsObligations } from './obligations.js';
 import type { ConsolidateMode, PanelItemRank } from './panel/consolidate-mode.js';
@@ -119,6 +121,8 @@ export interface RenderContext {
   // files a decision-recording activity writes — need one, and a renderer
   // that read the clock itself would stop being a pure function.
   today: string;
+  // What the run tried in its experiment workspace so far; absent on a run that has none.
+  experiments?: () => readonly Experiment[];
 }
 
 export interface ContractToolsInput {
@@ -627,11 +631,15 @@ export interface StructuredContract<TPayload = unknown, TGateCtx = unknown>
   // audit (`review.ready_check@2`) shows it rarely catches what the reviewer would. Absent: on
   // wherever the capabilities are.
   readyForReview?: false;
+  readyQuestionsOf?(payload: TPayload, seat: StepSeat): readonly StepReadyQuestion[];
   selfReview?: import('./completion/self-review.js').SelfReview;
   // True on a contract whose step may ask the Run Analysis Service about earlier runs
   // (`ask_about_runs`, run-analysis-service 8.2). Declared like `attestsObligations`; the engine adds
   // the tool only when it was handed `RunQuestions` (`RUN_ASK_TOOL=on`).
   asksAboutRuns?: true;
+  // True on a contract whose read tools also reach the other repositories its intake read, each
+  // under `_repositories/<name>/`.
+  readsSiblings?: true;
   // The payload a PERSON's one-click verdict amounts to, for a contract whose
   // deliverable is fully determined by `{outcome, comments}`.
   //
@@ -778,6 +786,8 @@ export interface FeatureContract<TPayload = unknown, TGateCtx = unknown>
     FeatureRenderContext
   > {
   runs: 'feature';
+  // As a change request's contract states it.
+  asksAboutRuns?: true;
 }
 
 // `digest`: the lines a reader needs to know what happened. `full`: every

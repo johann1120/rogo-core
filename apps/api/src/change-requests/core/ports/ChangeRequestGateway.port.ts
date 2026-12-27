@@ -9,6 +9,7 @@
 
 import type {
   CrStatus,
+  Experiment,
   InFlightState,
   OBLIGATION_STAGES,
   RequestKind,
@@ -30,6 +31,8 @@ export interface CreateWithIntakeInput {
   areaIds: string[];
   // The intake's result, in the shape an intake inside the CR submitted.
   intakeResult: SubmitAssessmentInput;
+  // What the intake tried while it shaped it.
+  experiments?: readonly Experiment[];
   // Idempotency: creating the same origin twice returns the first CR.
   // `feature` and `id` name the record that asked ('cr-intake', the intake);
   // `key` the CR within it ('C1').
@@ -78,6 +81,8 @@ export interface RestateDraftInput {
   kind?: RequestKind;
   areaIds: string[];
   intakeResult: SubmitAssessmentInput;
+  // What the intake tried while it shaped it.
+  experiments?: readonly Experiment[];
   assignments?: { activityType: string; agentId: string }[];
   briefSha: string | null;
 }

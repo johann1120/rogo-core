@@ -5,6 +5,7 @@ import type { SessionToolDefinition } from '../../ports/session-tools.js';
 import {
   bindEntry,
   type IRunTools,
+  isLeftOut,
   RunToolBindError,
   type RunToolEntry,
 } from '../RunTools.port.js';
@@ -29,13 +30,13 @@ export class FakeRunTools<F> implements IRunTools<F> {
     this.binds.push({ names, facts });
     if (new Set(names).size !== names.length)
       throw new RunToolBindError(`a step names one run tool twice: ${names.join(', ')}`);
-    return names.map((name) => {
+    return names.flatMap((name) => {
       const entry = this.entries.get(name);
       if (entry === undefined)
         throw new RunToolBindError(
           `run tool "${name}" is not registered (registered: ${this.names().join(', ') || 'none'})`,
         );
-      return bindEntry(entry, facts);
+      return isLeftOut(entry, facts) ? [] : [bindEntry(entry, facts)];
     });
   }
 }

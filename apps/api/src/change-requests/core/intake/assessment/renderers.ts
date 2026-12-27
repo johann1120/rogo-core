@@ -10,11 +10,13 @@
 
 import type {
   AssessmentAskedQuestion,
+  Experiment,
   FunctionalAreaListRevision,
   RecordDecisionInput,
   SubmitAssessmentInput,
 } from '@rogo/api-schemas';
 import type { AgentArtifact } from '../../../../agent-execution/core/domain/agent.js';
+import { renderExperiments } from '../../activities/experiments-document.js';
 import { facts, factsInline } from '../../activities/render.js';
 import { crSubdirRel } from '../../deliverables/index.js';
 import {
@@ -36,6 +38,8 @@ export interface RenderAssessmentInput {
   // Deterministic fact sheet from the FACTS stage.
   factSheet: Record<string, unknown>;
   degraded: boolean;
+  // What the intake tried; its own document, only when there is any.
+  experiments?: readonly Experiment[];
   // The CR's functional area list as stored, every revision (15-functional-domain-gates): when
   // given, `areas.md` renders it; absent, it renders the payload's areas as revision 1.
   functionalAreaHistory?: readonly FunctionalAreaListRevision[];
@@ -54,6 +58,15 @@ export function renderAssessmentDocs(input: RenderAssessmentInput): AgentArtifac
   const payload = input.payload;
   const decisions = payload?.decisions ?? input.decisions ?? [];
   const openQuestions = collectOpenQuestions(input);
+  const experiments = input.experiments ?? [];
+
+  if (payload?.handover === 'needs') {
+    return [
+      doc('requirements.md', renderRequirements(input, payload)),
+      doc('decisions.md', renderDecisions(decisions)),
+      doc('areas.md', renderAreas(payload, input.functionalAreaHistory)),
+    ];
+  }
 
   return [
     doc('requirements.md', renderRequirements(input, payload)),
@@ -63,6 +76,9 @@ export function renderAssessmentDocs(input: RenderAssessmentInput): AgentArtifac
     doc('areas.md', renderAreas(payload, input.functionalAreaHistory)),
     doc('open-questions.md', renderOpenQuestions(openQuestions)),
     doc('constraints.md', renderConstraints(payload)),
+    ...(experiments.length === 0
+      ? []
+      : [doc('experiments.md', renderExperiments('What intake tried', experiments))]),
   ];
 }
 
@@ -191,8 +207,8 @@ function renderDecisions(decisions: RecordDecisionInput[]): string {
   }
   const sourceTitles = new Map([
     ['owner', 'Answered by the owner'],
-    ['code', 'Answered by the code'],
-    ['default', 'Suggested defaults accepted'],
+    ['code', 'Assumptions — worked out from the code'],
+    ['default', 'Assumptions — chosen without being asked'],
     ['carried', 'Carried over from a baseline assessment'],
   ]);
   for (const source of ['owner', 'code', 'default', 'carried']) {

@@ -36,6 +36,7 @@ export function completionContextOf(
     followUpsSent: [...(options.followUpsSent ?? [])],
     ...(validation !== undefined && { validation }),
     run: {
+      canAskPerson: session.personAsk !== undefined && (session.personAsk.available?.() ?? true),
       stepParameters: context.stepParameters,
       priorOutputs: context.priorOutputs,
       ...('upstreamRead' in context && {

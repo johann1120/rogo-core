@@ -28,6 +28,7 @@ import { commandKey } from '../../../shared/core/domain/command-key.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
 import { failureEvidence } from '../../../shared/core/domain/failure-evidence.js';
 import { boundBrowserReports } from '../../core/domain/browser-verification.js';
+import type { RepoEnvSource } from '../../core/domain/repo-env.js';
 import { masked } from '../../core/domain/repo-env.js';
 import { formatSpecManifest, specManifestPassed } from '../../core/domain/spec-manifest.js';
 import {
@@ -148,7 +149,19 @@ export class ChildProcessVerificationRunner implements IVerificationRunner {
     private readonly resolveRepoEnv?: RepoEnvResolver,
     private readonly managed?: ManagedVerificationOptions,
     private readonly resolveBaseCommit?: (changeRequestId: string) => Promise<string | null>,
+    private readonly resolveRepositoryEnv?: RepoEnvResolver,
   ) {}
+
+  private async repoEnvOf(
+    changeRequestId: string | undefined,
+    repositoryId: string | undefined,
+  ): Promise<RepoEnvSource | null> {
+    if (changeRequestId !== undefined)
+      return (await this.resolveRepoEnv?.(changeRequestId)) ?? null;
+    if (repositoryId !== undefined)
+      return (await this.resolveRepositoryEnv?.(repositoryId)) ?? null;
+    return null;
+  }
 
   async verify(worktreePath: string, options?: VerifyOptions): Promise<VerificationResult> {
     options?.signal?.throwIfAborted();
@@ -169,10 +182,7 @@ export class ChildProcessVerificationRunner implements IVerificationRunner {
           };
     }
     const pm = await detectPackageManager(worktreePath);
-    const source =
-      options?.changeRequestId === undefined || this.resolveRepoEnv === undefined
-        ? null
-        : await this.resolveRepoEnv(options.changeRequestId);
+    const source = await this.repoEnvOf(options?.changeRequestId, options?.repositoryId);
     const run: CommandRun = {
       cwd: worktreePath,
       limits: options?.limits ?? verificationLimitsOf(),
@@ -251,7 +261,7 @@ export class ChildProcessVerificationRunner implements IVerificationRunner {
       packageManager: pm,
       quickCommands,
       install: options.install !== false,
-      env: await this.envDigest(options.changeRequestId),
+      env: await this.envDigest(options.changeRequestId, options.repositoryId),
       declared: await declaredInputsDigest(worktreePath, options.declaredInputs ?? []),
       worktree: await worktreeIdentity(worktreePath),
     };
@@ -259,11 +269,11 @@ export class ChildProcessVerificationRunner implements IVerificationRunner {
 
   // The env file a run would use, as a digest: where it comes from and lands, what is masked, and
   // its bytes (or that there is none, or that it cannot be read).
-  private async envDigest(changeRequestId: string | undefined): Promise<string> {
-    const source =
-      changeRequestId === undefined || this.resolveRepoEnv === undefined
-        ? null
-        : await this.resolveRepoEnv(changeRequestId);
+  private async envDigest(
+    changeRequestId: string | undefined,
+    repositoryId?: string,
+  ): Promise<string> {
+    const source = await this.repoEnvOf(changeRequestId, repositoryId);
     if (source === null) return 'none';
     const file = await readRepoEnvFile(source.file);
     return sha256(

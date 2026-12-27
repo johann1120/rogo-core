@@ -1,4 +1,6 @@
 import {
+  changedForReview,
+  ownerApproves,
   type PartState,
   PROGRESS_STEPS,
   type ProposalDraft,
@@ -207,7 +209,7 @@ function changeOf(
 function changesOf(read: Read, draft: ProposalDraft | null, answers: boolean) {
   const ctx = {
     waiting: read.questions.filter((question) => question.waiting),
-    changed: read.version?.changed ?? [],
+    changed: changedForReview(read.version?.changed ?? [], draft ?? {}),
     questions: read.questions,
     comments: read.comments,
   };
@@ -256,6 +258,7 @@ export class SiteIntakeReview {
     cr: DraftChangeRequest,
     projects: ReadonlyMap<string, string>,
     decisionIds: ReadonlySet<string>,
+    needs: ProposalDraft['needs'],
   ): Promise<SiteReviewChangeRequest> {
     const { repositoryId } = cr;
     const inProduct = repositoryId !== undefined && projects.has(repositoryId);
@@ -263,7 +266,7 @@ export class SiteIntakeReview {
       key: cr.key,
       project: repositoryId === undefined ? null : (projects.get(repositoryId) ?? null),
       title: cr.title ?? null,
-      requirements: (cr.requirements ?? []).map((requirement) =>
+      requirements: ownerApproves({ needs }, cr).map((requirement) =>
         requirementOf(requirement, decisionIds),
       ),
       scope: { in: [...(cr.scope?.in ?? [])], out: [...(cr.scope?.out ?? [])] },
@@ -300,7 +303,9 @@ export class SiteIntakeReview {
       verdict: draft === null ? null : verdictOf(draft),
       understood: [...(draft?.understood ?? [])],
       changeRequests: await Promise.all(
-        (draft?.changeRequests ?? []).map((cr) => this.changeRequest(cr, projects, ids)),
+        (draft?.changeRequests ?? []).map((cr) =>
+          this.changeRequest(cr, projects, ids, draft?.needs),
+        ),
       ),
       decisions,
       changes: changesOf(read, draft, answers),

@@ -314,6 +314,11 @@ function ReadyCheckLine({
                 </Pill>
               )}
             </span>
+            {question.subject !== undefined && question.subject !== '' && (
+              <div className="text-foreground" data-testid="validation-ready-subject">
+                {question.subject}
+              </div>
+            )}
             {question.answer !== null && (
               <div className="text-muted-foreground">{question.answer.proof}</div>
             )}

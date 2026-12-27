@@ -54,6 +54,7 @@ import {
   strList,
 } from '../stepPanelKit';
 import { ValidationTimeline } from '../ValidationTimeline';
+import { ExperimentList, experimentsOf } from './ExperimentList';
 
 const MUTED = 'bg-muted text-muted-foreground';
 const WARNING = 'bg-warning/15 text-warning';
@@ -146,6 +147,7 @@ export function SolutionDesignPanel({
   const alternatives = list(payload['alternatives']);
   const risks = list(payload['risks']);
   const highRisks = risks.filter((r) => str(r['severity']) === 'high');
+  const tried = experimentsOf(doerPartsOf(record, SOLUTION_DESIGN_DELIVERY)?.experiments);
   const openQuestions = list(payload['openQuestions']);
   const blockingQuestions = openQuestions.filter((q) => q['blocking'] === true);
   const nonBlockingQuestions = openQuestions.filter((q) => q['blocking'] !== true);
@@ -450,6 +452,12 @@ export function SolutionDesignPanel({
               </li>
             ))}
           </ul>
+        </Fold>
+      )}
+
+      {tried.length > 0 && (
+        <Fold title={`What was tried (${String(tried.length)})`}>
+          <ExperimentList experiments={tried} />
         </Fold>
       )}
 

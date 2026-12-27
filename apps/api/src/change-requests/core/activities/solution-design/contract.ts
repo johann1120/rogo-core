@@ -74,6 +74,7 @@ import { solutionDesignHistoryDigest } from './history.js';
 import { architectLevel } from './level.js';
 import { nullDesignPayload } from './null-payload.js';
 import { nullDesignRevise } from './null-revise.js';
+import { designReadyQuestions } from './ready-questions.js';
 import type { RenderDesignInput } from './renderers.js';
 import { renderDesignDocs } from './renderers.js';
 import { solutionDesignProtocol } from './review-protocol.js';
@@ -134,6 +135,8 @@ export const solutionDesignContract: StructuredContract<SubmitDesignInput, Desig
   // How earlier runs went is evidence a design can use (`ask_about_runs`, while
   // `RUN_ASK_TOOL=on`).
   asksAboutRuns: true,
+  readyQuestionsOf: designReadyQuestions,
+  readsSiblings: true,
   // A design panel (_plans/design-panel.md): several architects, one consolidator, which owes
   // every member decision, risk and proposed area an entry and revises alone.
   consolidate: solutionDesignConsolidateMode,
@@ -211,6 +214,18 @@ export const solutionDesignContract: StructuredContract<SubmitDesignInput, Desig
     'quote_at',
     'locate_symbol',
     'references',
+    'list_files',
+    'search_files',
+    'spec_files',
+    'verification_facts',
+    'check_environment',
+    'run_check',
+    'check_status',
+    'check_results',
+    'base_checks',
+    'write_experiment',
+    'reset_experiment',
+    'view_screen',
   ],
 };
 
@@ -380,6 +395,7 @@ function renderDocs(
     crTitle: ctx.crTitle,
     degraded: ctx.degraded,
     today: ctx.today,
+    experiments: ctx.experiments?.(),
     payload: judgedDesign(payload, gateCtx),
     ...renderFacts(gateCtx),
   });

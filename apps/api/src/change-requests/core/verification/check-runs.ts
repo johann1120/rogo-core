@@ -39,7 +39,7 @@ import type {
   VerifyOptions,
 } from '../ports/VerificationRunner.port.js';
 import type { BaseChecksAnswer, CheckEnvironment } from './check-environment.js';
-import { type CheckResults, checkResultsOf } from './check-failures.js';
+import { type CheckResults, checkResultsOf, outputOf } from './check-failures.js';
 import { comparisonInput, type TakenFingerprint } from './check-fingerprint.js';
 import {
   type CheckRequest,
@@ -79,6 +79,8 @@ export interface CheckRun {
   kept?: boolean;
   // Answered from a run kept on the same tree, which finished then (ISO): nothing ran.
   reusedFrom?: string;
+  // The pictures a `screen` check took, by absolute path.
+  pictures?: readonly string[];
 }
 
 // What a check's work ends with.
@@ -89,6 +91,7 @@ interface CheckEnd {
   fingerprint?: { start: string | null; end: string | null };
   kept?: boolean;
   reusedFrom?: string;
+  pictures?: readonly string[];
 }
 
 interface Active {
@@ -268,6 +271,7 @@ export class RunCheckLedger {
     if (end.fingerprint !== undefined) run.fingerprint = end.fingerprint;
     if (end.kept !== undefined) run.kept = end.kept;
     if (end.reusedFrom !== undefined) run.reusedFrom = end.reusedFrom;
+    if (end.pictures !== undefined) run.pictures = end.pictures;
   }
 }
 
@@ -335,12 +339,28 @@ export function closeRunChecks(runId: string, reason = 'the run ended'): void {
 
 // ── A run's check tools, over its ledger ─────────────────────────────────────
 
+// A workspace of the run's own its checks run in, in place of the worktree.
+export interface CheckWorkspace {
+  open(): Promise<void>;
+  // The options with what the workspace still needs before the check: its install, its preparation.
+  prepare(options: VerifyOptions): Promise<VerifyOptions>;
+  ended(
+    check: { label: string; files: readonly string[] },
+    end: { state: Exclude<CheckRunState, 'running'>; result: VerificationResult },
+  ): Promise<void>;
+  // The pictures written there since `since` (ms), newest first, by absolute path.
+  pictures(since: number): Promise<readonly string[]>;
+}
+
 export interface RunChecksDeps {
   ledger: RunCheckLedger;
   runner: Pick<IVerificationRunner, 'verify'>;
   sources: CheckRequestSources;
   worktreePath: string;
-  changeRequestId: string;
+  // Absent on a run with no change request: `repositoryId` then names the repository.
+  changeRequestId?: string;
+  repositoryId?: string;
+  workspace?: CheckWorkspace;
   // A reviewer's checks are guarded (what they write is put back); the developer's are not.
   undoWrites: boolean;
   // The tree's check fingerprint for a run with these options; null when none can be taken.
@@ -367,6 +387,10 @@ export interface CheckAnswer {
   reason?: string;
   kept?: boolean;
   reusedFrom?: string;
+  // What a check that passed in the run's own workspace printed.
+  output?: string;
+  // The pictures `view_screen` took, to open with `Read`.
+  pictures?: readonly string[];
   note?: string;
   // Set when the check wrote to the worktree: a guarded run's writes were put back.
   writesNote?: string;
@@ -393,6 +417,30 @@ const OUTPUT_CHARS = 4000;
 
 export function createRunChecks(deps: RunChecksDeps): RunChecks {
   const now = deps.now ?? Date.now;
+  const { workspace } = deps;
+  const owner = {
+    ...(deps.changeRequestId !== undefined && { changeRequestId: deps.changeRequestId }),
+    ...(deps.repositoryId !== undefined && { repositoryId: deps.repositoryId }),
+  };
+  const answer = (run: CheckRun): CheckAnswer =>
+    workspace === undefined ? answerOf(run) : { ...answerOf(run), ...passedOutputOf(run) };
+  const inWorkspace =
+    (resolved: ResolvedCheck, files: readonly string[], into: CheckWorkspace) =>
+    async (signal: AbortSignal): Promise<CheckEnd> => {
+      const takesPictures = resolved.kind === 'screen';
+      const startedAt = now();
+      const result = await deps.runner.verify(deps.worktreePath, {
+        ...(await into.prepare(resolved.options)),
+        ...owner,
+        signal,
+        ...(deps.undoWrites && !takesPictures && { undoWrites: true }),
+      });
+      signal.throwIfAborted();
+      const state = stateOf(result);
+      await into.ended({ label: resolved.label, files }, { state, result });
+      if (!takesPictures) return { state, result };
+      return { state, result, pictures: await into.pictures(startedAt) };
+    };
   const work =
     (resolved: ResolvedCheck) =>
     async (signal: AbortSignal): Promise<CheckEnd> => {
@@ -410,7 +458,7 @@ export function createRunChecks(deps: RunChecksDeps): RunChecks {
       }
       const result = await deps.runner.verify(deps.worktreePath, {
         ...resolved.options,
-        changeRequestId: deps.changeRequestId,
+        ...owner,
         signal,
         ...(deps.undoWrites && { undoWrites: true }),
       });
@@ -436,12 +484,19 @@ export function createRunChecks(deps: RunChecksDeps): RunChecks {
     };
   return {
     async run(request, waitMs) {
+      await workspace?.open();
       const resolved = await resolveCheckRequest(request, deps.sources);
       const run = deps.ledger.start(
-        { label: resolved.label, source: 'run_check', full: resolved.full },
-        work(resolved),
+        {
+          label: resolved.label,
+          source: 'run_check',
+          full: workspace === undefined && resolved.full,
+        },
+        workspace === undefined
+          ? work(resolved)
+          : inWorkspace(resolved, request.files ?? [], workspace),
       );
-      return answerOf((await deps.ledger.wait(run.id, waitMs)) ?? run);
+      return answer((await deps.ledger.wait(run.id, waitMs)) ?? run);
     },
     async format(files, waitMs) {
       const resolved = await resolveFormatRequest(files, deps.sources);
@@ -451,7 +506,7 @@ export function createRunChecks(deps: RunChecksDeps): RunChecks {
           // It writes the tree on purpose: its result is its own, never a reused check.
           const result = await deps.runner.verify(deps.worktreePath, {
             ...resolved.options,
-            changeRequestId: deps.changeRequestId,
+            ...owner,
             signal,
           });
           signal.throwIfAborted();
@@ -463,7 +518,7 @@ export function createRunChecks(deps: RunChecksDeps): RunChecks {
     async status(id, waitMs) {
       const run = await deps.ledger.wait(id, waitMs);
       if (run === undefined) throw new ToolCallRefusedError(unknownCheck(id, deps.ledger));
-      return answerOf(run);
+      return answer(run);
     },
     results(id) {
       const run = id === undefined ? deps.ledger.lastEnded() : deps.ledger.get(id);
@@ -471,7 +526,7 @@ export function createRunChecks(deps: RunChecksDeps): RunChecks {
         throw new ToolCallRefusedError(
           id === undefined ? 'No check has ended in this run yet.' : unknownCheck(id, deps.ledger),
         );
-      return answerOf(run);
+      return answer(run);
     },
     heldBy: () => deps.ledger.heldBy(),
   };
@@ -485,7 +540,7 @@ export function createRunChecks(deps: RunChecksDeps): RunChecks {
  * only: nothing is kept.
  */
 export async function runCheckOn(
-  deps: Pick<RunChecksDeps, 'ledger' | 'runner' | 'changeRequestId'>,
+  deps: Pick<RunChecksDeps, 'ledger' | 'runner'> & { changeRequestId: string },
   resolved: ResolvedCheck,
   open: () => Promise<{ path: string; close: () => Promise<void> } | { unavailable: string }>,
   waitMs: number,
@@ -522,9 +577,16 @@ function answerOf(run: CheckRun): CheckAnswer {
     ...(run.reason !== undefined && { reason: run.reason }),
     ...(run.kept === true && { kept: true }),
     ...(run.reusedFrom !== undefined && { reusedFrom: run.reusedFrom }),
+    ...(run.pictures !== undefined && { pictures: run.pictures }),
     ...noteOf(run),
     ...((run.result?.writes?.length ?? 0) > 0 && { writesNote: WRITES_NOTE }),
   };
+}
+
+function passedOutputOf(run: CheckRun): { output: string } | Record<string, never> {
+  if (run.state !== 'passed') return {};
+  const output = run.result === undefined ? '' : outputOf(run.result, OUTPUT_CHARS);
+  return output === '' ? {} : { output };
 }
 
 function unknownCheck(id: string, ledger: RunCheckLedger): string {
@@ -540,6 +602,8 @@ function noteOf(run: CheckRun): { note: string } | Record<string, never> {
         'Still running in the background. Edits through Rogo wait until it ends; call ' +
         'check_status with this id to wait for it — no need to call it in a loop.',
     };
+  if (run.pictures?.length === 0)
+    return { note: 'It took no picture: no screen goes by that name, or the command failed.' };
   if (run.reusedFrom !== undefined)
     return {
       note: `Nothing ran: the same checks passed on this same tree at ${run.reusedFrom}.`,
@@ -555,9 +619,14 @@ function noteOf(run: CheckRun): { note: string } | Record<string, never> {
 
 // ── What a step's check tools are bound to ───────────────────────────────────
 
+/** On a run that reads several repositories: each one's, by its folder. */
+export interface RepositoryEnvironments {
+  readonly repositories: Readonly<Record<string, CheckEnvironment>>;
+}
+
 /** A run's checks, its sandbox and its base's checks: the `checks` run fact. */
 export interface RunCheckFacts extends RunChecks {
-  environment(callWaitMs: number): Promise<CheckEnvironment>;
+  environment(callWaitMs: number): Promise<CheckEnvironment | RepositoryEnvironments>;
   baseChecks(): Promise<BaseChecksAnswer>;
 }
 

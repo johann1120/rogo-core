@@ -229,6 +229,7 @@ describe('globalDefaultPolicy', () => {
         "ask → gptFast",
         "assist → runConversation",
         "claim_verifier → gptChain",
+        "intake_needs → claudeChain",
       ]
     `);
   });

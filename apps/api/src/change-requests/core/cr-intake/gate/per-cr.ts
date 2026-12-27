@@ -103,6 +103,27 @@ function findingsOf(
     .map((finding) => toFinding(cr.key, finding));
 }
 
+export function needsFindings(
+  proposal: Proposal,
+  cr: ProposedChangeRequest,
+  needs: AssessmentRequirement[],
+): string[] {
+  const contextFor = (requirements: AssessmentRequirement[]): AssessmentGateContext => ({
+    payload: assessmentView(proposal, cr, requirements),
+    state: new AssessmentSessionState(),
+  });
+  const found: (AssessmentFinding | null)[] = [
+    assessmentRule('rid-form').check(contextFor(needs)),
+    ...needs.flatMap((need) =>
+      PER_REQUIREMENT.map((name) => assessmentRule(name).check(contextFor([need]))),
+    ),
+    ...lintRequirements(needs).map((finding) => ({ rule: 'lint' as const, finding })),
+  ];
+  return found
+    .filter((finding): finding is AssessmentFinding => finding !== null)
+    .map((finding) => toFinding(cr.key, finding).message);
+}
+
 export const perChangeRequestRules: GateRule = (proposal, ctx) =>
   proposal.changeRequests.flatMap((cr) => findingsOf(proposal, cr, ctx));
 

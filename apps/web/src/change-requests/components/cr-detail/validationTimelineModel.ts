@@ -22,7 +22,7 @@
 // each marked `carriedFrom`: they open the timeline as what the run started from, one entry per
 // record they came from, and are never one of this run's rounds or counted as its calls.
 
-import type { Obligation, ReadyCheckItem } from '@rogo/api-schemas';
+import { joinReadyAnswers, type Obligation, type ReadyCheckItem } from '@rogo/api-schemas';
 
 import type {
   ActivityRecordRow,
@@ -49,6 +49,8 @@ export interface ReadyQuestion {
   readonly ref: string;
   readonly obligationId?: string | undefined;
   readonly level?: IssuedQuestionWire['level'];
+  // The risk or guess a step's own question is about, as it read when the question was asked.
+  readonly subject?: string | undefined;
   readonly answer: ReadyCheckItem | null;
 }
 
@@ -167,7 +169,6 @@ function readyEntries(
   delivered: DeliveredValidationWire | null,
   answers: readonly ReadyCheckItem[],
 ): TimelineEntry[] {
-  const byRef = new Map(answers.map((answer) => [answer.ref, answer]));
   const turns = validationRecord?.readyCheck ?? delivered?.readyCheck ?? [];
   if (turns.length === 0) {
     if (answers.length === 0) return [];
@@ -180,15 +181,17 @@ function readyEntries(
       },
     ];
   }
-  return turns.map((turn) => ({
+  const joined = joinReadyAnswers(turns, answers);
+  return turns.map((turn, at) => ({
     kind: 'ready_check',
     at: turn.issuedAt,
     asked: true,
-    questions: turn.questions.map((question) => ({
+    questions: turn.questions.map((question, index) => ({
       ref: question.ref,
       obligationId: question.obligationId,
       level: question.level,
-      answer: byRef.get(question.ref) ?? null,
+      subject: question.subject,
+      answer: joined.at(at)?.at(index) ?? null,
     })),
   }));
 }

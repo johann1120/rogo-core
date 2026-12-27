@@ -98,6 +98,9 @@ export interface CompletionRun {
   readonly reviewed?: UpstreamRef;
   readonly definition?: import('../../domain/definition-snapshot.js').DefinitionSnapshot | null;
   readonly stepKey?: string;
+  // Whether a question the run asks the person now would be taken: its seat has `ask_person` and
+  // the step's asks are not spent. Absent: it cannot ask.
+  readonly canAskPerson?: boolean;
   readonly stepParameters: Readonly<Record<string, unknown>>;
   readonly priorOutputs: Readonly<Record<string, Record<string, unknown>>>;
 }
@@ -129,6 +132,7 @@ export interface IssuedQuestion {
   readonly ref: string;
   readonly obligationId?: string;
   readonly level?: ObligationLevel;
+  readonly subject?: string;
 }
 
 // One check = one rule. Checks are independent: none reads another's result,

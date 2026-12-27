@@ -656,6 +656,14 @@ const ACTIVITIES: ActivitySeed[] = [
     stage: 'planning',
     structuredContract: 'test_determination@1',
   },
+  {
+    activityType: 'intake_needs',
+    displayName: 'Intake Needs Writer',
+    mode: 'agent',
+    role: 'analyst',
+    outputShape: 'document',
+    stage: 'intake',
+  },
 ];
 
 // The seeded types no step runs (`dead-levels/definitions.ts`).
@@ -696,10 +704,11 @@ describe('ACTIVITY_TYPES registry', () => {
   // dispatcher-keeps-work-moving 1.2: `ask` (42, live 35); intake-reruns-and-ask-about-intake
   // 4.4: `assist` replaces `cr_assist`, which is dead (43, live 35); early-lint-and-lint-limits
   // Phase 4: `base_verification` (44, live 36); `claim_verifier` (45, live 37); test-determination
-  // 2.1: `test_determination` (46, live 38).
-  it('has exactly 46 definitions, 38 of them live', () => {
-    expect(ACTIVITY_TYPES).toHaveLength(46);
-    expect(liveActivityTypes()).toHaveLength(38);
+  // 2.1: `test_determination` (46, live 38); core-architect-tries-and-asks 2.1: `intake_needs`
+  // (47, live 39).
+  it('has exactly 47 definitions, 39 of them live', () => {
+    expect(ACTIVITY_TYPES).toHaveLength(47);
+    expect(liveActivityTypes()).toHaveLength(39);
     expect(
       ACTIVITY_TYPES.filter((def) => !def.live)
         .map((def) => def.type)

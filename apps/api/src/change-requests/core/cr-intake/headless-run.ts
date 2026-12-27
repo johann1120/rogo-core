@@ -7,17 +7,21 @@
 import type { Proposal } from '@rogo/api-schemas';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import type { HeadlessRunCaps } from '../../../agent-execution/core/domain/agent.js';
+import { getAgentService } from '../../../agent-execution/core/ports/AgentService.port.js';
 import { getLogger } from '../../../logger.js';
 import { INTAKE_HEADLESS_START_TO_CLOSE_TIMEOUT_MS } from '../../../platform/core/domain/settings/intake.js';
 import { getAuditEmitter } from '../../../platform/core/ports/AuditEmitter.port.js';
 import { currentRunIds, withRunContext } from '../../../run-context.js';
+import { runQuestionsPort } from '../../../run-insights/core/ports/RunQuestions.port.js';
 import { getArtifactPersister } from '../ports/ArtifactPersister.port.js';
+import { getFeatureExperiments } from '../ports/FeatureExperiments.port.js';
 import { getFeatureHeadlessRuns } from '../ports/FeatureHeadlessRuns.port.js';
 import { getStepCommentService } from '../ports/StepCommentService.port.js';
 import { runToolsPorts } from '../run-tools/registry.js';
 import { createEngine, type EngineOutcome } from '../structured-contract/index.js';
 import { crIntakeContract } from './contract.js';
 import { writesSince } from './follow-up.js';
+import { withNeeds } from './needs.js';
 import { getIntakeCheckouts } from './ports/IntakeCheckouts.port.js';
 import { getIntakeStore } from './ports/IntakeStore.port.js';
 import { changedParts } from './proposal-diff.js';
@@ -166,9 +170,20 @@ async function runPass(
     previous.version > (intake.submittedVersion ?? 0) &&
     previous.consumedRevision === intake.ownerRevision;
   if (!stored) {
-    const proposal = outcome.output.payload as Proposal;
+    const agent = await getAgentService().findById(input.agentId);
+    let proposal: Proposal;
+    try {
+      proposal = await withNeeds(intake.id, outcome.output.payload as Proposal, {
+        canned: agent?.type !== 'model',
+      });
+    } catch (error) {
+      const message = errorMessage(error);
+      getLogger().error({ agentId: input.agentId, err: error }, 'cr_intake.needs.failed');
+      await store.setStatus(intake.id, 'failed', { from: OPEN_STATUSES, failureReason: message });
+      return { status: 'failed', message };
+    }
     await store.addProposal(intake.id, {
-      proposal: outcome.output.payload,
+      proposal,
       changed: changedParts(previous?.proposal, proposal),
       submitted: true,
       verdict: proposal.verdict.outcome,
@@ -209,6 +224,7 @@ async function runOnce(
       comments: getStepCommentService(),
       audit: getAuditEmitter(),
       ...runToolsPorts(),
+      ...runQuestionsPort(),
     });
     const outcome = await engine.runActivity(
       { contract: crIntakeContract, activityRole: 'analyst' },
@@ -220,6 +236,7 @@ async function runOnce(
     );
     return outcome;
   } finally {
+    getFeatureExperiments().stop(intake.id);
     await getIntakeCheckouts().release(intake.id);
   }
 }

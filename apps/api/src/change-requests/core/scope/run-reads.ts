@@ -4,15 +4,11 @@
 // engine reaching no registry. A fact the run lacks (no phase running, nothing reviewed yet) is a
 // refusal from the tool that needs it, never a guess.
 
-import { lstat, realpath } from 'node:fs/promises';
-import path from 'node:path';
-
 import { ToolCallRefusedError } from '../../../agent-execution/core/ports/session-tools.js';
 import { parseDocumentsProfile } from '../../../governance/core/document-driven-governance/profile.js';
 import { getDecisionMemory } from '../../../governance/core/ports/DecisionMemory.port.js';
 import { getLogger } from '../../../logger.js';
 import { getRepositoryService } from '../../../organization/core/ports/RepositoryService.port.js';
-import { isInsideRoot } from '../../../shared/core/domain/fs-paths.js';
 import { DEFAULT_SPEC_PATTERNS } from '../../../shared/core/domain/spec-patterns.js';
 import type { ChangeRequest } from '../../../shared/core/domain/types.js';
 import { getGitService } from '../../../shared/core/ports/GitService.port.js';
@@ -32,11 +28,16 @@ import {
 import { verificationLimitsOf } from '../domain/verification-policy.js';
 import { getChangeRequestService } from '../ports/ChangeRequestService.port.js';
 import { getCrStore } from '../ports/CrStore.port.js';
+import { crExperimentsOwner } from '../ports/ExperimentCheckouts.port.js';
 import { getProducedDocumentRepository } from '../ports/ProducedDocumentRepository.port.js';
 import { getVerificationRunner } from '../ports/VerificationRunner.port.js';
 import { exportProvenanceOf } from '../review-protocol/export-provenance.js';
 import { reviseOf } from '../review-protocol/revise-base.js';
-import { baseChecksOf, checkEnvironmentOf } from '../verification/check-environment.js';
+import {
+  type BaseChecksAnswer,
+  baseChecksOf,
+  checkEnvironmentOf,
+} from '../verification/check-environment.js';
 import {
   keepCheckedRun,
   keptRunFor,
@@ -53,9 +54,13 @@ import {
 import { verificationFactsOf } from '../verification/verification-facts.js';
 import { changeBaseOf } from './change-tree-facts.js';
 import { crChangesOf, runningPhaseStart, type ScopeFacts, scopeRangeOf } from './cr-changes.js';
+import { type ExperimentRun, experimentRunOf, screensOf } from './experiment-run.js';
+import { GATE_STAGES_FILE } from './gate-stages-file.js';
+import { pathKindIn } from './path-kind.js';
 import { changeFileOf, phaseChangesOf, seamsOf } from './phase-changes-read.js';
 import { reviewFilesOf } from './review-repositories.js';
 import type { RunReads, RunReadsFactory, RunReadsInput } from './run-reads-port.js';
+import { siblingReadsOf } from './sibling-repositories.js';
 import { type EditPolicy, editFiles, restoreFile } from './worktree-edits.js';
 
 export type { RunReads, RunReadsFactory, RunReadsInput } from './run-reads-port.js';
@@ -119,7 +124,9 @@ function runReadsOf(input: RunReadsInput): RunReads {
     });
   };
   const settingsOf = repositorySettingsOf(crOf);
-  const checks = runChecksOf(input, crOf, reads, settingsOf, () => scopes.base());
+  const experiment = crExperimentRunOf(input, crOf, reads, settingsOf, () => scopes.base());
+  const checks =
+    experiment?.checks ?? runChecksOf(input, crOf, reads, settingsOf, () => scopes.base());
   const decisionScope = {
     changeRequestId: input.changeRequestId,
     worktreePath: input.worktreePath,
@@ -157,6 +164,10 @@ function runReadsOf(input: RunReadsInput): RunReads {
       (await repositorySpecPatterns(input.changeRequestId, 'run_reads.spec_patterns_unread')) ??
       DEFAULT_SPEC_PATTERNS,
     checks,
+    siblings: siblingReadsOf(crOf),
+    ...(experiment !== undefined && { experiments: experiment.workspace }),
+    screens: async () =>
+      experiment === undefined ? null : await screensOf(settingsOf, experiment.checks),
     doneMeansFacts: async () => {
       const settings = await settingsOf();
       return {
@@ -402,39 +413,52 @@ function runChecksOf(
         callWaitMs,
       });
     },
-    baseChecks: async () => {
-      const found = await crOf();
-      const read = await getCrStore().read(input.changeRequestId);
-      const last = findRunChecks(input.activityRecordId)?.lastEnded();
-      return baseChecksOf(
-        read?.view.baseVerification,
-        found.baseSha ?? null,
-        last?.result === undefined ? undefined : { check: last.label, result: last.result },
-      );
-    },
+    baseChecks: () => crBaseChecksOf(input, crOf),
   };
 }
 
-// The gate's stages, where a repository has them (rogo-mvp's own file).
-const GATE_STAGES_FILE = 'scripts/gate-stages.json';
+async function crBaseChecksOf(
+  input: Pick<RunChecksInput, 'changeRequestId' | 'activityRecordId'>,
+  crOf: () => Promise<ChangeRequest>,
+): Promise<BaseChecksAnswer> {
+  const found = await crOf();
+  const read = await getCrStore().read(input.changeRequestId);
+  const last = findRunChecks(input.activityRecordId)?.lastEnded();
+  return baseChecksOf(
+    read?.view.baseVerification,
+    found.baseSha ?? null,
+    last?.result === undefined ? undefined : { check: last.label, result: last.result },
+  );
+}
 
-// What a repository-relative path is in the worktree: a file or a folder, links resolved and kept
-// inside it; null when it is not there or leads out.
-async function pathKindIn(worktreePath: string, rel: string): Promise<'file' | 'dir' | null> {
-  const target = path.resolve(worktreePath, rel);
-  if (!isInsideRoot(worktreePath, target, { rootCounts: false })) return null;
-  try {
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- the server-issued worktree and a path checked inside it
-    const [root, real] = await Promise.all([realpath(worktreePath), realpath(target)]);
-    if (!isInsideRoot(root, real, { rootCounts: false })) return null;
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- resolved inside the worktree
-    const stat = await lstat(real);
-    if (stat.isFile()) return 'file';
-    return stat.isDirectory() ? 'dir' : null;
-  } catch {
-    // silent-catch-ok: a path that is not there is no file of the worktree
-    return null;
-  }
+function crExperimentRunOf(
+  input: RunReadsInput,
+  crOf: () => Promise<ChangeRequest>,
+  reads: RunGitReads,
+  settingsOf: () => Promise<Record<string, unknown>>,
+  base: () => Promise<string>,
+): ExperimentRun | undefined {
+  if (input.experiments === undefined) return undefined;
+  const { specPatterns, gateStages, limits } = checkSourcesOf(input, crOf, reads, settingsOf, base);
+  return experimentRunOf({
+    runId: input.activityRecordId,
+    changeRequestId: input.changeRequestId,
+    place: {
+      owner: crExperimentsOwner(input.changeRequestId),
+      seat: input.experiments.seat,
+      folder: 'repository',
+    },
+    pin: async () => {
+      const { repositoryId } = await crOf();
+      return { repositoryId, sha: await base() };
+    },
+    settings: settingsOf,
+    specPatterns,
+    gateStages,
+    limits,
+    log: input.experiments.log,
+    baseChecks: () => crBaseChecksOf(input, crOf),
+  });
 }
 
 /**

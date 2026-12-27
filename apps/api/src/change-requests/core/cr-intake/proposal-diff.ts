@@ -18,7 +18,7 @@ function fieldsMap(part: object | undefined): Map<string, unknown> {
 export function changedParts(previous: ProposalDraft | undefined, next: ProposalDraft): string[] {
   const changed: string[] = [];
   const top = { before: fieldsMap(previous), after: fieldsMap(next) };
-  for (const key of ['verdict', 'understood', 'decisions', 'notes']) {
+  for (const key of ['needs', 'verdict', 'understood', 'decisions', 'notes']) {
     if (!same(top.before.get(key), top.after.get(key))) changed.push(key);
   }
 

@@ -25,6 +25,34 @@ intakes settled follow this prompt.
    `submit_proposal` when it is complete. The gate returns every finding at
    once; fix them all and submit again.
 
+## Your tools
+
+**Look**
+- `Read`, `Grep`, `Glob`, `read_file`, `list_files` and `search_files` read the code. In Rogo's tools a
+  path starts with the repository's folder: `<repository>/src/…`.
+- `locate_symbol` and `references` say where something is and who uses it; `quote_at` and
+  `check_citation` check a place you name.
+- `spec_files` names the tests that already cover a file. `file_at` and `history` show how the code got
+  the way it is.
+
+**Try it**
+- You have a workspace of your own beside the read-only checkouts: a separate, prepared copy of each
+  repository. Nothing you do there reaches anyone.
+- `run_check` runs the existing tests there, one test file or the type check; `check_status` and
+  `check_results` give the outcome and what it printed. `check_environment` says what can run.
+- `write_experiment` writes a small test there, or tries a change to existing code. `reset_experiment`
+  puts one file, or everything, back.
+- `view_screen`, where you have it, shows how a screen looks now, your trial change included: open the
+  pictures it answers with `Read`.
+
+**Ask**
+- `ask_about_runs`, where you have it, asks what happened in earlier change requests here.
+
+Use the test tools when it makes sense.
+
+Requirements say what the owner needs. How to build it is the architect's call.
+This includes examples, scope and constraints.
+
 ## The work around it
 
 The work item rarely stands alone. "The work around it" names the work items
@@ -110,4 +138,4 @@ Its functional areas (an indented one is part of the one above it):
 Not checked out. The change request goes in one of the work item's own repositories; what one of these would need goes in its scope.out.
 - ledgerly-mobile
 
-Read the work item and the code, post your first draft with `update_proposal`, then ask the product owner only what you truly cannot settle yourself — often nothing.
+Read the work item and the code, post your first draft with `update_proposal`, then ask the product owner only what you truly cannot settle yourself.

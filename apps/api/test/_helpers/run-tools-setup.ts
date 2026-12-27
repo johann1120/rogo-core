@@ -18,6 +18,13 @@ beforeEach(async () => {
   const { registerBuiltInCrParts } = await import(
     '../../src/change-requests/core/deliverables/cr-part-readers.js'
   );
+  const { registerFeatureExperiments } = await import(
+    '../../src/change-requests/core/ports/FeatureExperiments.port.js'
+  );
+  const { IntakeExperiments } = await import(
+    '../../src/change-requests/core/scope/feature-experiments.js'
+  );
   registerCrRunTools(runToolTable());
+  registerFeatureExperiments(new IntakeExperiments());
   registerBuiltInCrParts();
 });

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { readValidationRecord, validationRecordSchema } from './validation-record.js';
+import {
+  joinReadyAnswers,
+  readValidationRecord,
+  validationRecordSchema,
+} from './validation-record.js';
 
 const RESULT = {
   round: 1,
@@ -131,5 +135,61 @@ describe('readValidationRecord — the stored validation record read for showing
     expect(readValidationRecord([RECORD])).toBeNull();
     expect(readValidationRecord({ ...RECORD, version: 2 })).toBeNull();
     expect(readValidationRecord({ judge: RECORD.judge })).toBeNull();
+  });
+});
+
+const turn = (questions: unknown[]) => ({ issuedAt: '2026-12-26T10:00:00.000Z', questions });
+
+const record = (readyCheck: unknown[]) => ({
+  version: 1,
+  activityRecordId: 'rec-1',
+  judge: { rounds: [], results: [], replies: [] },
+  readyCheck,
+});
+
+describe('a step question keeps what it was about', () => {
+  it('stores and reads the subject, and a record from before it has none', () => {
+    const stored = record([
+      turn([{ ref: 'risk:RK1', subject: 'The list is lost after Close' }, { ref: 'std.naming#1' }]),
+    ]);
+    const written = validationRecordSchema.parse(stored);
+    expect(written.readyCheck[0]?.questions).toEqual([
+      { ref: 'risk:RK1', subject: 'The list is lost after Close' },
+      { ref: 'std.naming#1' },
+    ]);
+    const read = readValidationRecord(stored);
+    expect(read?.readyCheck[0]?.questions[0]?.subject).toBe('The list is lost after Close');
+    expect(read?.readyCheck[0]?.questions[1]?.subject).toBeUndefined();
+
+    const before = readValidationRecord(record([turn([{ ref: 'risk:RK1' }])]));
+    expect(before?.readyCheck[0]?.questions).toEqual([{ ref: 'risk:RK1' }]);
+  });
+
+  it('reads a question whose subject is not text without losing the question', () => {
+    const read = readValidationRecord(record([turn([{ ref: 'risk:RK1', subject: 7 }])]));
+    expect(read?.readyCheck[0]?.questions[0]?.ref).toBe('risk:RK1');
+    expect(read?.readyCheck[0]?.questions[0]?.subject).toBeUndefined();
+  });
+});
+
+const answer = (ref: string) => ({ ref, outcome: 'confirmed', proof: `proof of ${ref}` });
+
+describe('an answer joins the turn that asked it', () => {
+  it('goes to the last turn that issued its ref, never to an earlier one', () => {
+    const turns = [
+      { questions: [{ ref: 'risk:RK1' }, { ref: 'guess:1' }] },
+      { questions: [{ ref: 'risk:RK1' }, { ref: 'std.naming#1' }] },
+    ];
+    const joined = joinReadyAnswers(turns, [answer('risk:RK1'), answer('guess:1')]);
+    expect(joined).toEqual([
+      [null, answer('guess:1')],
+      [answer('risk:RK1'), null],
+    ]);
+  });
+
+  it('leaves a question with no answer, and an answer no turn asked, unpaired', () => {
+    const joined = joinReadyAnswers([{ questions: [{ ref: 'risk:RK1' }] }], [answer('risk:RK9')]);
+    expect(joined).toEqual([[null]]);
+    expect(joinReadyAnswers([], [answer('risk:RK1')])).toEqual([]);
   });
 });

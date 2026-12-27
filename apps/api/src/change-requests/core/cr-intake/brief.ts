@@ -16,6 +16,7 @@ import {
   plainAttachmentRefs,
 } from '@rogo/api-schemas';
 
+import { withoutTriageCode } from '../../../shared/core/domain/triage-sections.js';
 import type { WorkItemForIntake } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
 
 type Names = ReadonlyMap<string, string>;
@@ -33,7 +34,12 @@ function coversLine(cr: ProposedChangeRequest): string {
 function workItemPart(workItem: WorkItemForIntake): string[] {
   const lines = [`## ${workItem.displayNumber} in its own words`, ''];
   for (const section of workItem.sections) {
-    lines.push(`### ${section.label}`, '', plainAttachmentRefs(section.text), '');
+    lines.push(
+      `### ${section.label}`,
+      '',
+      plainAttachmentRefs(withoutTriageCode(section.text)),
+      '',
+    );
   }
   // Its files by name (_plans/target-chat-and-attachments.md, 2.5): the CR's workspace does not
   // hold them, so design reads that they exist and what they are called.

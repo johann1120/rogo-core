@@ -496,6 +496,13 @@ the delivered diff and matches a pattern. Absent, empty or malformed, the defaul
 (`apps/api/src/shared/core/domain/spec-patterns.ts`). The accepted list is on the
 developer record's output, `outputData.deferredSpecs`.
 
+`settings.verification.screenCommand` (optional, one command) shows a screen of the product. Where
+it is set, the architect and change request intake get `view_screen`: Rogo runs the command in
+their trial workspace with the screen's name as its one argument, and the pictures it writes there
+are handed back as files to open. The name is plain words — letters, digits and spaces — as the
+repository's own list of screens has it. Absent, no run is offered the tool
+(`apps/api/src/change-requests/core/domain/verification-settings.ts`).
+
 A spec left for verification needs a required script to run it. On a repository whose
 `requiredScripts` is absent or empty nothing runs one after the developer delivers, so the
 release-plan gate refuses a step's `verifiedBy.specs` (`verified_by_without_verification`) and

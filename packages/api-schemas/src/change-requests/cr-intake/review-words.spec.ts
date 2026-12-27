@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  changedForReview,
+  ownerApproves,
   type PartQuestion,
   PROGRESS_STEPS,
   partOf,
@@ -68,5 +70,47 @@ describe('partState', () => {
     expect(
       partState('C1.scope', { ...base, changed: ['C1.scope'], questions: [first, second] }),
     ).toEqual({ kind: 'changed', by: { type: 'answer', questionId: 'Q3' } });
+  });
+});
+
+describe('what the owner approves', () => {
+  const cr = { key: 'C1', requirements: ['intake R1'] };
+
+  it("is the owner's needs where the proposal has them, else the change request's requirements", () => {
+    expect(ownerApproves({ needs: ['need 1', 'need 2'] }, cr)).toEqual(['need 1', 'need 2']);
+    expect(ownerApproves({}, cr)).toEqual(['intake R1']);
+    expect(ownerApproves({}, {})).toEqual([]);
+    expect(ownerApproves({ needs: [] }, cr)).toEqual([]);
+  });
+
+  it('marks the requirements part for an edit to the needs', () => {
+    const proposal = { needs: ['need 1'], changeRequests: [cr] };
+    expect(changedForReview(['needs'], proposal)).toEqual(['C1.requirements']);
+    const state = partState('C1.requirements', {
+      waiting: [],
+      changed: changedForReview(['needs'], proposal),
+      questions: [],
+      comments: [],
+    });
+    expect(state).toEqual({ kind: 'changed', by: { type: 'analyst' } });
+  });
+
+  it("leaves the owner's text unmarked for an edit to intake's own requirements", () => {
+    const proposal = { needs: ['need 1'], changeRequests: [cr] };
+    expect(changedForReview(['C1.requirements', 'C1.R2', 'C1.scope'], proposal)).toEqual([
+      'C1.scope',
+    ]);
+    expect(changedForReview(['needs', 'C1.requirements'], proposal)).toEqual(['C1.requirements']);
+  });
+
+  it('keeps every path of a proposal without needs, and marks requirements when needs went away', () => {
+    const proposal = { changeRequests: [cr, { key: 'C2' }] };
+    expect(changedForReview(['C1.requirements', 'C2.R1', 'understood'], proposal)).toEqual([
+      'C1.requirements',
+      'C2.R1',
+      'understood',
+    ]);
+    expect(changedForReview(['needs'], proposal)).toEqual(['C1.requirements', 'C2.requirements']);
+    expect(changedForReview(['needs'], {})).toEqual([]);
   });
 });

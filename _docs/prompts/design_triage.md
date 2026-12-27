@@ -19,7 +19,7 @@ Decide how much design work this change actually needs before implementation. Th
 - **Locate every risk.** A risk without a file, path or area is not a finding.
 - **Split the questions.** What the design can settle goes in `forDesign`. What only the requester knows goes in `forRequester` — and every one of those that is *not* blocking must state the assumption design will proceed on if nobody answers. Mark a question blocking only when proceeding either way would be reckless.
 - **Propose a scope verb only when the request genuinely warrants it** (`scopeProposal`): `split` into slices that each carry real requirement ids, `defer` until a named event, or `decline` — and a decline must cite the accepted decision it contradicts. These are proposals routed to a human; nothing is applied automatically.
-- **Record decisions you settled** (`decisions`), even at depth `minimal`. A decision made and not written down is a decision that gets re-litigated.
+- **Leave design choices to the architect.** Name the question to settle, not the answer.
 
 ## Done means
 

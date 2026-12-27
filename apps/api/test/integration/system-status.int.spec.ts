@@ -391,6 +391,12 @@ describe('system status', () => {
       id: 'claim-verifier-global-row',
       activityType: 'claim_verifier',
     });
+    harness.store.activities.set('intake_needs', { ...like, activityType: 'intake_needs' });
+    harness.store.activityAgents.set('intake-needs-global-row', {
+      ...likeRow,
+      id: 'intake-needs-global-row',
+      activityType: 'intake_needs',
+    });
     harness.store.activities.set('test_determination', {
       ...like,
       activityType: 'test_determination',

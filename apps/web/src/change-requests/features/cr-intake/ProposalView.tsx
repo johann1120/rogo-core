@@ -8,6 +8,7 @@
 // its state and **Comment**.
 
 import type {
+  Experiment,
   IntakeCommentView,
   IntakeDecisionView,
   IntakeQuestionView,
@@ -16,6 +17,7 @@ import type {
 } from '@rogo/api-schemas';
 import type { ReactNode } from 'react';
 
+import { ExperimentList } from '@/change-requests/components/cr-detail/design/ExperimentList';
 import { Brief } from '@/shared/components/ui/brief';
 import { Button } from '@/shared/components/ui/button';
 import { Disclosure } from '@/shared/components/ui/disclosure';
@@ -26,9 +28,19 @@ import { cn } from '@/shared/lib/utils';
 
 import { EpicPlanView } from './EpicPlanView';
 import type { AreaLabelOf } from './intake-areas';
-import { coverage, ownerShapeOf, partState, SHAPE_DECISION_ID, shapeWords } from './intake-words';
+import {
+  changedForReview,
+  coverage,
+  ownerShapeOf,
+  partState,
+  SHAPE_DECISION_ID,
+  shapeWords,
+} from './intake-words';
 import { ProposalPart } from './ProposalPart';
-import { ProposedChangeRequestCard } from './ProposedChangeRequestCard';
+import {
+  ProposedChangeRequestCard,
+  ProposedChangeRequestDetails,
+} from './ProposedChangeRequestCard';
 
 export interface ProposalViewProps {
   readonly version: ProposalVersionView;
@@ -39,6 +51,7 @@ export interface ProposalViewProps {
   readonly waiting: readonly IntakeQuestionView[];
   readonly decisions: readonly IntakeDecisionView[];
   readonly comments: readonly IntakeCommentView[];
+  readonly tried?: readonly Experiment[] | undefined;
   readonly readOnly: boolean;
   // The parts lit by the question the person is on.
   readonly lit: ReadonlySet<string>;
@@ -73,6 +86,8 @@ function List({ items }: { readonly items: readonly string[] | undefined }) {
   return <Brief items={items} className={cn('block text-sm', AGENT_VOICE)} />;
 }
 
+const TRIED_LABEL = 'Everything this intake tried';
+
 function crsHeading(count: number): string {
   if (count > 1) return `${String(count)} change requests to create`;
   if (count === 1) return 'The change request to create';
@@ -93,12 +108,60 @@ function chosenWords(decision: IntakeDecisionView): string {
   return decision.chosen;
 }
 
+function fromOwner(decision: IntakeDecisionView): boolean {
+  return decision.source === 'owner' || decision.source === 'carried';
+}
+
+function Decisions({
+  items,
+  onChallenge,
+}: {
+  readonly items: readonly IntakeDecisionView[];
+  readonly onChallenge: ((decision: IntakeDecisionView) => void) | undefined;
+}) {
+  if (items.length === 0) return <p className="text-sm text-muted-foreground">None yet.</p>;
+  return (
+    <ul className="flex flex-col gap-2 text-sm">
+      {items.map((decision) => (
+        <li
+          key={decision.id}
+          className="grid grid-cols-[7rem_minmax(0,1fr)_auto] items-start gap-2"
+        >
+          <Pill className={sourceChip(decision.source)}>
+            {SOURCE_WORD.get(decision.source) ?? decision.source}
+          </Pill>
+          <span className="flex flex-col">
+            <b>
+              {decision.decision}: {chosenWords(decision)}
+            </b>
+            <span className="text-muted-foreground">{decision.reason}</span>
+          </span>
+          {decision.source === 'default' && onChallenge !== undefined ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                onChallenge(decision);
+              }}
+            >
+              Challenge
+            </Button>
+          ) : (
+            <span />
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function ProposalView(props: ProposalViewProps) {
   const { version, readOnly, lit } = props;
   const proposal: ProposalDraft = version.proposal;
   const ctx = {
     waiting: props.waiting,
-    changed: version.changed,
+    changed: changedForReview(version.changed, proposal),
     questions: props.questions,
     comments: props.comments,
   };
@@ -118,6 +181,29 @@ export function ProposalView(props: ProposalViewProps) {
   const lines = coverage(props.doneWhen, proposal);
   // A shape the person decided shows as theirs; the verdict only suggested one (3.6).
   const owner = ownerShapeOf(props.decisions);
+  const { needs } = proposal;
+  const understood = part('understood', 'What we understood', <List items={proposal.understood} />);
+  const notePart = (anchor: string, title: string, body: ReactNode) => (
+    <section key={anchor} aria-label={`Intake's ${title}`} className="px-3 py-2">
+      <h4 className="text-sm font-medium">{title}</h4>
+      {body}
+    </section>
+  );
+  const passed =
+    needs === undefined
+      ? props.decisions
+      : props.decisions.filter((decision) => fromOwner(decision));
+  const own = props.decisions.filter((decision) => !fromOwner(decision));
+  const tried = props.tried ?? [];
+  const triedTitle = `${TRIED_LABEL} (${String(tried.length)})`;
+  const challenge = readOnly
+    ? undefined
+    : (decision: IntakeDecisionView) => {
+        void props.onComment(
+          'decisions',
+          `About ${decision.id} (${decision.decision}), which you assumed: `,
+        );
+      };
 
   return (
     <div className="flex flex-col gap-3">
@@ -138,7 +224,7 @@ export function ProposalView(props: ProposalViewProps) {
         </span>
       </div>
 
-      {part('understood', 'What we understood', <List items={proposal.understood} />)}
+      {needs === undefined && understood}
 
       {proposal.epicPlan !== undefined && (
         <EpicPlanView
@@ -199,54 +285,52 @@ export function ProposalView(props: ProposalViewProps) {
               areaLabel={props.areaLabel}
               part={part}
               plan={proposal.epicPlan}
+              needs={needs}
               {...(!readOnly && crs.length > 1 && { onDrop: props.onDrop })}
             />
           ))
         )}
       </section>
 
-      {part(
-        'decisions',
-        'Decisions',
-        props.decisions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">None yet.</p>
-        ) : (
-          <ul className="flex flex-col gap-2 text-sm">
-            {props.decisions.map((decision) => (
-              <li
-                key={decision.id}
-                className="grid grid-cols-[7rem_minmax(0,1fr)_auto] items-start gap-2"
-              >
-                <Pill className={sourceChip(decision.source)}>
-                  {SOURCE_WORD.get(decision.source) ?? decision.source}
-                </Pill>
-                <span className="flex flex-col">
-                  <b>
-                    {decision.decision}: {chosenWords(decision)}
-                  </b>
-                  <span className="text-muted-foreground">{decision.reason}</span>
-                </span>
-                {decision.source === 'default' && !readOnly ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      void props.onComment(
-                        'decisions',
-                        `About ${decision.id} (${decision.decision}), which you assumed: `,
-                      );
-                    }}
-                  >
-                    Challenge
-                  </Button>
-                ) : (
-                  <span />
+      {part('decisions', 'Decisions', <Decisions items={passed} onChallenge={challenge} />)}
+
+      {needs !== undefined && (
+        <div className="px-3">
+          <Disclosure summary="Intake's notes — not passed on">
+            <div className="flex flex-col gap-1">
+              {understood}
+              {crs.map((cr) => (
+                <ProposedChangeRequestDetails
+                  key={cr.key}
+                  cr={cr}
+                  part={notePart}
+                  areaLabel={props.areaLabel}
+                />
+              ))}
+              {notePart(
+                'decisions',
+                'What the analyst decided',
+                <Decisions items={own} onChallenge={challenge} />,
+              )}
+              {tried.length > 0 &&
+                notePart(
+                  'tried',
+                  triedTitle,
+                  <ExperimentList experiments={tried} label={TRIED_LABEL} />,
                 )}
-              </li>
-            ))}
-          </ul>
-        ),
+            </div>
+          </Disclosure>
+        </div>
+      )}
+
+      {needs === undefined && tried.length > 0 && (
+        <div className="px-3">
+          <Disclosure summary={triedTitle}>
+            <div className="pt-2">
+              <ExperimentList experiments={tried} label={TRIED_LABEL} />
+            </div>
+          </Disclosure>
+        </div>
       )}
 
       <div className="px-3 pb-3">

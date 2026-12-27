@@ -402,6 +402,7 @@ export const submitAssessmentSchema = z.object({
   constraints: z.array(assessmentConstraintSchema),
   // Goal: empty.
   openQuestions: z.array(assessmentOpenQuestionSchema),
+  handover: z.literal('needs').optional(),
 });
 export type SubmitAssessmentInput = z.infer<typeof submitAssessmentSchema>;
 

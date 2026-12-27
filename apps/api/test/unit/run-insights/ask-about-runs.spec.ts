@@ -57,6 +57,12 @@ const checkouts: RunCheckouts = {
   sweep: () => Promise.resolve([]),
 };
 
+const fromIntake = (customerId: string) => ({
+  feature: 'cr_intake',
+  customerId,
+  question: 'What went wrong here before?',
+});
+
 describe("a step's question about runs", () => {
   let records: InMemoryRunRecordStore;
   let analyses: InMemoryAnalysisStore;
@@ -198,6 +204,21 @@ describe("a step's question about runs", () => {
     });
     const [stored] = await analyses.list({ limit: 10 });
     expect(stored?.recordIds).toHaveLength(1);
+  });
+
+  it("answers an intake over its own customer's finished runs", async () => {
+    expect(await questions().ask(fromIntake(CUSTOMER))).toMatchObject({ state: 'answered' });
+    const [stored] = await analyses.list({ limit: 10 });
+    expect(stored).toMatchObject({
+      asker: { kind: 'service', name: 'cr_intake', customerId: CUSTOMER },
+      customerId: CUSTOMER,
+    });
+    expect(await questions().ask(fromIntake('00000000-0000-4000-8000-0000000000ff'))).toMatchObject(
+      {
+        state: 'failed',
+        reason: 'no change request here has a finished run yet',
+      },
+    );
   });
 });
 

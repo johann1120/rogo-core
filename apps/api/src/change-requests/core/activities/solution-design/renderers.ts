@@ -17,7 +17,7 @@
 // The degrade path (no submit) renders the always-present four, banner-first,
 // with whatever the draft managed to record.
 
-import type { HighLevelDesign } from '@rogo/api-schemas';
+import type { Experiment, HighLevelDesign } from '@rogo/api-schemas';
 import { MAP_FOLDER_FIELDS } from '@rogo/api-schemas';
 import type { AgentArtifact } from '../../../../agent-execution/core/domain/agent.js';
 import { renderDecisions as renderDecisionFiles } from '../../../../governance/core/design-decision-driven-governance/index.js';
@@ -28,6 +28,7 @@ import type { AdoptedAssumption } from '../../domain/adopted-assumptions.js';
 import { adoptedAssumptionList } from '../../domain/adopted-assumptions.js';
 import type { HighLevelDesignComponent } from '../../domain/high-level-design-mermaid.js';
 import { renderHighLevelDesignView } from '../../domain/high-level-design-mermaid.js';
+import { renderExperiments } from '../experiments-document.js';
 import { facts, factsInline, factsOr, renderClaimsTable } from '../render.js';
 import type {
   DesignInterface,
@@ -55,6 +56,8 @@ export interface RenderDesignInput {
   // The requester questions Rogo answered with the triage's assumption
   // (pipeline-efficiency #13), listed under Assumptions. Absent = none.
   adoptedAssumptions?: readonly AdoptedAssumption[] | undefined;
+  // What the architect tried while designing, and what each run showed.
+  experiments?: readonly Experiment[] | undefined;
   degraded: boolean;
   // ISO date stamped into the ADR files this design records.
   today: string;
@@ -100,6 +103,9 @@ export function renderDesignDocs(input: RenderDesignInput): AgentArtifact[] {
   docs.push(doc('decisions.md', renderDecisions(input)), doc('risks.md', renderRisks(input)));
   if (hasTraceability) docs.push(doc('traceability.md', renderTraceability(input)));
   if (full) docs.push(doc('open-questions.md', renderOpenQuestions(input)));
+  const experiments = input.experiments ?? [];
+  if (experiments.length > 0)
+    docs.push(doc('experiments.md', renderExperiments(titleOf(input, 'Experiments'), experiments)));
   // The decisions also land in the shared cross-CR store (req §24) as
   // `proposed` — they become precedent only when a human approves the design
   // that carried them. Rendered through the store's own writer so the format
@@ -137,7 +143,11 @@ function header(input: RenderDesignInput, title: string): string {
   const banner = input.degraded
     ? '\n\n> **Degraded:** the run ended without a complete, validated submit; this document reflects everything recorded up to that point.'
     : '';
-  return `# ${title} — CR-${String(input.crNumber)} ${input.crTitle}${banner}`;
+  return `# ${titleOf(input, title)}${banner}`;
+}
+
+function titleOf(input: RenderDesignInput, title: string): string {
+  return `${title} — CR-${String(input.crNumber)} ${input.crTitle}`;
 }
 
 function section(heading: string, body: string): string {

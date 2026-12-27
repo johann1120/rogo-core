@@ -347,6 +347,7 @@ describe('IntakeWorkspace — a shaping intake is as it was', () => {
     changeRequests: [entry('C1', 'Reopen a change request')],
     decisions: [],
     notes: {},
+    needs: entry('C1', 'Reopen a change request').requirements,
   };
   const detail: IntakeDetail = reworkDetail(
     {
@@ -392,7 +393,7 @@ describe('IntakeWorkspace — a shaping intake is as it was', () => {
     expect(title.compareDocumentPosition(kicker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(header).queryByText(/rework the plan/)).toBeNull();
 
-    expect(within(proposal()).getByRole('region', { name: 'What we understood' })).toBeTruthy();
+    expect(within(proposal()).getByRole('region', { name: 'What you need' })).toBeTruthy();
     expect(within(proposal()).queryByRole('region', { name: 'Drafts' })).toBeNull();
     expect(
       within(header).getByRole('button', { name: /Create CR on ledgerly-api and start design/ }),

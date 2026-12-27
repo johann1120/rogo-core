@@ -327,6 +327,94 @@ function panelOf(outputData: Record<string, unknown>) {
   );
 }
 
+function the<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('not on the page');
+  return value;
+}
+
+const fold = () => screen.queryByText(/^What was tried/);
+
+describe('SolutionDesignPanel — what was tried', () => {
+  afterEach(cleanup);
+
+  const TRIED = [
+    {
+      path: 'src/list.test.ts',
+      content: 'it("keeps the list after Close", () => {});\n',
+      at: '2026-12-26T10:00:00.000Z',
+      results: [
+        {
+          check: 'unit-tests',
+          state: 'failed',
+          output: 'expected 3, got 0',
+          at: '2026-12-26T10:01:00.000Z',
+        },
+        { check: 'unit-tests', state: 'passed', at: '2026-12-26T10:05:00.000Z' },
+      ],
+    },
+    {
+      path: 'src/list.ts',
+      content: 'export const KEEP = true;\n',
+      diff: '-export const KEEP = false;\n+export const KEEP = true;',
+      at: '2026-12-26T10:02:00.000Z',
+      results: [],
+    },
+  ];
+
+  it('lists each trial after the risks, with every result, and "not run" where there is none', () => {
+    render(panelOf({ payload: fullPayload, experiments: TRIED }));
+    const summary = fold();
+    expect(summary?.textContent).toBe('What was tried (2)');
+    const risks = screen.getByText(/^Risks \(/);
+    expect(
+      risks.compareDocumentPosition(the(summary)) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    const trials = within(screen.getByRole('list', { name: 'What was tried' })).getAllByTestId(
+      'experiment',
+    );
+    expect(trials).toHaveLength(2);
+    const first = within(the(trials[0]));
+    expect(trials[0]?.textContent).toContain('src/list.test.ts');
+    expect(first.getAllByTestId('experiment-result').map((row) => row.textContent)).toEqual([
+      expect.stringContaining('failed'),
+      expect.stringContaining('passed'),
+    ]);
+    expect(first.getByTestId('experiment-output').textContent).toBe('expected 3, got 0');
+    expect(first.getByTestId('experiment-code').textContent).toContain(
+      'keeps the list after Close',
+    );
+    expect(first.queryByText('not run')).toBeNull();
+
+    const second = within(the(trials[1]));
+    expect(second.getByText('not run')).toBeTruthy();
+    expect(second.queryByTestId('experiment-result')).toBeNull();
+    expect(second.getByTestId('experiment-diff').textContent).toContain(
+      '+export const KEEP = true;',
+    );
+  });
+
+  it('keeps the code, the output and the change folded', () => {
+    render(panelOf({ payload: fullPayload, experiments: TRIED }));
+    for (const id of ['experiment-code', 'experiment-output', 'experiment-diff']) {
+      for (const box of screen.getAllByTestId(id)) {
+        expect(box.closest('details')?.hasAttribute('open')).toBe(false);
+      }
+    }
+  });
+
+  it('shows no fold when nothing was tried, or on a record from before trials were kept', () => {
+    render(panelOf({ payload: fullPayload, experiments: [] }));
+    expect(fold()).toBeNull();
+    cleanup();
+    render(panelOf({ payload: fullPayload }));
+    expect(fold()).toBeNull();
+    cleanup();
+    render(panelOf({ payload: fullPayload, experiments: 'none' }));
+    expect(fold()).toBeNull();
+  });
+});
+
 describe('SolutionDesignPanel — the unmapped count', () => {
   afterEach(cleanup);
 

@@ -116,6 +116,166 @@ function renderView(over: Partial<ProposalViewProps> = {}) {
   return props;
 }
 
+function decision(id: string, source: 'code' | 'owner'): ProposalViewProps['decisions'][number] {
+  return {
+    intakeId: 'i',
+    id,
+    decision: `${id} decided`,
+    chosen: 'so',
+    reason: 'why',
+    source,
+    questionId: null,
+    location: null,
+  };
+}
+
+describe('what the owner approves', () => {
+  it('shows what the owner needs and folds what intake noted for itself', () => {
+    const shown = version([cr('C1')], { submitted: true });
+    renderView({
+      version: {
+        ...shown,
+        proposal: {
+          ...shown.proposal,
+          needs: [
+            {
+              id: 'R1',
+              title: 'Reopen a request',
+              type: 'functional',
+              statement: ['A cancelled request can be opened again.'],
+              acceptanceCriteria: [
+                { id: 'R1-AC1', criterion: 'It is open again.', shape: 'example' },
+              ],
+            },
+          ],
+        },
+      },
+      decisions: [decision('D1', 'code'), decision('D2', 'owner')],
+    });
+    const notes = screen.getByText("Intake's notes — not passed on").closest('details');
+    expect(notes?.open).toBe(false);
+    expect(notes?.contains(screen.getByText('Reopen a request'))).toBe(false);
+    expect(notes?.contains(screen.getByText('It works'))).toBe(true);
+    expect(notes?.contains(screen.getByText('Where invoices are'))).toBe(true);
+    expect(notes?.contains(screen.getByText(/^D1 decided/))).toBe(true);
+    expect(notes?.contains(screen.getByText(/^D2 decided/))).toBe(false);
+  });
+});
+
+function the<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error('not on the page');
+  return value;
+}
+
+const list = () => screen.queryByRole('list', { name: 'Everything this intake tried' });
+
+describe('what intake tried', () => {
+  const TRIED = [
+    {
+      path: 'repository/src/reopen.test.ts',
+      content: 'it("reopens", () => {});\n',
+      at: '2026-12-26T10:00:00.000Z',
+      results: [
+        {
+          check: 'unit-tests',
+          state: 'failed',
+          output: 'still cancelled',
+          at: '2026-12-26T10:01:00.000Z',
+        },
+      ],
+    },
+    {
+      path: 'repository/src/reopen.ts',
+      content: 'export const REOPEN = true;\n',
+      at: '2026-12-26T10:02:00.000Z',
+      results: [],
+    },
+  ];
+  const NEED = {
+    id: 'R1',
+    title: 'Reopen a request',
+    type: 'functional' as const,
+    statement: ['A cancelled request can be opened again.'],
+    acceptanceCriteria: [
+      { id: 'R1-AC1', criterion: 'It is open again.', shape: 'example' as const },
+    ],
+  };
+
+  it('with needs: inside intake’s notes, labelled as everything this intake tried', () => {
+    const shown = version([cr('C1')], { submitted: true });
+    renderView({
+      version: { ...shown, proposal: { ...shown.proposal, needs: [NEED] } },
+      tried: TRIED,
+    });
+    const notes = screen.getByText("Intake's notes — not passed on").closest('details');
+    const trials = list();
+    expect(trials).not.toBeNull();
+    expect(notes?.contains(trials)).toBe(true);
+    expect(screen.getByText('Everything this intake tried (2)')).toBeTruthy();
+    const rows = within(the(trials)).getAllByTestId('experiment');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.textContent).toContain('repository/src/reopen.test.ts');
+    expect(rows[0]?.textContent).toContain('failed');
+    expect(within(the(rows[1])).getByText('not run')).toBeTruthy();
+  });
+
+  it('without needs, where that fold does not exist: a fold of its own', () => {
+    renderView({ version: version([cr('C1')], { submitted: true }), tried: TRIED });
+    expect(screen.queryByText("Intake's notes — not passed on")).toBeNull();
+    const fold = screen.getByText('Everything this intake tried (2)').closest('details');
+    expect(fold?.open).toBe(false);
+    expect(fold?.contains(list())).toBe(true);
+  });
+
+  it('shows nothing when it tried nothing, or on an intake read from before trials were sent', () => {
+    renderView({ version: version([cr('C1')], { submitted: true }), tried: [] });
+    expect(screen.queryByText(/Everything this intake tried/)).toBeNull();
+    cleanup();
+    renderView({ version: version([cr('C1')], { submitted: true }) });
+    expect(screen.queryByText(/Everything this intake tried/)).toBeNull();
+    cleanup();
+    const shown = version([cr('C1')], { submitted: true });
+    renderView({ version: { ...shown, proposal: { ...shown.proposal, needs: [NEED] } } });
+    expect(screen.queryByText(/Everything this intake tried/)).toBeNull();
+  });
+});
+
+describe('change markers follow what the owner approves', () => {
+  const NEEDS = [
+    {
+      id: 'R1',
+      title: 'Reopen a request',
+      type: 'functional' as const,
+      statement: ['A cancelled request can be opened again.'],
+      acceptanceCriteria: [
+        { id: 'R1-AC1', criterion: 'It is open again.', shape: 'example' as const },
+      ],
+    },
+  ];
+  const withNeeds = (changed: string[]) => {
+    const shown = version([cr('C1')], { submitted: true, changed });
+    return { ...shown, proposal: { ...shown.proposal, needs: NEEDS } };
+  };
+
+  it('marks "What you need" when the needs changed', () => {
+    renderView({ version: withNeeds(['needs']) });
+    const needs = screen.getByRole('region', { name: 'What you need' });
+    expect(within(needs).getByText(/Changed by the analyst/i)).toBeTruthy();
+  });
+
+  it("does not mark it when only intake's own requirements changed", () => {
+    renderView({ version: withNeeds(['C1.requirements']) });
+    const needs = screen.getByRole('region', { name: 'What you need' });
+    expect(within(needs).queryByText(/Changed by/i)).toBeNull();
+  });
+
+  it('still marks the requirements of a proposal without needs', () => {
+    renderView({ version: version([cr('C1')], { changed: ['C1.requirements'] }) });
+    const requirements = screen.getByRole('region', { name: 'Requirements' });
+    expect(within(requirements).getByText(/Changed by the analyst/i)).toBeTruthy();
+  });
+});
+
 describe('ProposalView', () => {
   it('marks a part a waiting question changes: Needs you', () => {
     renderView({ waiting: [question('Q1')] });

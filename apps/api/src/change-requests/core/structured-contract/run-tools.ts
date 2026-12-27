@@ -36,7 +36,7 @@ export function withRunTools<TPayload, TToolsInput>(
     sessionTools: { ...session.sessionTools, tools: [...session.sessionTools.tools, ...bound] },
     allowedTools: [
       ...session.allowedTools,
-      ...names.map((name) => toolWireName(contract.serverName, name)),
+      ...bound.map(({ name }) => toolWireName(contract.serverName, name)),
     ],
   };
 }

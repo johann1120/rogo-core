@@ -29,6 +29,7 @@ import type { EditedFiles, FileEdit, RestoredFile } from '../scope/worktree-edit
 import type { ContractStepFacts, RunWorkspace } from '../structured-contract/contract.js';
 import type { PanelMemberView } from '../structured-contract/panel/disposition.js';
 import type { RunCheckFacts } from '../verification/check-runs.js';
+import type { Experiments, Screens } from '../verification/experiment-workspace.js';
 import type { VerificationFacts } from '../verification/verification-facts.js';
 
 export interface CrRunFacts extends GitRunFacts, GovernanceRunFacts, ContractStepFacts {
@@ -64,6 +65,10 @@ export interface CrRunFacts extends GitRunFacts, GovernanceRunFacts, ContractSte
   // The checks Rogo runs for the run on its worktree — in the background, its edits held while
   // one runs — with their results, its sandbox and its base's checks (Phase 6, `check-runs.ts`).
   readonly checks?: RunCheckFacts;
+  // The run's own experiment workspace, each write and result kept on its record.
+  readonly experiments?: Experiments;
+  // The screens it can look at, where its repository names a command that shows one.
+  readonly screens?: Screens;
   // The run's own dry run (3.1): what its submit would decide on a candidate, judged with the live
   // gate context and session state, nothing saved (`diagnoseSubmission`). Built by the engine.
   readonly checkSubmission?: (candidate: Record<string, unknown>) => Promise<unknown>;

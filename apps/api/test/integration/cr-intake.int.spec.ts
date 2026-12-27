@@ -680,19 +680,34 @@ describe('/api/cr-intake', () => {
       expect(open.params.initialPrompt).toContain('**DW1** The invoice shows the VAT number');
       expect(open.params.sessionTools?.tools.map((t) => t.name).toSorted()).toEqual([
         'ask_owner',
+        'check_citation',
+        'check_environment',
+        'check_results',
+        'check_status',
         // Its dry run, a run tool (model-step-tools 3.1).
         'check_submission',
         // The code map (model-step-tools 5.4).
         'code_map',
+        'file_at',
+        'history',
+        'list_files',
+        'locate_symbol',
         // What it owes (model-step-tools 5.3).
         'obligations',
+        'quote_at',
         // Its checkouts' files (model-step-tools 4.1).
         'read_file',
         'record_decision',
         // The owner's shape from their words (_plans/intake-reruns-and-ask-about-intake.md, 3.5).
         'record_owner_shape',
+        'references',
+        'reset_experiment',
+        'run_check',
+        'search_files',
+        'spec_files',
         'submit_proposal',
         'update_proposal',
+        'write_experiment',
       ]);
       expect(open.params.cwd).toContain(id);
       // `sessions.maxTurns`' default, never the agent row's 100 (agent-run-caps-as-settings 2.4).

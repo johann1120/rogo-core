@@ -24,6 +24,7 @@ import {
   renderReviseBrief,
 } from '../../../src/change-requests/core/review-protocol/revise-run.js';
 import { reviseScopeFindings } from '../../../src/change-requests/core/review-protocol/revise-scope-rule.js';
+import { stepQuestionsOpen } from '../../../src/change-requests/core/structured-contract/completion/ready-for-review.js';
 import {
   type CompletionContext,
   contractForRun,
@@ -565,6 +566,38 @@ describe('the ready turn on a revise (3.6)', () => {
     expect(finding?.message).toContain('EVERY edit again');
     expect(finding?.message).toContain('not the whole payload');
     expect(finding?.message).not.toContain('rule.other');
+  });
+
+  it('asks about the risks and guesses the revise added or changed, and to try each fix', async () => {
+    const { contract, ctx } = await revisionCase(
+      SOLUTION_DESIGN_CONTRACT_ID,
+      world.base,
+      FAILED.at(0),
+      1,
+    );
+    const risk = base.risks[0];
+    if (risk === undefined) throw new Error('the base design has no risk');
+    const next = {
+      ...world.base,
+      risks: [...base.risks, { ...risk, id: 'RISK-9', risk: 'The new fix drops the last row.' }],
+    };
+    const turn = (submitted: unknown) =>
+      readyForReviewCheckOf(contract)?.check({ ...readyCtx(submitted), gateContext: ctx });
+    const finding = turn(next);
+    const refs = finding?.issued?.map((question) => question.ref) ?? [];
+    expect(refs[0]).toBe('risk:RISK-9');
+    expect(refs.filter((ref) => ref.startsWith('risk:') || ref.startsWith('guess:'))).toEqual([
+      'risk:RISK-9',
+    ]);
+    expect(refs).toContain('response-1');
+    expect(finding?.message).toContain('Do these first');
+    expect(finding?.message).toContain('try the change now');
+    const issuedBy = (submitted: unknown) => [
+      { issuedAt: '2026-01-01T00:00:00.000Z', questions: [...(turn(submitted)?.issued ?? [])] },
+    ];
+    expect(stepQuestionsOpen(contract, next, issuedBy(next))).toBe(true);
+    expect(stepQuestionsOpen(contract, world.base, issuedBy(world.base))).toBe(true);
+    expect(stepQuestionsOpen(contract, { ...next, readyCheck: [] }, issuedBy(next))).toBe(false);
   });
 
   it('is not asked when nothing failed on an obligation and nothing was edited', async () => {

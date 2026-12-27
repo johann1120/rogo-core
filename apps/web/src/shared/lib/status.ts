@@ -597,6 +597,26 @@ export function reviewCheckChip(state: string): string {
   return REVIEW_CHECK_CHIP.get(state) ?? DEFAULT_STATUS_CHIP;
 }
 
+const EXPERIMENT_RESULT = new Map<string, { chip: string; label: string }>([
+  ['passed', { chip: 'bg-success/15 text-success', label: 'passed' }],
+  ['failed', { chip: 'bg-destructive/15 text-destructive', label: 'failed' }],
+  ['error', { chip: 'bg-destructive/15 text-destructive', label: 'error' }],
+  ['skipped', { chip: 'bg-muted text-muted-foreground', label: 'skipped' }],
+  ['unavailable', { chip: 'bg-warning/15 text-warning', label: 'unavailable' }],
+  ['tree_changed', { chip: 'bg-warning/15 text-warning', label: 'tree changed' }],
+  ['aborted', { chip: 'bg-warning/15 text-warning', label: 'aborted' }],
+]);
+
+export const EXPERIMENT_NOT_RUN_CHIP = 'bg-muted text-muted-foreground';
+
+export function experimentResultChip(state: string): string {
+  return EXPERIMENT_RESULT.get(state)?.chip ?? DEFAULT_STATUS_CHIP;
+}
+
+export function experimentResultLabel(state: string): string {
+  return EXPERIMENT_RESULT.get(state)?.label ?? state;
+}
+
 const REVIEW_TURN_CHIP = new Map<string, string>([
   ['approved', 'bg-success/15 text-success'],
   ['revised', 'bg-info/15 text-info'],

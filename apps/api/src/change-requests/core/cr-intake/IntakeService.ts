@@ -14,6 +14,7 @@
 
 import {
   type IntakeAnswer,
+  mustBeSubmittedAgain,
   type Proposal,
   proposalSchema,
   type RecordDecisionInput,
@@ -48,6 +49,7 @@ import type { OwnerAnswerItem } from '../../../agent-execution/core/ports/sessio
 import { getWorkSignal } from '../../../dispatch/core/ports/WorkSignal.port.js';
 import { getAuditEmitter } from '../../../platform/core/ports/AuditEmitter.port.js';
 import { withRunContext } from '../../../run-context.js';
+import { runQuestionsPort } from '../../../run-insights/core/ports/RunQuestions.port.js';
 import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { type Actor, actorFromId, person } from '../../../shared/core/domain/actor.js';
 import { AlreadyStartedError, CrNotStartableError } from '../../../shared/core/domain/errors.js';
@@ -59,6 +61,7 @@ import type { WorkItemForIntake } from '../../../work-tracking/core/ports/WorkIt
 import { getWorkItemReader } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
 import { getArtifactPersister } from '../ports/ArtifactPersister.port.js';
 import { getChangeRequestGateway } from '../ports/ChangeRequestGateway.port.js';
+import { getFeatureExperiments } from '../ports/FeatureExperiments.port.js';
 import { getStepCommentService } from '../ports/StepCommentService.port.js';
 import { runToolsPorts } from '../run-tools/registry.js';
 import { type ActivityHost, createEngine } from '../structured-contract/index.js';
@@ -67,6 +70,7 @@ import { crIntakeContract } from './contract.js';
 import { ApproveIncompleteError, IntakeRefusedError, isIntakeRefusalCode } from './errors.js';
 import { lastSubmittedAt, writesSince } from './follow-up.js';
 import { intakeKind, intakeKindFor } from './kinds/registry.js';
+import { ownerDecisions } from './needs.js';
 import { getHeadlessIntakeLauncher } from './ports/HeadlessIntakeLauncher.port.js';
 import { getIntakeCheckouts } from './ports/IntakeCheckouts.port.js';
 import { getIntakePrompts } from './ports/IntakePrompts.port.js';
@@ -89,6 +93,7 @@ import {
   shapeWords,
 } from './shape.js';
 import { toIntakeResult } from './to-intake-result.js';
+import { intakeTrials } from './trials.js';
 import {
   type Intake,
   type IntakePurpose,
@@ -437,6 +442,7 @@ export class IntakeService {
       comments: getStepCommentService(),
       audit: getAuditEmitter(),
       ...runToolsPorts(),
+      ...runQuestionsPort(),
     });
     const prepared = await engine.prepare(
       { contract: crIntakeContract, activityRole: 'analyst' },
@@ -466,6 +472,7 @@ export class IntakeService {
       params: withToolsets(
         {
           cwd: run.root,
+          ...(run.pictureDirs.length > 0 && { additionalDirectories: run.pictureDirs }),
           initialPrompt: message ?? run.prompt.first,
           model: config.model,
           authMode: config.authMode,
@@ -546,6 +553,7 @@ export class IntakeService {
     const id = key.slice(CR_INTAKE_FEATURE.length + 1);
     const intake = await getIntakeStore().get(id);
     if (intake === null) return;
+    getFeatureExperiments().stop(id);
     if (why === 'restart' && (intake.status === 'reading' || intake.status === 'drafting')) {
       await this.reopen(intake, 'The session restarted; carry on from your last draft.', true);
       return;
@@ -921,6 +929,15 @@ export class IntakeService {
     const stored = await store.proposalAt(intake.id, input.version);
     const proposal: Proposal = proposalSchema.parse(stored?.proposal);
 
+    if (mustBeSubmittedAgain(intake, proposal)) {
+      await store.setStatus(intake.id, 'drafting', { from: ['approving'] });
+      await this.runAgain(intake, 'Submit the proposal again.');
+      throw new IntakeRefusedError(
+        'NOT_SUBMITTED',
+        'this version says nothing of what you need: the analyst is submitting it again',
+      );
+    }
+
     const harness = this.options.production ? {} : (input.harness ?? {});
     // A rework's entries for the Epic's own change requests (stage 4, 9b) are theirs already:
     // only the new ones are created.
@@ -1015,6 +1032,7 @@ export class IntakeService {
     ]);
     const doneWhen = new Map(intake.doneWhen.map((line) => [line.id, line.text]));
     const restated: { key: string; changeRequestId: string }[] = [];
+    const experiments = await intakeTrials(intake.id);
     for (const [position, cr] of proposal.changeRequests.entries()) {
       if (cr.existing?.action !== 'restate') continue;
       const id = cr.existing.changeRequestId;
@@ -1031,6 +1049,7 @@ export class IntakeService {
           workItem,
           intake: { number: intake.number, workItemRef: intake.workItemRef },
         }),
+        experiments,
         ...(intake.assignments !== null && {
           assignments: intake.assignments.filter((a) => a.activityType !== CR_INTAKE_ACTIVITY),
         }),
@@ -1091,6 +1110,12 @@ export class IntakeService {
     ]);
     const doneWhen = new Map(intake.doneWhen.map((line) => [line.id, line.text]));
     const created: { key: string; changeRequestId: string }[] = [];
+    const [questions, decisions] = await Promise.all([
+      store.questions(intake.id),
+      store.decisions(intake.id),
+    ]);
+    const decided = ownerDecisions({ questions, decisions });
+    const experiments = proposal.needs === undefined ? await intakeTrials(intake.id) : [];
     try {
       // In an order where each comes after only ones made before it: creating in the order
       // proposed dropped an `after` naming a key listed later (stage 4, 9b).
@@ -1112,7 +1137,9 @@ export class IntakeService {
             key: cr.key,
             workItem,
             intake: { number: intake.number, workItemRef: intake.workItemRef },
+            ownerDecisions: decided,
           }),
+          experiments,
           origin: { feature: CR_INTAKE_FEATURE, id: intake.id, key: cr.key },
           ...(intake.assignments !== null && {
             assignments: intake.assignments.filter((a) => a.activityType !== CR_INTAKE_ACTIVITY),
@@ -1293,6 +1320,7 @@ export class IntakeService {
     await getIntakeStore().setSession(intake.id, null);
     try {
       await getIntakeCheckouts().release(intake.id);
+      await getFeatureExperiments().remove(intake.id);
     } catch (error) {
       // A checkout left behind is the daily sweep's; the intake is done.
       this.options.logWarn('cr_intake.checkouts.release_failed', { intakeId: intake.id, error });

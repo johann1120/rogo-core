@@ -122,6 +122,7 @@ const issuedQuestionSchema = z.object({
   ref: z.string(),
   obligationId: z.string().optional(),
   level: obligationLevelSchema.optional(),
+  subject: z.string().optional(),
 });
 
 const droppedFollowUpSchema = z.object({
@@ -240,6 +241,22 @@ export type DroppedFollowUp = z.infer<typeof droppedFollowUpSchema>;
 export type JudgeReplyEntry = z.infer<typeof judgeReplyEntrySchema>;
 export type ReadyCheckTurn = z.infer<typeof readyCheckTurnSchema>;
 
+export function joinReadyAnswers<A extends { readonly ref: string }>(
+  turns: readonly { readonly questions: readonly { readonly ref: string }[] }[],
+  answers: readonly A[],
+): (A | null)[][] {
+  const byRef = new Map(answers.map((answer) => [answer.ref, answer]));
+  const lastTurnOf = new Map<string, number>();
+  for (const [at, turn] of turns.entries()) {
+    for (const question of turn.questions) lastTurnOf.set(question.ref, at);
+  }
+  return turns.map((turn, at) =>
+    turn.questions.map((question) =>
+      lastTurnOf.get(question.ref) === at ? (byRef.get(question.ref) ?? null) : null,
+    ),
+  );
+}
+
 // ── reading a stored record for showing ──────────────────────────────────────
 //
 // The readers that SHOW a record (the web's validation views, the run audit) read what they can of
@@ -343,6 +360,7 @@ const issuedQuestionReadSchema = z.object({
   ref: z.string().min(1),
   obligationId: optionalText,
   level: optionalOf(obligationLevelSchema),
+  subject: optionalText,
 });
 
 const readyCheckTurnReadSchema = z.object({

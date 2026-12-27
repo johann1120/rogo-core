@@ -24,6 +24,8 @@ import {
 import { ClaudeCodeHeadlessAgent } from '../../../src/agent-execution/infrastructure/agents/model-agent.js';
 import { CR_REVIEW_CONTRACT_ID } from '../../../src/change-requests/core/activities/cr-reviewer/tools.js';
 import { registerActivityContracts } from '../../../src/change-requests/core/activities/index.js';
+import { designReadyQuestions } from '../../../src/change-requests/core/activities/solution-design/ready-questions.js';
+import type { SubmitDesignInput } from '../../../src/change-requests/core/activities/solution-design/schema.js';
 import { askPersonFor } from '../../../src/change-requests/core/human-loop/asks/ask-person-for.js';
 import { ASK_PERSON_TOOL } from '../../../src/change-requests/core/human-loop/asks/tool.js';
 import {
@@ -46,6 +48,7 @@ import {
   buildSubmitTool,
   builtInTools,
 } from '../../../src/change-requests/core/structured-contract/build-config.js';
+import { completionContextOf } from '../../../src/change-requests/core/structured-contract/completion/completion-context.js';
 import {
   type ActivityHost,
   createEngine,
@@ -58,6 +61,7 @@ import {
 import { READ_ONLY_DISALLOWED_TOOLS } from '../../../src/change-requests/core/structured-contract/read-only-tools.js';
 import { listStructuredContracts } from '../../../src/change-requests/core/structured-contract/registry.js';
 import { runToolTable } from '../../../src/infrastructure/run-tools.js';
+import { defaultHeadlessRunCaps } from '../../../src/platform/core/domain/settings/headless-limits.js';
 import {
   registerAuditEmitter,
   resetAuditEmitter,
@@ -304,6 +308,16 @@ function askContext(over: Partial<EngineRunContext> = {}): EngineRunContext {
   };
 }
 
+const tellsToAsk = (texts: readonly string[]) =>
+  texts.every((text) => text.includes('`ask_person`'));
+const tellsToWrite = (texts: readonly string[]) =>
+  texts.every(
+    (text) =>
+      !text.includes('ask_person') &&
+      text.includes('You cannot ask the owner from this seat') &&
+      text.includes('the consolidator'),
+  );
+
 describe('ask_person on the contract’s own server', () => {
   const store = createInMemoryStore();
   store.activityRecords.set('rec-ask', {
@@ -364,6 +378,69 @@ describe('ask_person on the contract’s own server', () => {
         askContext({ askPerson: ASK_RUN, panel: { role: 'member', key: 'm1' } as never }),
       ),
     ).toEqual(none);
+  });
+
+  const DESIGN = {
+    risks: [{ id: 'RK1', risk: 'The list is lost after Close' }],
+    assumptions: {
+      none: false,
+      items: [{ assumption: 'Clear can be spoken', insteadOfAsking: 'Can Clear be spoken?' }],
+    },
+  } as unknown as SubmitDesignInput;
+  const asked = async (h: ActivityHost, context: EngineRunContext) => {
+    const contract = askContract();
+    const prepared = await engine.prepare({ contract, activityRole: 'designer' }, h, context);
+    const { run } = completionContextOf(
+      { ...prepared, spec: { contract, activityRole: 'designer' }, context },
+      { trigger: 'end_turn', limits: defaultHeadlessRunCaps() },
+    );
+    const texts = designReadyQuestions(DESIGN, { canAsk: run.canAskPerson === true }).map(
+      (question) => question.text,
+    );
+    return { bound: prepared.session.personAsk !== undefined, canAsk: run.canAskPerson, texts };
+  };
+  it('a seat with the tool is told to ask the owner with it', async () => {
+    const seat = await asked(host('end_attempt'), askContext({ askPerson: ASK_RUN }));
+    expect(seat).toMatchObject({ bound: true, canAsk: true });
+    expect(seat.texts).toHaveLength(2);
+    expect(tellsToAsk(seat.texts)).toBe(true);
+  });
+
+  it('a panel member, which never has the tool, is told to write the question in its delivery', async () => {
+    const seat = await asked(
+      host('end_attempt'),
+      askContext({ askPerson: ASK_RUN, panel: { role: 'member', key: 'm1' } as never }),
+    );
+    expect(seat).toMatchObject({ bound: false, canAsk: false });
+    expect(tellsToWrite(seat.texts)).toBe(true);
+  });
+
+  it('an activity not listed, or a host that cannot deliver an ask, is told the same', async () => {
+    for (const seat of [
+      await asked(host('end_attempt'), askContext()),
+      await asked(host(), askContext({ askPerson: ASK_RUN })),
+    ]) {
+      expect(seat).toMatchObject({ bound: false, canAsk: false });
+      expect(tellsToWrite(seat.texts)).toBe(true);
+    }
+  });
+
+  it('a step that spent its asks keeps the tool and is told to write the question', async () => {
+    const seat = await asked(
+      host('end_attempt'),
+      askContext({ askPerson: { ...ASK_RUN, askedSoFar: 3 } }),
+    );
+    expect(seat).toMatchObject({ bound: true, canAsk: false });
+    expect(tellsToWrite(seat.texts)).toBe(true);
+  });
+
+  it('a resumed turn with asks left is told to ask', async () => {
+    const seat = await asked(
+      host('end_attempt'),
+      askContext({ askPerson: { ...ASK_RUN, askedSoFar: 1 } }),
+    );
+    expect(seat).toMatchObject({ bound: true, canAsk: true });
+    expect(tellsToAsk(seat.texts)).toBe(true);
   });
 
   it('the frozen list decides: a listed type with a cap above 0, never a member’s seat', () => {

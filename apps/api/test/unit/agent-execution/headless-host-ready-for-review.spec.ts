@@ -224,7 +224,11 @@ describe('the ready-for-review turn in the headless host', () => {
     );
 
     expect(seen.map((ctx) => ctx.followUpsSent)).toStrictEqual([[], [READY_FOR_REVIEW_CHECK_ID]]);
-    expect(seen[0]?.run).toStrictEqual({ stepParameters: { assuranceLevel: 2 }, priorOutputs: {} });
+    expect(seen[0]?.run).toStrictEqual({
+      canAskPerson: false,
+      stepParameters: { assuranceLevel: 2 },
+      priorOutputs: {},
+    });
   });
 
   it('counts as one follow-up, and the runner’s bound makes room for it', async () => {

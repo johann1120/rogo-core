@@ -19,7 +19,7 @@
 //
 // A call after an accepted submit, a second accepted ask in a headless run, and an ask past the
 // step's cap are refused — except after an accepted submit HELD for a claim dispute
-// (verified-review-cycle 3.4, `heldForDispute`): the claim verifier's refutation stood after the
+// (verified-review-cycle 3.4, `held`): the claim verifier's refutation stood after the
 // doer's counter-evidence and its finding offered the ask, so the submission is not the step's
 // delivery while the dispute stands. The refusal's reason — an accepted submit delivers, so an ask
 // would never be shown — does not hold there: an ask made then is the attempt's end
@@ -67,6 +67,8 @@ export interface PersonAskLatch {
   readonly handedBack: Map<string, string>;
   // The ask is never shown (the run delivered after all).
   withdraw(): Promise<void>;
+  // Whether a question asked on the run's next turn would be taken: set by the tool bound to it.
+  available?: () => boolean;
 }
 
 export function createPersonAskLatch(store: Pick<IPersonAskStore, 'withdraw'>): PersonAskLatch {
@@ -123,7 +125,7 @@ export interface PersonAskToolArgs {
   readonly submitted: () => boolean;
   // The accepted submission is held for a claim dispute (verified-review-cycle 3.4): an ask is
   // allowed though it was accepted. Absent: never held.
-  readonly heldForDispute?: () => boolean;
+  readonly held?: () => boolean;
   // Best-effort; never fails the call.
   readonly judged: (fact: AskJudgedFact) => void;
 }
@@ -148,11 +150,12 @@ const inputSchema = z.object(inputShape);
 
 const DESCRIPTION = [
   'Ask the person something you cannot decide or do yourself: a question with your recommendation, or a task only they can do. A judge checks every item first and hands back what you should decide yourself — record that as an assumption and go on.',
-  'Ask sparingly: at most once per run and a few times per step; everything you need asked goes in one call.',
+  'Ask at most once per run and a few times per step; everything you need asked goes in one call.',
 ].join(' ');
 
 export function personAskTool(args: PersonAskToolArgs): SessionToolDefinition {
   let askedInRun = 0;
+  args.latch.available = () => spentReason(args, askedInRun) === null;
   return {
     name: ASK_PERSON_TOOL,
     description: DESCRIPTION,
@@ -219,20 +222,22 @@ export function personAskTool(args: PersonAskToolArgs): SessionToolDefinition {
 }
 
 function refuseOutOfTurn(args: PersonAskToolArgs, askedInRun: number): void {
-  if (args.submitted() && args.heldForDispute?.() !== true) {
+  if (args.submitted() && args.held?.() !== true) {
     throw new Error('Your submission was accepted: the step delivers. Nothing was asked.');
   }
+  const spent = spentReason(args, askedInRun);
+  if (spent !== null) throw new Error(spent);
+}
+
+function spentReason(args: PersonAskToolArgs, askedInRun: number): string | null {
   if (args.mode === 'end_attempt' && args.latch.asked() !== null) {
-    throw new Error(
-      'You asked the person already in this run. End your turn now; this session resumes with the answers.',
-    );
+    return 'You asked the person already in this run. End your turn now; this session resumes with the answers.';
   }
   const asked = args.ask.askedSoFar + askedInRun;
   if (asked >= args.ask.maxPerStep) {
-    throw new Error(
-      `This step has asked the person ${String(asked)} time${asked === 1 ? '' : 's'}, its limit. Nothing was asked: decide yourself and record it as an assumption.`,
-    );
+    return `This step has asked the person ${String(asked)} time${asked === 1 ? '' : 's'}, its limit. Nothing was asked: decide yourself and record it as an assumption.`;
   }
+  return null;
 }
 
 // The run's replies to the judge, by item id: each must name an item the judge handed back

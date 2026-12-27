@@ -233,6 +233,27 @@ describe('SimpleGitService write side (real git, temp dirs)', () => {
     expect(await svc.headSha(REPO_ID, wt.branch)).toBe(sha);
   });
 
+  it('two commits are compared with no change request, and history reads from the first', async () => {
+    await svc.createWorktree(REPO_ID, CR_ID, BRANCH, 'develop');
+    const before = (await bareGit().revparse(['origin/develop'])).trim();
+    const g = simpleGit(seed);
+    await writeFile(path.join(seed, 'later.txt'), 'later\n');
+    await g.add('.');
+    await g.commit('later');
+    await g.push(originBare, 'develop');
+    await bareGit().fetch(['origin']);
+    const after = (await g.revparse(['HEAD'])).trim();
+
+    await expect(svc.changedFiles(REPO_ID, null, before, after)).resolves.toMatchObject([
+      { path: 'later.txt', op: 'A', additions: 1 },
+    ]);
+    const diff = await svc.fileDiff(REPO_ID, null, before, after, 'later.txt');
+    expect(diff.diff).toContain('+later');
+    await expect(svc.changedFiles(REPO_ID, null, before, null)).rejects.toThrow('two commits');
+    const log = await svc.logRange(REPO_ID, null, after, 10);
+    expect(log.commits.map(({ subject }) => subject)).toEqual(['later', 'init']);
+  });
+
   it('commitAll: clean tree → committed:false', async () => {
     const wt = await svc.createWorktree(REPO_ID, CR_ID, BRANCH, 'develop');
     const r = await svc.commitAll(wt.path, '[CR-1] Phase 1: noop');

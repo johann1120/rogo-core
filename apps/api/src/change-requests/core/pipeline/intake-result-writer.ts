@@ -15,6 +15,7 @@
 
 import {
   type CrFunctionalAreaEntry,
+  type Experiment,
   type SubmitAssessmentInput,
   submitAssessmentSchema,
 } from '@rogo/api-schemas';
@@ -31,6 +32,7 @@ import { buildSimilarityText } from '../intake/similarity/SimilarCrFinder.js';
 import type { IActivityRecordRepository } from '../ports/ActivityRecordRepository.port.js';
 import type { IArtifactPersister } from '../ports/ArtifactPersister.port.js';
 import { findFunctionalAreaListStore } from '../ports/FunctionalAreaListStore.port.js';
+import { EXPERIMENTS_KEY, experimentsOf } from '../verification/experiment-log.js';
 
 // The step folder the assessment documents' step-trail copies live in: the
 // same one an intake inside the CR wrote.
@@ -39,8 +41,15 @@ export const INTAKE_STEP_KEY = 'request-intake/cycle-1';
 // The record an intake result leaves: the contract's own output, whose
 // `payload` and `submitted` every downstream reader takes. `documents` is
 // filled at start, when the documents are written.
-export function recordOf(result: SubmitAssessmentInput): Record<string, unknown> {
-  return { ...requestIntakeOutput(result), documents: [] };
+export function recordOf(
+  result: SubmitAssessmentInput,
+  experiments: readonly Experiment[] = [],
+): Record<string, unknown> {
+  return {
+    ...requestIntakeOutput(result),
+    documents: [],
+    ...(experiments.length > 0 && { [EXPERIMENTS_KEY]: experiments }),
+  };
 }
 
 // The kind on the CR, and its functional area list's first revision. A kind the REQUESTER stated
@@ -114,6 +123,7 @@ export async function materialise(
     askedQuestions: [],
     factSheet: Object.fromEntries(Object.entries(factSheet)),
     degraded: false,
+    experiments: experimentsOf(record.outputData),
     // The list as stored (revision 1, and any person's edit before the start).
     functionalAreaHistory: (await findFunctionalAreaListStore()?.history(cr.id)) ?? [],
   });

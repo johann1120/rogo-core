@@ -435,7 +435,7 @@ describe('followUpFor — the finding per turn-end snapshot', () => {
         // design-review-convergence 8.8: the ids already sent and what the run was told (this
         // fake context tells nothing) — what the once-per-run "ready for review?" turn reads.
         followUpsSent: [],
-        run: { stepParameters: undefined, priorOutputs: undefined },
+        run: { canAskPerson: false, stepParameters: undefined, priorOutputs: undefined },
       },
       {
         trigger: 'end_turn',
@@ -448,7 +448,7 @@ describe('followUpFor — the finding per turn-end snapshot', () => {
         finalText: 'Submitted.',
         gateContext: { round: 2 },
         followUpsSent: [],
-        run: { stepParameters: undefined, priorOutputs: undefined },
+        run: { canAskPerson: false, stepParameters: undefined, priorOutputs: undefined },
       },
     ]);
   });

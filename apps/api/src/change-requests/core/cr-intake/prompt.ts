@@ -157,7 +157,7 @@ export function buildIntakePrompt(input: IntakePromptInput): { system: string; f
     ...sections,
     again
       ? 'Read what changed and the code again, post your revised draft with `update_proposal`, and submit again.'
-      : 'Read the work item and the code, post your first draft with `update_proposal`, then ask the product owner only what you truly cannot settle yourself — often nothing.',
+      : 'Read the work item and the code, post your first draft with `update_proposal`, then ask the product owner only what you truly cannot settle yourself.',
   ].join('\n\n');
   return { system, first };
 }

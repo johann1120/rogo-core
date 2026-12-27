@@ -79,6 +79,14 @@ cannot lose its content to concurrent deletion.
 | `change-requests` / `change_request` / `phase-diff:<phaseId>` | `ICrStore.documents.put` (`PrismaCrStore.ts`), from `CrStorePhases.recordChanges`; the document's `phases` entry keeps the digest | Kept with the CR; removed by the deletion hook above, bytes another CR still references kept (contract: "deleting a change request removes its document's bytes no other change request keeps"). Refs written as owner kind `cr` before were rewritten by migration `20261110700000_cr_document_blob_owner` |
 | `work-tracking` / `attachment` / `content` | `Attachments`, `PrismaAttachmentStore`; `work_tracking.files` keeps metadata/hash and `work_tracking.links` keeps owner links | Linked files remain; unlinked files expire under attachment retention, default 24 hours |
 
+What a step tried and what the owner approves are not blobs. A step's trials (`experiments`: each
+file written in its trial workspace, with every check result) are a part of its delivery on the
+activity record — on the record's draft while the step runs, written by `ExperimentLog` through the
+artifact persister. An intake's trials are on the intake's engine draft
+(`IIntakeStore.readEngineDraft`, key `experiments`), one list per intake, read for the page through
+`core/cr-intake/trials.ts`. The owner's `needs` are on the proposal version that was submitted
+(`IIntakeStore.proposalAt`), and become the change request's requirements at approval.
+
 Document tables no longer hold content. Readers hydrate it from blobs, including historical
 revisions, and a missing blob is an error, never empty content (`arch.storage-layer#9`):
 `PrismaProducedDocumentRepository` throws on a missing retained blob, and `evidencePayloadOf`

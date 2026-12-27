@@ -45,7 +45,8 @@ export const CHECK_KINDS = [
   'spec',
   'stage',
 ] as const;
-export type CheckKind = (typeof CHECK_KINDS)[number];
+// `screen` is asked with `view_screen`, never with `run_check`: pictures of one screen.
+export type CheckKind = (typeof CHECK_KINDS)[number] | 'screen';
 
 // The most files one file-scoped check takes.
 export const MAX_CHECK_FILES = 50;
@@ -55,6 +56,7 @@ export interface CheckRequest {
   files?: readonly string[];
   package?: string;
   stage?: string;
+  screen?: string;
 }
 
 // What a request is resolved against: the run's own reads, never the model's text.
@@ -122,6 +124,9 @@ interface KindInput {
 type KindResolver = (input: KindInput) => Promise<ResolvedCheck>;
 
 // Each kind's resolver, by kind: a new kind is a new entry.
+// A screen's name reaches the command as one argument: no control or shell character.
+const UNSAFE_SCREEN = /[^\p{L}\p{N} ._&'()/:-]/u;
+
 const KINDS: Readonly<Record<CheckKind, KindResolver>> = {
   completion: ({ settings, sources }) => {
     const policy = resolveVerificationPolicy(settings, 'completion');
@@ -217,13 +222,31 @@ const KINDS: Readonly<Record<CheckKind, KindResolver>> = {
       full: false,
     };
   },
+  screen: ({ request, named, quiet }) => {
+    if (named.screenCommand === undefined)
+      throw new ToolCallRefusedError('This repository names no command that shows a screen.');
+    const screen = (request.screen ?? '').trim();
+    if (screen === '' || screen.startsWith('-') || UNSAFE_SCREEN.test(screen))
+      throw new ToolCallRefusedError(
+        'Name one screen in plain words, as the repository names it: letters, digits and spaces.',
+      );
+    return Promise.resolve({
+      kind: 'screen',
+      label: `screen ${screen}`,
+      options: {
+        ...quiet,
+        invocations: [{ name: 'screen', command: named.screenCommand, args: [screen] }],
+      },
+      full: false,
+    });
+  },
 };
 const KIND_RESOLVERS: ReadonlyMap<CheckKind, KindResolver> = new Map(
   Object.entries(KINDS) as [CheckKind, KindResolver][],
 );
 
 function isCheckKind(value: unknown): value is CheckKind {
-  return (CHECK_KINDS as readonly unknown[]).includes(value);
+  return value === 'screen' || (CHECK_KINDS as readonly unknown[]).includes(value);
 }
 
 /** The request resolved to what the runner runs, or the refusal that says what may be asked. */
@@ -273,10 +296,16 @@ function fileInvocation(
   return command === undefined ? { name, script, args: files } : { name, command, args: files };
 }
 
+export async function preparationOf(
+  sources: Pick<CheckRequestSources, 'settings' | 'readWorking'>,
+): Promise<VerificationInvocation[]> {
+  return await prepareOf(readRunCheckSettings(await sources.settings()).prepare, sources);
+}
+
 // The repository's preparation: its setting's commands, else its own `pretypecheck` script.
 async function prepareOf(
   configured: readonly string[] | null,
-  sources: CheckRequestSources,
+  sources: Pick<CheckRequestSources, 'readWorking'>,
 ): Promise<VerificationInvocation[]> {
   if (configured !== null)
     return configured.map((command, index) => ({

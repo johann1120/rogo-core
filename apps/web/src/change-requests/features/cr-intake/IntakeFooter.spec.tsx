@@ -49,14 +49,30 @@ function proposal(
   crs = [cr('C1')],
   over: Partial<Proposal> = {},
 ): Proposal {
+  const [only] = crs;
   return {
     verdict: { outcome, reason: ['r'] },
     understood: ['u'],
     changeRequests: crs,
     decisions: [],
     notes: {},
+    ...(crs.length === 1 && only !== undefined && { needs: only.requirements }),
     ...over,
   };
+}
+
+function need(id: string): NonNullable<Proposal['needs']>[number] {
+  return {
+    id,
+    title: `Need ${id}`,
+    type: 'functional',
+    statement: [`Need ${id}.`],
+    acceptanceCriteria: [{ id: `${id}-AC1`, criterion: 'It holds.', shape: 'example' }],
+  };
+}
+
+function withoutNeeds(crs = [cr('C1')]): Proposal {
+  return proposal('proceed', crs, { needs: undefined });
 }
 
 function detail(
@@ -295,6 +311,43 @@ describe('IntakeFooter and IntakePrimary', () => {
       within(header()).getByRole('button', { name: /Create CR on repo C1 and start design/ }),
     );
     expect(props.actions.approve).toHaveBeenCalledOnce();
+  });
+
+  it('counts what the owner approves, not the analyst’s own requirements', () => {
+    renderFooter({
+      proposal: proposal('proceed', [cr('C1')], { needs: [need('R1'), need('R2'), need('R3')] }),
+    });
+    expect(within(footer()).getByText(/Creates 1 change request with 3 requirements/)).toBeTruthy();
+  });
+
+  it('a version that does not say what the owner needs must be submitted again: no Approve', async () => {
+    const props = renderFooter({ proposal: withoutNeeds() });
+    expect(within(footer()).getByTestId('intake-submit-again').textContent).toContain(
+      'must be submitted again',
+    );
+    expect(within(header()).queryByRole('button')).toBeNull();
+    expect(within(footer()).queryByText(/Creates 1 change request/)).toBeNull();
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}');
+    expect(props.actions.approve).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(footer()).getByRole('button', { name: 'Have the analyst submit it again' }),
+    );
+    expect(props.actions.tellAnalyst).toHaveBeenCalledWith('Submit the proposal again.');
+  });
+
+  it('an Epic’s intake and a plan of several are approved without needs, as before', () => {
+    const epic = detail('submitted');
+    renderFooter({
+      detail: { ...epic, intake: { ...epic.intake, kind: 'epic' } },
+      workItemKind: 'epic',
+      proposal: withoutNeeds(),
+    });
+    expect(within(header()).getByRole('button', { name: /Create/ })).toBeTruthy();
+    expect(within(footer()).queryByTestId('intake-submit-again')).toBeNull();
+    cleanup();
+    renderFooter({ proposal: withoutNeeds([cr('C1'), cr('C2', ['C1'])]) });
+    expect(within(header()).getByRole('button', { name: /Create 2 change requests/ })).toBeTruthy();
+    expect(within(footer()).queryByTestId('intake-submit-again')).toBeNull();
   });
 
   // Plan step 1.8: approving an Epic's plan starts none; the Dispatcher or the person does.

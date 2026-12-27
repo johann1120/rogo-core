@@ -177,10 +177,12 @@ function questionOf(raw: Raw): IssuedQuestionWire | null {
   if (ref === undefined || ref === '') return null;
   const obligationId = text(raw['obligationId']);
   const lvl = level(raw['level']);
+  const subject = text(raw['subject']);
   return {
     ref,
     ...(obligationId !== undefined && { obligationId }),
     ...(lvl !== undefined && { level: lvl }),
+    ...(subject !== undefined && subject !== '' && { subject }),
   };
 }
 

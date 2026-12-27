@@ -186,7 +186,7 @@ describe('renderAssessmentDocs (§8.2)', () => {
     const docs = renderAssessmentDocs({ ...BASE, payload: PAYLOAD });
     const decisions = docs[1]?.content ?? '';
     expect(decisions.indexOf('Answered by the owner')).toBeLessThan(
-      decisions.indexOf('Suggested defaults accepted'),
+      decisions.indexOf('Assumptions — chosen without being asked'),
     );
     expect(decisions).toContain('**README target** → root README.md');
   });

@@ -12,10 +12,13 @@ import type { CrPart } from '../deliverables/cr-part-names.js';
 import type { VerificationLimits } from '../domain/verification-limits.js';
 import type { RunUpstream } from '../review-protocol/upstream-reads.js';
 import type { RunCheckFacts } from '../verification/check-runs.js';
+import type { ExperimentLog } from '../verification/experiment-log.js';
+import type { Experiments, Screens } from '../verification/experiment-workspace.js';
 import type { VerificationFacts } from '../verification/verification-facts.js';
 import type { CrChanges } from './cr-changes.js';
 import type { PhaseChangeSummary, PhaseSeam } from './phase-changes-read.js';
 import type { ReviewFiles } from './review-repositories.js';
+import type { SiblingReads } from './sibling-repositories.js';
 import type { EditedFiles, FileEdit, RestoredFile } from './worktree-edits.js';
 
 export interface RunReadsInput {
@@ -35,6 +38,8 @@ export interface RunReadsInput {
   readonly phaseId: string | null;
   // The plan phase the run works (8.4); absent or null: none.
   readonly planPhaseId?: string | null;
+  // A run that experiments: its seat's own workspace, which its checks then run in, and its log.
+  readonly experiments?: { readonly seat: string; readonly log: ExperimentLog };
   // The run's gate context: the revise base's reviewed tree and the phase's permitted files are
   // read off it structurally (`reviseOf`, `phaseFiles`).
   readonly gateContext: unknown;
@@ -65,6 +70,12 @@ export interface RunReads {
   readonly phaseSteps: () => Promise<unknown>;
   // The checks Rogo runs for the run on its worktree, its sandbox and its base's checks (Phase 6).
   readonly checks: RunCheckFacts;
+  // The run's experiment workspace; absent on a run that has none.
+  readonly experiments?: Experiments;
+  // The repository's screens; null when it names no command that shows one.
+  readonly screens: () => Promise<Screens | null>;
+  // The other repositories the change request's intake read.
+  readonly siblings: SiblingReads;
   // What each phase changed, one phase's file diff, and the files more than one changed (9.4).
   readonly phaseChanges: () => Promise<PhaseChangeSummary[]>;
   readonly phaseFileDiff: (phaseId: string, path: string) => Promise<FileDiff>;

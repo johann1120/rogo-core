@@ -52,6 +52,7 @@ import type {
   Obligation,
   ObligationAnswer,
   ObligationLevel,
+  ValidationRecord,
 } from '@rogo/api-schemas';
 import { OBLIGATION_LEVELS } from '@rogo/api-schemas';
 import { andMore, listOf, normalizeRepoPath, oneLine, quoted } from '@rogo/api-schemas/primitives';
@@ -105,6 +106,7 @@ import type {
 import { onceFollowUpBound } from './completion-check.js';
 import { documentScriptCheckOf } from './document-script-check.js';
 import { type SelfReviewCapable, selfReviewCheckOf, workReportedCheckOf } from './self-review.js';
+import type { StepReadyQuestion, StepSeat } from './step-questions.js';
 
 export const READY_FOR_REVIEW_CHECK_ID = 'ready-for-review';
 
@@ -114,6 +116,7 @@ export interface ReadyForReviewCapable<TPayload, TGateCtx> {
   attestsObligations?: AttestsObligations<TPayload, TGateCtx>;
   reviewProtocol?: ReviewProtocolAdapter<TPayload, TGateCtx>;
   readyForReview?: false;
+  readyQuestionsOf?(payload: TPayload, seat: StepSeat): readonly StepReadyQuestion[];
 }
 
 // How many questions one turn asks before it says "and N more": the prompt stays one screen. A
@@ -266,6 +269,7 @@ interface ReadyQuestion {
   level?: ObligationLevel;
   // The ledger obligation it asks about, when it asks about one (the validation record's key).
   obligationId?: string;
+  subject?: string;
 }
 
 // What a doer's answers are asked against: its ledger's obligations by id, and whether a locator
@@ -304,7 +308,13 @@ class DoerReadyForReviewCheck<TPayload, TGateCtx> implements CompletionCheck<TPa
     // and what it changed, and answers with its edits.
     const revise = reviseOf(ctx.gateContext);
     if (revise !== undefined && doer !== null) {
-      return reviseReadyFinding(ctx, payload, doer, revise, obligations);
+      return reviseReadyFinding(ctx, payload, doer, revise, {
+        obligations,
+        own:
+          this.contract.readyQuestionsOf === undefined
+            ? null
+            : ownOnRevise(this.contract, revise, payload, seatOf(ctx)),
+      });
     }
     // Every `must` first and all of them; the cap and its tail cover the rest.
     const musts = obligations.filter((question) => question.level === 'must');
@@ -316,7 +326,8 @@ class DoerReadyForReviewCheck<TPayload, TGateCtx> implements CompletionCheck<TPa
       ...weakestPointQuestions(payload as DoerProtocolFields),
       ...claimsOf(this.contract.reviewProtocol, payload).map((claim) => claimQuestion(claim)),
     ];
-    if (musts.length + rest.length === 0) return null;
+    const own = this.contract.readyQuestionsOf?.(payload, seatOf(ctx)) ?? [];
+    if (own.length + musts.length + rest.length === 0) return null;
     const next = doerNext(ctx.activityType, ctx.run);
     const items = obligations.map((question) => question.ref);
     return {
@@ -325,6 +336,9 @@ class DoerReadyForReviewCheck<TPayload, TGateCtx> implements CompletionCheck<TPa
         `Your \`${ctx.submitTool}\` was accepted. This goes to review next: ${next} will check ` +
           `${checkedPhrase(items)}. Are you ready to be reviewed on this? ${WHERE_NOT_WHETHER}`,
         '',
+        ...(own.length === 0
+          ? []
+          : [STEP_QUESTIONS_FIRST, ...own.map((question) => questionLine(question)), '']),
         ...musts.map((question) => questionLine(question)),
         ...questionLines(rest),
         '',
@@ -333,7 +347,7 @@ class DoerReadyForReviewCheck<TPayload, TGateCtx> implements CompletionCheck<TPa
           'submission replaces the accepted one. This is asked once; the reviewers still decide.',
         readinessAlternative(payload),
       ].join('\n'),
-      issued: issuedOf([...musts, ...shownOf(rest)]),
+      issued: issuedOf([...own, ...musts, ...shownOf(rest)]),
     };
   }
 }
@@ -346,6 +360,47 @@ function readinessAlternative(accepted: unknown): string {
     'If nothing needs fixing, call `answer_ready_check` instead, with only `readyCheck` and ' +
     `\`acceptedDigest: "${payloadDigest(accepted)}"\` — taken while your accepted submit and the ` +
     'work are as they were accepted; otherwise send the whole payload as above.'
+  );
+}
+
+const STEP_QUESTIONS_FIRST = 'Do these first. They ask you to act, not to quote:';
+const RESPONSE_REF = 'response-';
+const TRY_THE_FIX =
+  ' If you changed the design for it, try the change now: what did you try, and what happened? ' +
+  'If it cannot be tried here, say why.';
+
+function ownOnRevise<TPayload, TGateCtx>(
+  contract: Pick<ReadyForReviewCapable<TPayload, TGateCtx>, 'readyQuestionsOf'>,
+  revise: ReviseBase,
+  payload: TPayload,
+  seat: StepSeat,
+): readonly StepReadyQuestion[] {
+  const before = new Set(
+    contract
+      .readyQuestionsOf?.(revise.basePayload as TPayload, seat)
+      .map(({ ref, subject }) => `${ref}\n${subject}`),
+  );
+  return (contract.readyQuestionsOf?.(payload, seat) ?? []).filter(
+    ({ ref, subject }) => !before.has(`${ref}\n${subject}`),
+  );
+}
+
+function seatOf(ctx: Pick<CompletionContext, 'run'>): StepSeat {
+  return { canAsk: ctx.run.canAskPerson === true };
+}
+
+export function stepQuestionsOpen<TPayload, TGateCtx>(
+  contract: Pick<ReadyForReviewCapable<TPayload, TGateCtx>, 'readyQuestionsOf'>,
+  submitted: TPayload | undefined,
+  issued: ValidationRecord['readyCheck'],
+): boolean {
+  if (submitted === undefined || contract.readyQuestionsOf === undefined) return false;
+  if ((submitted as { readyCheck?: unknown }).readyCheck !== undefined) return false;
+  const refs = new Set(
+    contract.readyQuestionsOf(submitted, { canAsk: true }).map((question) => question.ref),
+  );
+  return issued.some((turn) =>
+    turn.questions.some(({ ref }) => refs.has(ref) || ref.startsWith(RESPONSE_REF)),
   );
 }
 
@@ -387,8 +442,14 @@ function reviseReadyFinding<TPayload, TGateCtx>(
   payload: TPayload,
   doer: DoerProtocolAdapter<TPayload, TGateCtx>,
   revise: ReviseBase,
-  obligations: readonly ReadyQuestion[],
+  questions: {
+    obligations: readonly ReadyQuestion[];
+    own: readonly StepReadyQuestion[] | null;
+  },
 ): CompletionFinding | null {
+  const { obligations } = questions;
+  const own = questions.own ?? [];
+  const tryFix = questions.own === null ? '' : TRY_THE_FIX;
   const failed = new Set(
     revise.failedList.flatMap((entry) => (entry.source === 'reviewer' ? [entry.obligationId] : [])),
   );
@@ -396,8 +457,8 @@ function reviseReadyFinding<TPayload, TGateCtx>(
     entry.source === 'reviewer' && entry.origin?.protocol === 2
       ? [
           {
-            ref: `response-${String(index + 1)}`,
-            text: `${entry.origin.id}: What proof supports your fix, counterevidence or missing dependency? Keep the response on this finding in your resubmission.`,
+            ref: `${RESPONSE_REF}${String(index + 1)}`,
+            text: `${entry.origin.id}: What proof supports your fix, counterevidence or missing dependency? Keep the response on this finding in your resubmission.${tryFix}`,
           },
         ]
       : [],
@@ -414,7 +475,7 @@ function reviseReadyFinding<TPayload, TGateCtx>(
     ref: part,
     text: `you edited this part. Which failed entry does the edit fix (${cappedListOf(ids)})? Quote the sentence you changed.`,
   }));
-  if (failedQuestions.length + partQuestions.length === 0) return null;
+  if (own.length + failedQuestions.length + partQuestions.length === 0) return null;
   const next = doerNext(ctx.activityType, ctx.run);
   const envelope = doer.apply !== undefined && doer.partsOf !== undefined;
   const subject = [
@@ -440,6 +501,9 @@ function reviseReadyFinding<TPayload, TGateCtx>(
         `will check ${subject}. Are you ready to be reviewed on this? ${WHERE_NOT_WHETHER} ` +
         'What your previous work said elsewhere stands; do not change it here.',
       '',
+      ...(own.length === 0
+        ? []
+        : [STEP_QUESTIONS_FIRST, ...own.map((question) => questionLine(question)), '']),
       ...[...failedQuestions, ...partQuestions].map((question) => questionLine(question)),
       ...(responseQuestions.length === 0
         ? []
@@ -451,7 +515,7 @@ function reviseReadyFinding<TPayload, TGateCtx>(
         'asked once; the reviewers still decide.',
       readinessAlternative(payload),
     ].join('\n'),
-    issued: issuedOf([...failedQuestions, ...partQuestions]),
+    issued: issuedOf([...own, ...failedQuestions, ...partQuestions]),
   };
 }
 
@@ -952,6 +1016,7 @@ function issuedOf(questions: readonly ReadyQuestion[]): IssuedQuestion[] {
     ref: question.ref,
     ...(question.obligationId !== undefined && { obligationId: question.obligationId }),
     ...(question.level !== undefined && { level: question.level }),
+    ...(question.subject !== undefined && { subject: question.subject }),
   }));
 }
 

@@ -493,6 +493,8 @@ export class SimpleGitService implements IGitService {
     // repoId → who Rogo's commits on that repository are by (author and committer), from its
     // `settings.git`; null or omitted: Rogo Bot.
     private readonly resolveCommitIdentity?: (repoId: string) => Promise<GitIdentity | null>,
+    // What else a change request keeps on disk beside its worktree, removed with it.
+    private readonly removeWorkspaces?: (crId: string) => Promise<void>,
   ) {}
 
   // `-c user.name=… -c user.email=…` for one command — never repo config (see COMMIT_USER_NAME).
@@ -1035,6 +1037,7 @@ export class SimpleGitService implements IGitService {
     const wt = worktreePath(this.sourceRoot, root, crKey);
     // Every look-only copy a crash left behind (codex-look-only-steps.md).
     await rm(lookOnlyCopiesPath(this.sourceRoot, root, crKey), { recursive: true, force: true });
+    await this.removeWorkspaces?.(crId);
     const baseCheckout = baseCheckoutPath(this.sourceRoot, root, crKey);
 
     if (!(await exists(bare))) {
@@ -1615,10 +1618,11 @@ export class SimpleGitService implements IGitService {
 
   async changedFiles(
     repoId: string,
-    crId: string,
+    crId: string | null,
     from: string,
     to: string | null,
   ): Promise<ChangedFile[]> {
+    if (crId === null) return await rangeFiles(await this.commitsOf(repoId, to), [from, to ?? '']);
     const wt = worktreePath(
       this.sourceRoot,
       await this.resolveRepoRoot(repoId),
@@ -1630,26 +1634,7 @@ export class SimpleGitService implements IGitService {
       wt,
       'changedFiles',
       async (git) => {
-        // Two reads of the same range: `--numstat` for the counts, `--name-status
-        // -M` for the op letter (numstat alone cannot tell a rename from a
-        // delete + add). Joined by path — a rename's path is its NEW one.
-        const [numstat, nameStatus] = await Promise.all([
-          git.raw(['diff', '--numstat', ...range]),
-          git.raw(['diff', '--name-status', '-M', ...range]),
-        ]);
-        const counts = parseNumstat(numstat);
-        const rows: ChangedFile[] = [];
-        for (const line of nameStatus.split('\n')) {
-          const parsed = parseNameStatus(line);
-          if (parsed === null) continue;
-          const n = counts.get(parsed.path) ?? { additions: 0, deletions: 0 };
-          rows.push({
-            path: parsed.path,
-            op: parsed.op,
-            ...n,
-            ...(parsed.from !== undefined && { from: parsed.from }),
-          });
-        }
+        const rows = await rangeFiles(git, range);
         if (to === null) {
           // `git diff` never lists an unstaged new file; the working tree does.
           const untracked = await git.raw(['ls-files', '--others', '--exclude-standard']);
@@ -1671,13 +1656,17 @@ export class SimpleGitService implements IGitService {
 
   async fileDiff(
     repoId: string,
-    crId: string,
+    crId: string | null,
     from: string,
     to: string | null,
     relPath: string,
   ): Promise<FileDiff> {
     if (relPath.startsWith('/') || relPath.split('/').includes('..')) {
       throw new Error(`fileDiff: path escapes the worktree: ${relPath}`);
+    }
+    if (crId === null) {
+      const git = await this.commitsOf(repoId, to);
+      return capLines(await git.raw(['diff', from, to ?? '', '--', relPath]), FILE_DIFF_LINE_CAP);
     }
     const wt = worktreePath(
       this.sourceRoot,
@@ -1699,6 +1688,15 @@ export class SimpleGitService implements IGitService {
       diff = await untrackedFileDiff(path.join(wt, relPath), relPath);
     }
     return capLines(diff, FILE_DIFF_LINE_CAP);
+  }
+
+  // Two commits compared with no change request's worktree: read in the bare clone.
+  private async commitsOf(repoId: string, to: string | null): Promise<SimpleGit> {
+    if (to === null) throw new Error('two commits are needed where there is no worktree');
+    return this.execution.client(
+      barePath(this.sourceRoot, await this.resolveRepoRoot(repoId)),
+      SAFE_BARE,
+    );
   }
 
   // ── Branch reads (functionality-map plan) — bare clone, no worktree ─────
@@ -2223,10 +2221,15 @@ export class SimpleGitService implements IGitService {
     return conflicts.length > 0 ? { merged: false, conflicts } : { merged: true, sha: ours };
   }
 
-  async logRange(repoId: string, from: string, to: string, limit: number): Promise<CommitRange> {
+  async logRange(
+    repoId: string,
+    from: string | null,
+    to: string,
+    limit: number,
+  ): Promise<CommitRange> {
     const bare = barePath(this.sourceRoot, await this.resolveRepoRoot(repoId));
     const git = this.execution.client(bare, SAFE_BARE);
-    const range = `${from}..${to}`;
+    const range = from === null ? to : `${from}..${to}`;
     const counted = await git.raw(['rev-list', '--count', range]);
     const count = Number.parseInt(counted.trim(), 10) || 0;
     if (count === 0 || limit <= 0) return { count, commits: [] };
@@ -2513,6 +2516,30 @@ export class SimpleGitService implements IGitService {
     }
     return codeMatchesOf(out, sha, limit);
   }
+}
+
+async function rangeFiles(git: Pick<SimpleGit, 'raw'>, range: string[]): Promise<ChangedFile[]> {
+  // Two reads of the same range: `--numstat` for the counts, `--name-status
+  // -M` for the op letter (numstat alone cannot tell a rename from a
+  // delete + add). Joined by path — a rename's path is its NEW one.
+  const [numstat, nameStatus] = await Promise.all([
+    git.raw(['diff', '--numstat', ...range]),
+    git.raw(['diff', '--name-status', '-M', ...range]),
+  ]);
+  const counts = parseNumstat(numstat);
+  const rows: ChangedFile[] = [];
+  for (const line of nameStatus.split('\n')) {
+    const parsed = parseNameStatus(line);
+    if (parsed === null) continue;
+    const n = counts.get(parsed.path) ?? { additions: 0, deletions: 0 };
+    rows.push({
+      path: parsed.path,
+      op: parsed.op,
+      ...n,
+      ...(parsed.from !== undefined && { from: parsed.from }),
+    });
+  }
+  return rows;
 }
 
 function codeMatchesOf(out: string, sha: string, limit: number): CodeMatch[] {

@@ -25,7 +25,7 @@ import {
 import { getLogger } from '../../../logger.js';
 import { isAbsence } from '../../../shared/core/domain/absent-on.js';
 import { isInsideRoot } from '../../../shared/core/domain/fs-paths.js';
-import { pinnedReadFor } from '../scope/review-repositories.js';
+import { isPinnedPath, pinnedReadFor } from '../scope/review-repositories.js';
 
 // Big enough for any hand-written source file; a file past it is generated or
 // vendored, and a claim about one is the reviewer's to check.
@@ -139,7 +139,7 @@ export function createSubmitReader(
     return root;
   };
   const readPath = async (relPath: string): Promise<WorktreeFileRead> => {
-    if (!pinned || !relPath.startsWith('_repositories/') || !isPlainRelative(relPath)) {
+    if (!pinned || !isPinnedPath(relPath) || !isPlainRelative(relPath)) {
       const resolvedRoot = await rootOf();
       return resolvedRoot === null
         ? { path: relPath, content: null, notChecked: 'unreadable' }

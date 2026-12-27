@@ -1,4 +1,5 @@
 import type { BudgetContinuationStop } from '../../../agent-execution/core/ports/BudgetContinuations.port.js';
+import type { FlowSelection } from '../doer-flows/shared/flow.js';
 // Workflow + phase domain shapes for the Phase 5 Temporal interpreter.
 // Lives in core/ so workflow files + activities + services can speak the
 // same vocabulary without leaking Prisma or Temporal types.
@@ -116,6 +117,7 @@ export interface GateCycleValidatorsByLevel {
 }
 
 export interface GateCycleStepConfig extends LevelRowDeclaration {
+  doerFlow?: FlowSelection;
   // A review-only gate has no author to revise between rounds.
   retryProducer?: boolean;
   statusOnEntry?: CrStatus;

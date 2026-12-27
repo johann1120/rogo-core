@@ -21,6 +21,7 @@ import type { ReactNode } from 'react';
 import type { FileChangeFacts, FileDiffFacts } from '@/change-requests/lib/fileChanges';
 
 import type { ActivityRecordRow, CrSnapshot } from '../../lib/snapshotTypes';
+import type { ReviewFlowContext } from './review/reviewFlowModel';
 
 export interface PanelFileProps {
   readonly record: ActivityRecordRow | null;
@@ -34,4 +35,5 @@ export interface PanelFileProps {
   readonly pastCycle?: boolean | undefined;
   // What a panel shows right under its agent's note: a design panel's members and consolidator.
   readonly afterNote?: ReactNode;
+  readonly reviewFlow?: ReviewFlowContext | undefined;
 }

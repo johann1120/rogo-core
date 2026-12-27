@@ -34,7 +34,7 @@ export class FakeSessionTracker implements ISessionTracker {
       apiCostUsd: null,
       model: null,
       errorMessage: null,
-      metadata: {},
+      metadata: params.purpose === undefined ? {} : { purpose: params.purpose },
       startedAt: params.startedAt ?? new Date(),
       endedAt: null,
     });
@@ -117,6 +117,8 @@ export class FakeSessionTracker implements ISessionTracker {
       metadata: {
         transcript: result.transcript ?? [],
         ...(result.subscription !== undefined && { subscription: result.subscription }),
+        ...(result.purpose !== undefined && { purpose: result.purpose }),
+        ...(result.effort != null && { effort: result.effort }),
       },
       endedAt: new Date(),
     });

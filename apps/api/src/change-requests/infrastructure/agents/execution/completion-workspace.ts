@@ -19,9 +19,7 @@
 // (`claimVerification: 'panel_member'`). And the claims' facts, resolved as the submit gate
 // resolves them (`resolveClaimFacts`, `claim-facts.ts`).
 
-import { randomUUID } from 'node:crypto';
 import type { AgentContext } from '../../../../agent-execution/core/domain/agent.js';
-
 import { compileAreaIndex } from '../../../../governance/core/code-map-driven-governance/area-map.js';
 import { knownFactsEnginePorts } from '../../../../governance/core/known-facts/engine-port.js';
 import {
@@ -34,7 +32,6 @@ import { getRepositoryService } from '../../../../organization/core/ports/Reposi
 import { defaultHeadlessRunCaps } from '../../../../platform/core/domain/settings/headless-limits.js';
 import type { KnownFactText } from '../../../../shared/core/domain/citation/index.js';
 import { commandKey } from '../../../../shared/core/domain/command-key.js';
-import { getGitService } from '../../../../shared/core/ports/GitService.port.js';
 import { boundBrowserReports } from '../../../core/domain/browser-verification.js';
 import { reusedResultOf } from '../../../core/domain/check-fingerprint.js';
 import {
@@ -53,11 +50,10 @@ import {
   type VerifyOptions,
 } from '../../../core/ports/VerificationRunner.port.js';
 import { resolveClaimFacts } from '../../../core/structured-contract/claim-facts.js';
-import {
-  type CompletionWorkspace,
-  readWorktreeFiles,
-  type ScriptRun,
-  type WorktreeFileRead,
+import type {
+  CompletionWorkspace,
+  ScriptRun,
+  WorktreeFileRead,
 } from '../../../core/structured-contract/index.js';
 import {
   createSubmitReader,
@@ -77,6 +73,7 @@ import {
   gatherFailureEvidence,
 } from '../../../core/verification/failure-evidence.js';
 import { workTreePorts } from '../../../core/verification/work-tree-port.js';
+import { reviewCopy } from './review-copy.js';
 
 export function completionWorkspaceFor(
   context: Pick<
@@ -99,7 +96,6 @@ export function completionWorkspaceFor(
       (signal): signal is AbortSignal => signal !== undefined,
     );
     const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
-    const git = getGitService();
     const knownFacts = await knownFactsForVerifier(context, request.items);
     return await getClaimVerifier().verify({
       items: request.items,
@@ -112,12 +108,7 @@ export function completionWorkspaceFor(
       // gate opens it only for such a link, and reads and removes it before it answers.
       workspace: {
         cwd: context.worktreePath,
-        lookOnlyCopy: {
-          open: () =>
-            git.openLookOnlyCopy(context.repositoryId, context.changeRequestId, randomUUID()),
-          changes: (copy) => git.lookOnlyCopyChanges(copy),
-          remove: (copy) => git.removeLookOnlyCopy(copy),
-        },
+        lookOnlyCopy: reviewCopy(context.repositoryId, context.changeRequestId),
       },
       scope: { repositoryId: context.repositoryId, changeRequestId: context.changeRequestId },
       ...(signal !== undefined && { signal }),
@@ -130,7 +121,9 @@ export function completionWorkspaceFor(
     await resolveClaimFacts(claims, {
       // The run's accepted known facts, as the gate was handed them (verified-review-cycle 10.2).
       ...(await knownFactsOfCompletion(context)),
-      reader: createSubmitReader(context.worktreePath).budget(MAX_CLAIM_FILES),
+      reader: createSubmitReader(context.worktreePath, {}, context.changeRequestId).budget(
+        MAX_CLAIM_FILES,
+      ),
       areaIndex: () =>
         compileAreaIndex(context.worktreePath).catch((error: unknown) => {
           // The area claims are not checked (`fact_unknown`).
@@ -220,7 +213,8 @@ export function completionWorkspaceFor(
         context.signal,
       );
     },
-    readFiles: (relPaths, limits) => readInBatches(context.worktreePath, relPaths, limits),
+    readFiles: (relPaths, limits) =>
+      readInBatches(context.worktreePath, context.changeRequestId, relPaths, limits),
     listWorkFiles: () => listWorkFiles(context.worktreePath),
     resolveClaimFacts: claimFacts,
     ...(crDocsDir !== undefined && {
@@ -383,15 +377,17 @@ function joinedSignal(...signals: (AbortSignal | undefined)[]): AbortSignal | un
 // it as the cap, in one call.
 async function readInBatches(
   worktreeRoot: string,
+  changeRequestId: string,
   relPaths: readonly string[],
   limits: WorktreeReadLimits = {},
 ): Promise<WorktreeFileRead[]> {
-  if (limits.maxFiles !== undefined) return await readWorktreeFiles(worktreeRoot, relPaths, limits);
+  if (limits.maxFiles !== undefined)
+    return await createSubmitReader(worktreeRoot, limits, changeRequestId).read(relPaths);
   const unique = [...new Set(relPaths)];
   const reads: WorktreeFileRead[] = [];
   for (let start = 0; start < unique.length; start += MAX_CITED_FILES) {
     const batch = unique.slice(start, start + MAX_CITED_FILES);
-    reads.push(...(await readWorktreeFiles(worktreeRoot, batch, limits)));
+    reads.push(...(await createSubmitReader(worktreeRoot, limits, changeRequestId).read(batch)));
   }
   return reads;
 }

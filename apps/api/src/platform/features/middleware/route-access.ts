@@ -297,6 +297,7 @@ declare('cr.view', 'changeRequestId', [
   'GET /change-requests/:id',
   'GET /change-requests/:id/snapshot',
   'GET /change-requests/:id/step-files',
+  'GET /change-requests/:id/attempts/:recordId/review-evidence',
   'GET /change-requests/:id/changes',
   'GET /change-requests/:id/changes/file',
   'GET /change-requests/:id/file',

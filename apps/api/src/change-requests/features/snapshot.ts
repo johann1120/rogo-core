@@ -12,6 +12,7 @@ import type { EventLogRow } from '../../shared/core/domain/event-log.js';
 import { getEventLogRepository } from '../../shared/core/ports/EventLogRepository.port.js';
 import { notFound } from '../../shared/features/_shared/httpErrors.js';
 import { fileOf, stepFilesOf } from '../core/deliverables/cr-documents.js';
+import { readAttemptReviewEvidence } from '../core/doer-flows/doer-review-and-do/evidence-store.js';
 import { getChangeRequestService } from '../core/ports/ChangeRequestService.port.js';
 import { getCrSnapshotService } from '../core/ports/CrSnapshotService.port.js';
 
@@ -53,6 +54,13 @@ export async function getStepFilesHandler(req: Request, res: Response): Promise<
   };
   // Absent is the empty key: the same 400.
   res.json({ data: await stepFilesOf(id, stepKey ?? '', activityRecordId) });
+}
+
+export async function getReviewEvidenceHandler(req: Request, res: Response): Promise<void> {
+  const { id, recordId } = req.params as { id: string; recordId: string };
+  const body = await readAttemptReviewEvidence(id, recordId);
+  if (body === null) throw notFound('ReviewEvidence', recordId);
+  res.json({ data: body });
 }
 
 // The default page and its ceiling: `crEventsQuerySchema`'s, so a caller

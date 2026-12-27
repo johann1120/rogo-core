@@ -86,6 +86,14 @@ revisions, and a missing blob is an error, never empty content (`arch.storage-la
 does not match. `ICrDocumentRetention` captures documents before cleanup, so closed-CR readers can
 still answer after the worktree disappears.
 
+A detailed design review's optional independent check keeps two entries per reviewed delivery
+(`doer-review-and-do/evidence-store.ts`): the claim taken before the check runs (kind
+`review_evidence_claim`, key `review-evidence-claim:<delivery>`) and its result (kind
+`review_evidence`, key `review-evidence:<delivery>`), saved only under that claim. One entry per
+generation and key is the store's own rule, so a second attempt cannot claim or run it again. A
+reviewer note left open on purpose carries `disposition: { kind: 'deferred', deliveryId }` on its
+`doc.comments` entry.
+
 Evidence content is always a blob: `ICrStore.evidence.save` (`PrismaCrStoreEvidence.ts`) applies
 the document entry, puts the canonical-JSON blob and adds its ref in one serializable transaction.
 `20261110301000_cr_store_evidence` moved every payload the old `cr_evidence` rows kept inline onto

@@ -1,3 +1,6 @@
+import { ActivityFailure, RetryState, TimeoutFailure } from '@temporalio/common';
+import type { FlowTurn } from '../../../src/change-requests/core/doer-flows/shared/flow.js';
+import { emptyGateCursorSlot } from '../../../src/change-requests/infrastructure/temporal/workflows/gate-cursor.js';
 import { runGateWithAccounting as runGateCycle } from '../../_helpers/gate-accounting.js';
 // The fixture level through a real gate (design-levels-adoption 1.4): a doer/reviewer pair added
 // by its declaration, its two adapters and its one check, its gate row built from the declaration
@@ -75,7 +78,9 @@ function gateStep() {
 }
 
 interface Call {
+  flowTurn?: FlowTurn;
   activityType: string;
+  cycle?: number;
   failedList?: FailedEntry[];
 }
 
@@ -142,21 +147,35 @@ function revised(prev: FixturePayload, failed: readonly FailedEntry[]): FixtureP
   return applied.payload as unknown as FixturePayload;
 }
 
-function world() {
+function world(secondFailure = false) {
   const calls: Call[] = [];
   const briefs: (string | null)[] = [];
-  let payload = FIRST;
+  let payload = secondFailure
+    ? {
+        ...FIRST,
+        items: [...FIRST.items, { id: 'i3', text: 'also writes the result', traces: 'P9' }],
+      }
+    : FIRST;
   let latest = delivered(payload);
+  let replacement: typeof payload | undefined;
   const exec = vi.fn().mockImplementation((input: Call) => {
     const n = calls.filter((call) => call.activityType === input.activityType).length;
     calls.push(structuredClone(input));
     let outputData: Json;
     if (input.activityType === fixtureLevel.doer) {
-      payload = revised(payload, input.failedList ?? []);
+      payload = replacement ?? revised(payload, input.failedList ?? []);
+      if (secondFailure && n === 0)
+        payload = {
+          items: payload.items.map((item) => (item.id === 'i1' ? { ...item, traces: 'P9' } : item)),
+        };
       latest = delivered(payload);
       outputData = latest;
     } else {
       outputData = reviewed(latest, briefs);
+      if (input.flowTurn && outputData['decision'] !== 'approved' && n < (secondFailure ? 2 : 1)) {
+        replacement = revised(payload, outputData['failedList'] as FailedEntry[]);
+        outputData = { reviewAndDo: true };
+      }
     }
     return Promise.resolve({
       activityRecordId: `${input.activityType}-${String(n + 1)}`,
@@ -185,6 +204,232 @@ describe('the fixture level through a two-cycle gate', () => {
     expect(step.config.validatorsByLevel?.[2]).toEqual(['fixture_review_l2']);
   });
 
+  it.each([
+    'doer-reviewer',
+    'doer-review-and-do',
+  ] as const)('keeps the original %s dispatch sequence for a single correction', async (name) => {
+    const { exec, calls, ctx } = world();
+    const step = gateStep();
+    step.config.doerFlow = { name };
+    const result = await runGateCycle(
+      ctx,
+      step,
+      exec,
+      vi.fn(() => Promise.resolve()),
+      NO_HUMAN,
+      PATCHED,
+    );
+    expect(result.status).toBe('success');
+    expect(
+      calls.map(({ activityType, cycle, flowTurn, failedList }) => [
+        activityType,
+        cycle,
+        flowTurn?.role,
+        flowTurn?.assignment,
+        failedList?.map((finding) =>
+          finding.source === 'reviewer' ? finding.obligationId : finding.source,
+        ),
+      ]),
+    ).toMatchSnapshot();
+  });
+
+  it('preserves every call for explicit classic routing', async () => {
+    const traces = [];
+    for (const selected of [false, true]) {
+      const { exec, calls, ctx } = world();
+      const step = gateStep();
+      if (selected) step.config.doerFlow = { name: 'doer-reviewer' };
+      await runGateCycle(
+        ctx,
+        step,
+        exec,
+        vi.fn(() => Promise.resolve()),
+        NO_HUMAN,
+        PATCHED,
+      );
+      traces.push(calls);
+    }
+    expect(traces[1]).toEqual(traces[0]);
+  });
+  it('continues an important question on the same turn and sends only the new version to a fresh reviewer', async () => {
+    const { exec, ctx } = world();
+    const step = gateStep();
+    step.config.doerFlow = { name: 'doer-review-and-do' };
+    exec.mockResolvedValueOnce({
+      activityRecordId: 'ask',
+      result: {
+        status: 'waiting',
+        outputData: null,
+        artifacts: [],
+        waiting: {
+          ticketId: 'ticket',
+          slot: {
+            changeRequestId: 'cr',
+            phaseId: null,
+            activityType: 'fixture_review_l2',
+            stepKey: 'review-1',
+          },
+          ask: { askId: 'question' },
+        },
+      },
+    });
+    const awaitAnswer = vi.fn(() => Promise.resolve());
+    const result = await runGateCycle(
+      ctx,
+      step,
+      exec,
+      vi.fn(() => Promise.resolve()),
+      { ...NO_HUMAN, awaitAnswer },
+      PATCHED,
+    );
+    expect(result.status).toBe('success');
+    expect(awaitAnswer).toHaveBeenCalledWith('review-1', 'question');
+    expect(exec.mock.calls[1]?.[0]).toMatchObject({
+      answerTo: 'question',
+      flowTurn: { role: 'review', turn: 1 },
+    });
+    expect(exec.mock.calls[2]?.[0]).toMatchObject({ flowTurn: { role: 'publish', turn: 1 } });
+    expect(exec.mock.calls[3]?.[0]).toMatchObject({ flowTurn: { role: 'review', turn: 2 } });
+  });
+  it.each([
+    ['doer-review-and-do', 0],
+    ['doer-reviewer', 1],
+  ] as const)('%s asks for the designer panel %i times when a revision is published', async (name, asked) => {
+    const { exec, ctx } = world();
+    const step = gateStep();
+    step.config.doerFlow = { name };
+    const resolve = vi.fn(() => Promise.resolve({ fixture_doer: { kind: 'single' as const } }));
+    const result = await runGateCycle(
+      ctx,
+      step,
+      exec,
+      vi.fn(() => Promise.resolve()),
+      NO_HUMAN,
+      PATCHED,
+      { resolve, frozenSets: { 'fixture-panel': new Set(['fixture_doer']) } },
+    );
+    expect(result.status, result.errorMessage).toBe('success');
+    expect(resolve).toHaveBeenCalledTimes(asked);
+  });
+  it('passes corrected work to a fresh reviewer after each new delivery', async () => {
+    const { exec, calls, ctx } = world(true);
+    const step = gateStep();
+    step.config.doerFlow = { name: 'doer-review-and-do' };
+    const result = await runGateCycle(
+      ctx,
+      step,
+      exec,
+      vi.fn(() => Promise.resolve()),
+      NO_HUMAN,
+      PATCHED,
+    );
+    expect(result.status, result.errorMessage).toBe('success');
+    expect(
+      calls.map(({ flowTurn: t }) => [
+        t?.role,
+        t?.turn,
+        t?.assignment,
+        t?.role === 'publish' ? t.revisionId : null,
+      ]),
+    ).toEqual([
+      ['review', 1, 'fixture_review_l2', null],
+      ['publish', 1, 'fixture_review_l2', 'fixture_review_l2-1'],
+      ['review', 2, 'fixture_doer', null],
+      ['publish', 2, 'fixture_doer', 'fixture_review_l2-2'],
+      ['review', 3, 'fixture_review_l2', null],
+    ]);
+  });
+  it.each([
+    1, 2,
+  ])('resumes only the interrupted call at index %i with the same owner', async (position) => {
+    const { exec, calls, ctx } = world();
+    const step = gateStep();
+    const state = { ...ctx, gateCursor: emptyGateCursorSlot() };
+    step.config.doerFlow = { name: 'doer-review-and-do' };
+    const dispatched: Call[] = [];
+    const run = () =>
+      runGateCycle(
+        state,
+        step,
+        (input) => {
+          dispatched.push(structuredClone(input));
+          if (dispatched.length === position + 1)
+            return Promise.reject(
+              new ActivityFailure(
+                'timeout',
+                'executeActivityFn',
+                '1',
+                RetryState.MAXIMUM_ATTEMPTS_REACHED,
+                'worker',
+                new TimeoutFailure('timeout', undefined, 'HEARTBEAT'),
+              ),
+            );
+          return exec(input) as Promise<
+            import('../../../src/change-requests/infrastructure/temporal/activities/index.js').ExecuteActivityFnResult
+          >;
+        },
+        vi.fn(() => Promise.resolve()),
+        NO_HUMAN,
+        PATCHED,
+      );
+    expect((await run()).interrupted?.cause).toBe('heartbeat');
+    expect((await run()).status).toBe('success');
+    expect(dispatched.at(position)?.flowTurn).toEqual(dispatched.at(position + 1)?.flowTurn);
+    expect(calls.map((c) => c.flowTurn?.role)).toEqual(['review', 'publish', 'review']);
+  });
+  it('does not accept a successful run without an explicit decision', async () => {
+    const { exec, ctx } = world();
+    const step = gateStep();
+    step.config.doerFlow = { name: 'doer-review-and-do' };
+    exec.mockResolvedValueOnce({
+      activityRecordId: 'empty',
+      result: { status: 'success', outputData: {}, artifacts: [] },
+    });
+    const result = await runGateCycle(
+      ctx,
+      step,
+      exec,
+      vi.fn(() => Promise.resolve()),
+      NO_HUMAN,
+      PATCHED,
+    );
+    expect(result.status).toBe('blocked');
+    expect(exec).toHaveBeenCalledTimes(1);
+  });
+  it('does not issue a repair turn for a missing verdict', async () => {
+    const { exec, ctx } = world();
+    const step = gateStep();
+    step.config.doerFlow = { name: 'doer-review-and-do' };
+    exec.mockResolvedValueOnce({
+      activityRecordId: 'broken',
+      result: { status: 'failed', errorMessage: 'interrupted', artifacts: [] },
+    });
+    const result = await runGateCycle(
+      ctx,
+      step,
+      exec,
+      vi.fn(() => Promise.resolve()),
+      NO_HUMAN,
+      PATCHED,
+    );
+    expect(result.status).not.toBe('success');
+    expect(exec).toHaveBeenCalledTimes(1);
+  });
+  it('stops without another revision when the final review rejects', async () => {
+    const { exec, calls, ctx } = world();
+    const step = gateStep();
+    step.config.maxCycles = 1;
+    const result = await runGateCycle(
+      ctx,
+      step,
+      exec,
+      vi.fn(() => Promise.resolve()),
+      NO_HUMAN,
+      PATCHED,
+    );
+    expect(result.status).toBe('blocked');
+    expect(calls.map((call) => call.activityType)).toEqual(['fixture_review_l2']);
+  });
   it('records its advisory check on the first delivery; the reviewer reads it, sends it back, then approves the revise', async () => {
     const { exec, calls, briefs, ctx, payload } = world();
     const result = await runGateCycle(
@@ -197,6 +442,12 @@ describe('the fixture level through a two-cycle gate', () => {
     );
 
     expect(result.status).toBe('success');
+    expect(result.activityRecordIds).toEqual([
+      'fixture_review_l2-1',
+      'fixture_doer-1',
+      'fixture_review_l2-2',
+    ]);
+    expect(calls.map((call) => call.cycle)).toEqual([1, 2, 2]);
     expect(calls.map((call) => call.activityType)).toEqual([
       'fixture_review_l2',
       'fixture_doer',

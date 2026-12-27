@@ -254,6 +254,10 @@ describe('ObligationLedger', () => {
 
   it('counts items, confirmed and disputed in the header, names the digest, and opens on a dispute', () => {
     renderLedger();
+    const proof = within(screen.getByLabelText('Obligation coverage'));
+    expect(proof.getByText('Citations').nextElementSibling?.textContent).toBe('2/2');
+    expect(proof.getByText('Answers').nextElementSibling?.textContent).toBe('3/3');
+    expect(proof.getByText('Assessed').nextElementSibling?.textContent).toBe('3/3');
     // Both confirms gave no reason (in-session-doer-validation 11.5): counted, in warning.
     expect(screen.getByTestId('obligation-ledger-counts').textContent).toBe(
       '4 items · 2 confirmed · 1 disputed · 2 confirms with no reason',

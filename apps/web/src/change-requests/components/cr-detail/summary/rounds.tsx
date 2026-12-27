@@ -23,6 +23,17 @@ import type {
   SnapshotCheckpoint,
 } from '@/change-requests/lib/snapshotTypes';
 import { Banner, type BannerTone } from '@/shared/components/ui/banner';
+import { Pill } from '@/shared/components/ui/pill';
+import { reviewTurnChip } from '@/shared/lib/status';
+import {
+  agentLabelOf,
+  flowLabel,
+  flowVerdictWords,
+  outcomeWords,
+  type RecordFinder,
+  type ReviewFlowPath,
+  reviewFlowPath,
+} from '../review/reviewFlowModel';
 import { Outcome } from './blocks';
 import { CheckpointDiffView, ConcernChanges, RaisedConcerns } from './CheckpointView';
 import { checkpointOfRound, readsConcerns } from './checkpoints';
@@ -403,6 +414,9 @@ function verdictOf(record: ActivityRecordRow): {
   tone: 'good' | 'bad' | 'warn' | 'neutral';
 } {
   if (record.status === 'failed') return { word: 'Did not finish', tone: 'bad' };
+  if (record.reviewTurn?.role === 'publish') return { word: 'Reviewer revision', tone: 'neutral' };
+  if (record.reviewTurn?.outcome === 'revised')
+    return { word: 'Corrected by the reviewer', tone: 'neutral' };
   if (record.activityType === 'local_verification') {
     return issuesOf(record).length === 0
       ? { word: 'Checks passed', tone: 'good' }
@@ -416,6 +430,90 @@ function verdictOf(record: ActivityRecordRow): {
 
 export interface RoundProps extends StepRounds {
   readonly index: number;
+  readonly agentNameOf?: ((record: ActivityRecordRow) => string) | undefined;
+  readonly findRecord?: RecordFinder | undefined;
+}
+
+function recordsOfRounds(rounds: readonly StepRoundRecords[]): ActivityRecordRow[] {
+  return rounds.flatMap((r) => r.records.map((s) => s.record));
+}
+
+const FLOW_TONE = new Map<string, string>([
+  ['approved', 'approved'],
+  ['awaiting_review', 'revised'],
+  ['sent_back', 'sent_back'],
+]);
+
+export function ReviewFlowSummary({
+  records,
+  agentNameOf = (record) => agentLabelOf(undefined, record),
+  findRecord = () => null,
+}: {
+  readonly records: readonly ActivityRecordRow[];
+  readonly agentNameOf?: ((record: ActivityRecordRow) => string) | undefined;
+  readonly findRecord?: RecordFinder | undefined;
+}) {
+  const path: ReviewFlowPath | null = reviewFlowPath(records, findRecord);
+  if (path === null) return null;
+  return (
+    <section
+      className="flex min-w-0 flex-col gap-2 rounded-lg border px-4 py-3 text-sm"
+      data-testid="review-flow"
+      data-verdict={path.verdict}
+    >
+      <h4 className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {flowLabel(path.flow)}
+        </span>
+        <Pill
+          className={reviewTurnChip(FLOW_TONE.get(path.verdict) ?? 'none')}
+          data-testid="review-flow-verdict"
+        >
+          {flowVerdictWords(path.verdict)}
+        </Pill>
+      </h4>
+      <dl className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
+        <div className="flex gap-1.5">
+          <dt className="text-muted-foreground">Draft by</dt>
+          <dd data-testid="review-flow-draft">
+            {path.draft === null ? 'not in this view' : agentNameOf(path.draft)}
+          </dd>
+        </div>
+        <div className="flex gap-1.5">
+          <dt className="text-muted-foreground">Reviewer revisions</dt>
+          <dd data-testid="review-flow-revisions">{path.reviewerRevisions}</dd>
+        </div>
+        <div className="flex gap-1.5">
+          <dt className="text-muted-foreground">Designer send-backs</dt>
+          <dd data-testid="review-flow-send-backs">{path.designerSendBacks}</dd>
+        </div>
+      </dl>
+      <ol className="flex flex-col gap-1 text-xs">
+        {path.turns.map((turn) => (
+          <li key={turn.review.id} className="min-w-0 break-words" data-testid="review-flow-turn">
+            <span className="text-muted-foreground">Turn {turn.turn}: </span>
+            {agentNameOf(turn.review)} reviewed{' '}
+            {turn.turn === path.turns[0]?.turn ? 'the draft' : 'the reviewer revision'} and{' '}
+            {outcomeWords(turn.outcome, turn.review.status)}.
+            {turn.outcome === 'revised' && (
+              <span className="text-muted-foreground">
+                {' '}
+                {turn.publication === null
+                  ? 'Its reviewer revision is not published yet.'
+                  : 'Published as a reviewer revision, with no separate designer session.'}
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+      {path.approval !== null && (
+        <p className="text-xs" data-testid="review-flow-approval">
+          Independently approved by {agentNameOf(path.approval.review)} in turn {path.approval.turn}
+          .
+        </p>
+      )}
+    </section>
+  );
 }
 
 const WHY_TONE: Readonly<Record<WhyRound['tone'], BannerTone>> = {
@@ -515,6 +613,17 @@ export function RoundTab(props: RoundProps) {
       <Outcome tone={v.tone} sub={firstSentence(str(summaryOf(record)))} subFromAgent>
         Round {index + 1} of {rounds.length}: {v.word}
       </Outcome>
+      {record.reviewTurn?.role === 'publish' && (
+        <p className="text-xs text-muted-foreground" data-testid="round-reviewer-revision">
+          This round&apos;s design is a reviewer revision: the reviewer corrected it while
+          reviewing, and no separate designer session ran.
+        </p>
+      )}
+      <ReviewFlowSummary
+        records={recordsOfRounds(rounds)}
+        agentNameOf={props.agentNameOf}
+        findRecord={props.findRecord}
+      />
       {checkpoint !== null && (
         <CheckpointDiffView
           checkpoint={checkpoint}

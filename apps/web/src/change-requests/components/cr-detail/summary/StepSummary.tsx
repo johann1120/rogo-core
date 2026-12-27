@@ -40,6 +40,7 @@ import {
 } from '../../detailed-design/view-model';
 import { HighLevelDesign } from '../../high-level-design/HighLevelDesign';
 import { fromSolutionDesign, type HighLevelDesignModel } from '../../high-level-design/view-model';
+import { agentLabelOf, recordFinder } from '../review/reviewFlowModel';
 import { StepActions } from '../StepActions';
 import { contractPayload } from '../stepPanelKit';
 import { Outcome, UnderOutcome } from './blocks';
@@ -51,6 +52,7 @@ import { agreedLayout, Headline, type Live, renderLayout, Warnings } from './lay
 import { summaryFor } from './minimal';
 import { fileChangesOf, momentOf, type StepContext, stepViewOf, upstream } from './model';
 import { OwnerLine } from './OwnerLine';
+import { ReviewFlowSummary } from './rounds';
 
 interface StepSummaryProps {
   readonly snapshot: CrSnapshot;
@@ -199,9 +201,26 @@ export function StepSummary({
       <UnderOutcome.Provider value={failure === null ? owner : null}>
         {layout}
       </UnderOutcome.Provider>
+      {moment !== 'before' && (
+        <ReviewFlowSummary
+          records={flowRecordsOf(ctx)}
+          agentNameOf={(r) => agentLabelOf(snapshot, r)}
+          findRecord={recordFinder(snapshot)}
+        />
+      )}
       {!outcomeShown && owner}
     </div>
   );
+}
+
+function flowRecordsOf(ctx: StepContext): readonly ActivityRecordRow[] {
+  const own = ctx.step.rounds.flatMap((r) => r.records.map((s) => s.record));
+  if (own.some((r) => r.reviewTurn !== undefined)) return own;
+  const { runId, activityType, phaseId } = ctx.step;
+  if (runId !== null && runId !== (ctx.snapshot.currentRunId ?? null)) return own;
+  return runTreeReader(ctx.snapshot)
+    .currentRunRecords(phaseId)
+    .filter((r) => r.reviewTurn?.producer === activityType);
 }
 
 // A failure that left nothing to show: the layout of what it made is not drawn.

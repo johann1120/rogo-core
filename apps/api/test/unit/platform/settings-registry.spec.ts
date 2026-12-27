@@ -771,6 +771,7 @@ describe('snapshotValues (1.3)', () => {
       'harnesses.headless.maxRejectedSubmits': 14,
       'harnesses.headless.softDeadlineMarginMs': 300_000,
       'planning.step.maxDoesEntries': 4,
+      'review-and-ship.detailedDesignReview.independentEvidence': false,
       'review-and-ship.independence.l1': 'none',
       'review-and-ship.independence.l2': 'none',
       'review-and-ship.independence.l3': 'none',

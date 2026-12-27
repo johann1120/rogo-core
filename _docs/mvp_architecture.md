@@ -748,7 +748,10 @@ reviewer's `run_check`, and the base run beside the design steps (`base_verifica
   `typecheck` (after the repository's preparation; one package by its folder), `prepare`, `lint`
   (or on files), `test`, `spec` (named spec files the spec patterns admit), `stage` (one gate stage,
   read at the base) — through the run tools `run_check`, `check_status`, `check_results`,
-  `check_environment` and `base_checks` (`change-requests/features/agent-tools/checks.ts`). The
+  `check_environment` and `base_checks` (`change-requests/features/agent-tools/checks.ts`). A
+  detailed design reviewer and the optional evidence session also have `run_experiment`
+  (`features/agent-tools/experiments.ts`): one package script or spec in a fresh offline copy of
+  the change request, with optional edits, discarded after the call. The
   request is resolved in code (`core/verification/check-requests.ts`): a file is validated and
   reaches the command as its own argv element (`VerifyOptions.invocations`), never a command
   string. The run-bound owner (`core/verification/check-runs.ts`) runs it in the background under

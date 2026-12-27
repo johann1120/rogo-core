@@ -192,6 +192,12 @@ export const crViewInterventionSchema = z.strictObject({
 });
 export type CrViewIntervention = z.infer<typeof crViewInterventionSchema>;
 
+export const stepCommentDispositionSchema = z.strictObject({
+  kind: z.literal('deferred'),
+  deliveryId: z.string().min(1),
+});
+export type StepCommentDisposition = z.infer<typeof stepCommentDispositionSchema>;
+
 // A comment filed on an attempt (`change_requests.step_comments`): a reviewer's reject.
 export const crViewStepCommentSchema = z.strictObject({
   id: z.string().min(1),
@@ -201,6 +207,7 @@ export const crViewStepCommentSchema = z.strictObject({
   commentText: z.string(),
   isResolved: z.boolean(),
   createdAt: iso,
+  disposition: stepCommentDispositionSchema.optional(),
 });
 export type CrViewStepComment = z.infer<typeof crViewStepCommentSchema>;
 

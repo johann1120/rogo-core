@@ -1,7 +1,17 @@
-import { errorMessage } from '@rogo/api-schemas/primitives';
+import { errorMessage, isRecord } from '@rogo/api-schemas/primitives';
+import { commentsOfAttempt } from '../../../core/cr-store-facts/step-comments.js';
+import {
+  assertTurnEvidence,
+  reviewNoteOwners,
+} from '../../../core/doer-flows/doer-review-and-do/evidence.js';
+import { firstReviewDelivery } from '../../../core/doer-flows/doer-review-and-do/observations.js';
 import { completionExecutionFieldsOf } from '../../../core/domain/completion-input.js';
+import { findCompletionWorkspaceFactory } from '../../../core/ports/CompletionWorkspaceFactory.port.js';
 import { getCrStore } from '../../../core/ports/CrStore.port.js';
 import { budgetContinuationOwnerSchema } from '../../../core/structured-contract/budget-continuation-state.js';
+import { completeAcceptedSubmission } from '../../../core/structured-contract/completion/revalidate-submission.js';
+import { createFinalizeHost } from '../../../core/structured-contract/index.js';
+import { readReviewRevision } from '../../../core/structured-contract/review-revision.js';
 import { publishManagedCompletionReceipt } from '../../../core/verification/publish-completion-receipt.js';
 import {
   resolveBudgetContinuationHandoff,
@@ -9,6 +19,9 @@ import {
 } from './budget-continuations.js';
 import { continuationBaselineFactory } from './continuation-baseline.js';
 import { checkpointContinuationOutput } from './continuation-checkpoint.js';
+import { runContractActivity } from './contract-run.js';
+import { reviewCopy } from './review-copy.js';
+import { type EvidenceAssignment, reviewExperiment } from './review-experiment.js';
 // Orchestrator for one activity execution. Wraps the whole pipeline inside
 // a correlationStore.run frame so every downstream log line carries the
 // caller's correlationId (P4-D12). Inserts the ActivityRecord row before
@@ -114,6 +127,7 @@ import type {
 import {
   checkIndependence,
   describeIndependenceFailure,
+  isCannedNull,
   requirementAt,
 } from '../../../core/domain/independence.js';
 import { independencePolicyFromFrozen } from '../../../core/domain/independence-policy.js';
@@ -171,7 +185,11 @@ import {
   isFinalFixDelivery,
   withDesignChangeBlocked,
 } from './final-fix-commit.js';
-import { latestProducerRecord, producerRecords } from './latest-producer-record.js';
+import {
+  latestProducerAttempt,
+  latestProducerRecord,
+  producerRecords,
+} from './latest-producer-record.js';
 import { withDisagreedClaimVerdicts } from './panel-claim-verification.js';
 import { beginPersonAskAttempt } from './person-ask-attempt.js';
 import { placeRecord, type RecordPlace } from './place-record.js';
@@ -392,6 +410,7 @@ export class ActivityExecutor implements IActivityExecutor {
   constructor(
     private readonly eventPublisher: IEventPublisher,
     private readonly captureStart?: CaptureStart,
+    private readonly evidenceAssignment?: EvidenceAssignment,
   ) {}
 
   private async preserveStart(facts: Parameters<CaptureStart>[0]): Promise<void> {
@@ -501,9 +520,10 @@ export class ActivityExecutor implements IActivityExecutor {
       member: input.panel?.role === 'member' ? input.panel.key : null,
       run: input.run,
     });
-    const { rounds, lookOnlyCopy } = await roundsAndCopyFor(seat, gathered, run);
+    const { rounds, lookOnlyCopy } = await roundsAndCopyFor(reviewSeat(input, seat), gathered, run);
     const context: AgentContext = {
       ...gathered,
+      ...(await reviewProfile(input)),
       ...(budgetContinuations === undefined
         ? {}
         : {
@@ -543,7 +563,9 @@ export class ActivityExecutor implements IActivityExecutor {
   ): Promise<ExecuteActivityResult> {
     const progress: AttemptProgress = { running: false };
     try {
-      return await this.executeAttempt(input, opts, progress);
+      return (
+        (await acceptedPublication(input)) ?? (await this.executeAttempt(input, opts, progress))
+      );
     } catch (error) {
       if (!progress.running) getLogger().error({ err: error }, 'executor.setup.failed');
       throw error;
@@ -613,6 +635,7 @@ export class ActivityExecutor implements IActivityExecutor {
     // since the assignment that resolved it may change before anyone looks.
     const execution = executionOf(agent.id, agentConfig, agent.family);
     const inputData: Prisma.InputJsonValue = {
+      ...flowForAttempt(input),
       activityType: input.activityType,
       changeRequestId: input.changeRequestId,
       phaseId: input.phaseId ?? null,
@@ -820,6 +843,7 @@ export class ActivityExecutor implements IActivityExecutor {
       // A consolidator reads its members' records first: the panel's
       // independence is judged on their agents, and the agent is handed their
       // deliveries (review-panels 3.3, 3.4).
+      const revision = await verifyTurn(input, agent.id, isCannedNull(agent));
       const members = await this.consolidatorMembers(input);
       const independence = await assertIndependence(input, cr.repositoryId, { ...agent }, members);
       await this.recordIndependenceWarning(record, inputData, independence.warning, agent);
@@ -839,6 +863,14 @@ export class ActivityExecutor implements IActivityExecutor {
         members,
       });
       context.attempt = attemptNumber;
+      const deliveryId = firstReviewDelivery(input);
+      if (this.evidenceAssignment && deliveryId && evidenceAsked(input)) {
+        context.reviewExperiment = await reviewExperiment(
+          context,
+          deliveryId,
+          this.evidenceAssignment,
+        );
+      }
       log.info('executor.context.gathered');
       // A run that may ask the person, and a re-run carrying their answers (05-asking-the-person).
       await beginPersonAskAttempt({ input, context, stepId, stepKey });
@@ -874,7 +906,10 @@ export class ActivityExecutor implements IActivityExecutor {
       // What runs, before it runs (run-logging 5.2): a run that dies in its setup still says so.
       logAgentResolved(agent, agentConfig, context);
       const loopStartedMs = Date.now();
-      const ran = await this.runAgentWithCustomer(scope, agentConfig, context);
+      const ran =
+        input.flowTurn?.role === 'publish'
+          ? await publishRevision(context, agent.id, revision)
+          : await this.runAgentWithCustomer(scope, agentConfig, context);
       // A run whose submit was accepted delivers even when its session could not be saved after
       // it (cr-diagnosis-finds-the-cause 1b.3); the driver noted the failure for this record.
       const saveFailure = takeSessionSaveFailure(record.id);
@@ -1982,13 +2017,7 @@ function lookOnlyCopyFor(
   if (!harnesses.some((harness) => harnessCapabilities(harness).readOnly === 'checked')) {
     return undefined;
   }
-  const git = getGitService();
-  return {
-    open: () => git.openLookOnlyCopy(cr.repositoryId, cr.id, keptId ?? randomUUID()),
-    changes: (copy) => git.lookOnlyCopyChanges(copy),
-    remove: (copy) => git.removeLookOnlyCopy(copy),
-    ...(keptId !== undefined && { kept: true }),
-  };
+  return reviewCopy(cr.repositoryId, cr.id, keptId);
 }
 
 // The status the record closes with: the agent's, or `stepped_in` for a run a person stepped into
@@ -2130,6 +2159,7 @@ function failedAttemptRows(agentConfig: AgentConfig, kept: KeptAttempt) {
 
 function continuationInputData(input: ExecuteActivityInput): Prisma.InputJsonObject {
   return {
+    ...(input.flowTurn && { flowTurn: input.flowTurn as unknown as Prisma.InputJsonObject }),
     ...(completionExecutionFieldsOf(input) as unknown as Prisma.InputJsonObject),
     ...(input.designCorrection === undefined
       ? {}
@@ -2153,4 +2183,99 @@ function continuationInputData(input: ExecuteActivityInput): Prisma.InputJsonObj
           ),
         }),
   };
+}
+
+async function acceptedPublication(
+  input: ExecuteActivityInput,
+): Promise<ExecuteActivityResult | null> {
+  const turn = input.flowTurn;
+  if (turn?.role !== 'publish' || input.recordId !== undefined) return null;
+  const published = await latestProducerAttempt(getCrStore().attempts, {
+    changeRequestId: input.changeRequestId,
+    phaseId: input.phaseId ?? null,
+    activityType: turn.producer,
+  });
+  const seat = published?.inputData?.['flowTurn'];
+  if (
+    !published ||
+    !isRecord(seat) ||
+    seat['role'] !== 'publish' ||
+    seat['revisionId'] !== turn.revisionId
+  )
+    return null;
+  getLogger().info(
+    { activityRecordId: published.id, revisionId: turn.revisionId },
+    'executor.publication.already_accepted',
+  );
+  return {
+    activityRecordId: published.id,
+    result: {
+      status: 'success',
+      outputData: (published.outputData ?? null) as AgentResult['outputData'],
+      artifacts: [],
+    },
+  };
+}
+
+async function verifyTurn(
+  input: ExecuteActivityInput,
+  actorId: string,
+  canned: boolean,
+): Promise<unknown> {
+  const turn = input.flowTurn;
+  if (!turn) return;
+  const attempts = getCrStore().attempts;
+  const scope = { changeRequestId: input.changeRequestId, phaseId: input.phaseId ?? null };
+  const base = await latestProducerAttempt(attempts, { ...scope, activityType: turn.producer });
+  const verdict =
+    turn.role === 'publish'
+      ? await latestProducerAttempt(attempts, { ...scope, activityType: turn.reviewer })
+      : null;
+  assertTurnEvidence(input, actorId, base, verdict, canned);
+  return readReviewRevision(verdict?.outputData);
+}
+
+async function publishRevision(
+  context: AgentContext,
+  agentId: string,
+  revision: unknown,
+): Promise<AgentResult> {
+  const host = createFinalizeHost(revision, (input, accepted) =>
+    completeAcceptedSubmission(input, accepted, findCompletionWorkspaceFactory()?.forRun(context), {
+      fresh: true,
+      persistValidation: (recordId, patch) =>
+        getArtifactPersister().mergeOutputData(recordId, patch),
+    }),
+  );
+  const result = await runContractActivity(context, host, agentId);
+  return result.delivered
+    ? { status: 'success', outputData: result.output, artifacts: result.artifacts }
+    : { status: 'failed', outputData: null, artifacts: [], errorMessage: result.message };
+}
+
+function reviewSeat(input: ExecuteActivityInput, seat: SessionSeat | null) {
+  return input.flowTurn ? null : seat;
+}
+async function reviewProfile(input: ExecuteActivityInput) {
+  if (input.flowTurn?.role !== 'review') return {};
+  const store = getCrStore();
+  const owners = reviewNoteOwners(
+    await store.attempts.list(input.changeRequestId),
+    input.reviewed?.recordId,
+  );
+  const record = owners.length > 0 ? await store.read(input.changeRequestId) : undefined;
+  const comments = record?.view.comments;
+  const reviewHandoff = owners.flatMap((id) =>
+    commentsOfAttempt(comments, id)
+      .filter((note) => note.authorType === 'agent')
+      .map((note) => note.commentText),
+  );
+  return { reviewAndDoProducer: input.flowTurn.producer, reviewHandoff };
+}
+function evidenceAsked(input: ExecuteActivityInput): boolean {
+  return input.flowTurn?.role === 'review' && input.flowTurn.evidence === true;
+}
+
+function flowForAttempt(input: ExecuteActivityInput) {
+  return input.flowTurn ? { doerFlow: input.flowTurn.flow } : {};
 }

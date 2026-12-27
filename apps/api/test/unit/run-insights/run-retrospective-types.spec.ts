@@ -109,9 +109,9 @@ describe('the retrospective types', () => {
     }
     // Workflow retrospectives keep develop's review-cycle evidence under audit@11;
     // CR-17's numbers upgrade became current independently under audit@12, and each design's size
-    // under audit@13 (design-levels-adoption 10.1); waiver counts are current under audit@14.
+    // under audit@13 (design-levels-adoption 10.1); waiver counts are current under audit@15.
     expect(types.find((t) => t.id === WORKFLOW_IMPROVEMENT)?.checks).toBe('audit@11');
-    expect(CURRENT_AUDIT_SET).toBe('audit@14');
+    expect(CURRENT_AUDIT_SET).toBe('audit@15');
     expect(types.find((t) => t.id === COST)?.checks).toEqual([
       'run.numbers@1',
       'cost.unpriced@1',

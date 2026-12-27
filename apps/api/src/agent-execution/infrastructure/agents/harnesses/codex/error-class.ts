@@ -27,7 +27,8 @@ function rpcOf(error: unknown): RpcErrorLike {
 }
 
 const USAGE_LIMIT = /usageLimitExceeded|hit your usage limit/i;
-const LOGIN = /Authentication required|could not be refreshed|refresh_token_reused|refresh token/i;
+const LOGIN =
+  /Authentication required|could not be refreshed|refresh_token_reused|refresh token|workspace routing discovery unauthorized \(401\)/i;
 const EXITED = /Codex process has exited/i;
 
 export function codexErrorClass(error: unknown): ErrorClass {

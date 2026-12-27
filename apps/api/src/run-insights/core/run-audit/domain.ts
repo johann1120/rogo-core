@@ -93,6 +93,15 @@ export interface AuditObligationRow {
   final: boolean | null;
   disputes: number | null;
   resolved: boolean | null;
+  doerFlow?: string | null;
+  obligationDigest?: string | null;
+  answerOwed?: boolean | null;
+  answered?: boolean | null;
+  evidenceOwed?: boolean | null;
+  evidenceSupplied?: boolean | null;
+  reviewOwed?: boolean | null;
+  carriedFrom?: string | null;
+  reopened?: boolean | null;
 }
 
 // `run.coverage@1`'s rows: the coverage gauge's facts (`checks/coverage.ts`); `@2`'s add the CR
@@ -592,6 +601,15 @@ function obligationRowOf(row: CheckRow): AuditObligationRow[] {
       final: flag(row, 'final'),
       disputes: count(row, 'disputes'),
       resolved: flag(row, 'resolved'),
+      doerFlow: text(row, 'doerFlow'),
+      obligationDigest: text(row, 'obligationDigest'),
+      answerOwed: flag(row, 'answerOwed'),
+      answered: flag(row, 'answered'),
+      evidenceOwed: flag(row, 'evidenceOwed'),
+      evidenceSupplied: flag(row, 'evidenceSupplied'),
+      reviewOwed: flag(row, 'reviewOwed'),
+      carriedFrom: text(row, 'carriedFrom'),
+      reopened: flag(row, 'reopened'),
     },
   ];
 }

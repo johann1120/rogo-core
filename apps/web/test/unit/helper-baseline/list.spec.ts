@@ -42,7 +42,7 @@ const listOfAt = (id: string) => site(id, LISTS, (items) => listOf(items));
 
 const CLAUSES = `${SRC}/change-requests/features/cr-intake/rework-words.ts:clauses`;
 const HEADLINE_JOIN = `${SRC}/change-requests/components/cr-detail/stepHeadline.ts:join`;
-const LOOK_ONLY = `${SRC}/change-requests/components/cr-detail/ActivityDetailPanel.tsx:lookOnlyWriteLine`;
+const LOOK_ONLY = `${SRC}/change-requests/components/cr-detail/subscriptionRunLine.ts:lookOnlyWriteLine`;
 
 const headlineJoin = cut<(parts: readonly (string | null)[]) => string | null>(HEADLINE_JOIN);
 

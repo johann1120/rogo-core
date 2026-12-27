@@ -259,7 +259,7 @@ change request; the in-flight card's Redo (from the step it is at) clears it.
 |---|---|---|---|
 | Record | The Run Recorder captures each attempt once it is capture-ready and seals one final record when the CR ends: CR parts, rows, transcripts scrubbed of secrets, code bundles, workflow history, Loki excerpts, and a manifest of digested parts with its expected and unexpected gaps | `run-insights/core/run-record`, schema `run_insights`; consumer `rogo-run-recorder` and a leased sweeper | changed or truncated — the schema refuses it; purged only through its function |
 | Questions | The Run Analysis Service, the only reader of records: pure rule checks and model analyses, each stored with its answer and findings | `run-insights/core/run-analysis`, schema `run_insights` | writes to a record |
-| Audit | The Run Audit Service runs the current check set, `audit@14` (`CURRENT_AUDIT_SET`, `check-sets.ts`), on every sealed record — claim first, so two triggers make one audit — and keeps the checks' results, the run's numbers, its obligations × attempts (documents × attempts to `audit@3`), its coverage facts, its review threads (from `audit@5`), its attestation quality, its doers' claims and what caught them in session (from `audit@6`), its review cycle's numbers per gate and round (from `audit@10`), each design's pages and claims (from `audit@13`), the checks a person accepted (from `audit@14`) and its attempts | `run-insights/core/run-audit`, schema `run_insights`; consumer `rogo-run-audit` and a sweeper every 2 minutes | a second record beside the run record: an audit is derived, and `pnpm run-audit:rebuild` writes it again under a new set |
+| Audit | The Run Audit Service runs the current check set, `audit@15` (`CURRENT_AUDIT_SET`, `check-sets.ts`), on every sealed record — claim first, so two triggers make one audit — and keeps the checks' results, the run's numbers, its obligations × attempts (documents × attempts to `audit@3`), its coverage facts, its review threads (from `audit@5`), its attestation quality, its doers' claims and what caught them in session (from `audit@6`), its review cycle's numbers per gate and round (from `audit@10`), each design's pages and claims (from `audit@13`), the checks a person accepted (from `audit@14`), obligation proof and revision links (from `audit@15`) and its attempts | `run-insights/core/run-audit`, schema `run_insights`; consumer `rogo-run-audit` and a sweeper every 2 minutes | a second record beside the run record: an audit is derived, and `pnpm run-audit:rebuild` writes it again under a new set |
 | Serving | Grafana's Audit folder (*Run audit* for one CR, *Runs* and *Coverage* across runs), four alert rules, and the CR page's audit panel (`GET /api/change-requests/:id/run-audit`) | `docker/grafana/provisioning/`; role `grafana_rogo_ro`, which reads the run audit's views in `run_insights` and nothing else | edits — dashboards are provisioned read-only |
 
 The checks of `audit@1`: the documents — `unanswered`, `missing`, `not_checked`, `truncated`,
@@ -427,7 +427,37 @@ superseded-verdict rows and `gates.bypassed@1`'s `gate_lens_skipped` findings. O
 old review flow they find nothing — no thread, no panel, no question, no left-out lens — and a
 rebuild of a past CR's audit reads its records as they were.
 
-`audit@14` is the current set (`CURRENT_AUDIT_SET`): `audit@13` with `run.check_waivers@1`
+The current set is `audit@15`. Its obligation checks use the delivery named in the saved review
+input. A review with an invalid, missing or ambiguous reference in `reviewedDeliveries` remains
+unlinked. Only records without that field use the historical time-based lookup. Earlier audit sets
+keep their original lookup and results.
+
+In `run_insights.v_obligation_ledger`, select a run by `change_request_id` or a time window by
+`sealed_at`. For a reviewer row, join `audit_id`, `producer_attempt_id` and `obligation_id` to
+the doer row's `audit_id`, `attempt_id` and `obligation_id` to inspect the reviewed answer, citation
+and verification result. The reviewer row gives the assessment, reason and reviewer's citation.
+A carried confirmation names its original review record in `carried_from`. Count new assessments
+on linked reviewer rows with `carried_from IS NULL`. Independent findings outside the list stay
+in coverage. In review and fix (`doer-review-and-do`) they do not trigger an off-list contract
+violation.
+
+The optional independent check of a detailed design review is its own session on the review
+attempt: `agent_sessions.metadata.purpose = review_evidence` (with `effort`), priced and counted
+once in the attempt's cost. The attempt's `input_data.reviewEvidence` holds its state (`observed`,
+`unavailable`, `interrupted`, `stale`, `timeout`), the source revision tested, the number of
+experiments and a summary bounded to 1 KiB; the experiment bodies are evidence entries of the CR
+store, not log lines. The CR snapshot serves both as the record's `reviewTurn`
+(`snapshot-review-turn.ts`).
+
+The `v_obligation_stats` view groups final deliveries by repository, producer, document, obligation,
+saved obligation digest and flow. Compare `answered` with `answer_owed`, `evidence_supplied` with
+`evidence_owed`, and `confirmed` with `review_owed`. Missing citations and missing reviews have
+separate counts. A citation records the presence of evidence. Verification and the reviewer's
+judgement remain separate. A dispute needs a confirmation to count as resolved. A later dispute
+after resolution counts as reopened for that obligation version. Older records can have unknown
+flow, digest or coverage data. Their missing metadata stays null.
+
+`audit@14` extends `audit@13` with `run.check_waivers@1`
 (`checks/check-waivers.ts`), advisory and never failing — it counts, per run and per step, the
 checks a person accepted on a doer's delivery (a check with a `waiver` whose items include a
 `waived` outcome), as numbers in `run_insights.numbers`: scope `run` (key `run`) and scope `step`
@@ -461,6 +491,12 @@ delivery opens the next, a verdict belongs to the open one — keeping only the 
 delivered in, so a verify-only round folds into the next.
 
 - `gates.rounds@1` — review rounds, reviews and revises per gate. Never fails.
+- `gates.rounds@2` (`audit@15`, in place of `@1`) — the same rows, and per gate what review and fix
+  tells apart: `reviewerRevisions` (a revise the reviewer published itself), `sendBacks` (a revise
+  the doer made after a send-back; `revises` is the sum of the two), `approvedRounds` (rounds every
+  review approved) and `retries` (attempts after the first of a delivery). A handoff gate has no
+  reviewer revisions, so its send-backs equal its revises. Never fails. Sets sealed with `@1` keep
+  their rows.
 - `findings.origin@1` — each blocking finding of round 2 on: `repeat` (the round before disputed
   its obligation, by attestation or blocking finding), else `fix_introduced` (its anchor names a
   part the revise before it changed), else `missed`; `unknown` where the contracts cannot say.

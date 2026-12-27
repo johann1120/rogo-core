@@ -17,6 +17,23 @@ function askJudgeAnswerOf(text: string): ReplyRead<AskJudgeAnswer> {
   return readJsonReply(text, askJudgeAnswerSchema, { mode: 'first_object' });
 }
 
+it('shows the judge deferred checks without excluding genuine decisions', () => {
+  const prompt = askJudgePromptOf({
+    activityType: 'detailed_design_review_l3',
+    items: ITEMS,
+    openQuestions: [
+      {
+        requirementId: 'D5',
+        blocking: false,
+        question: 'Confirm downstream behavior before release',
+      },
+    ],
+  });
+  expect(prompt).toContain('"blocking":false');
+  expect(prompt).toContain('Confirm downstream behavior before release');
+  expect(prompt).toContain('Ask when a material choice is needed now');
+});
+
 function answerOf(read: ReplyRead<AskJudgeAnswer>): AskJudgeAnswer {
   return read.ok ? read.value : { verdicts: [] };
 }

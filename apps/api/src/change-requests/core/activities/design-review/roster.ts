@@ -110,7 +110,9 @@ export function renderDesignReviewBrief(
   const doer = producer ?? HIGH_LEVEL_PRODUCER;
   const level = LEVEL_REGISTRY.levelOfDoer(doer);
   return withProducerChecks(
-    [renderDesignReviewRoster(run), renderDesignReviewTargets(priorOutputs, producer)],
+    run.reviewAndDoProducer
+      ? [renderDesignReviewTargets(priorOutputs, producer, true)]
+      : [renderDesignReviewRoster(run), renderDesignReviewTargets(priorOutputs, producer)],
     // eslint-disable-next-line security/detect-object-injection -- a level's doer, into a gatherer-built map
     priorOutputs[doer],
     level === undefined ? [] : LEVEL_REGISTRY.checksOf(level.id),

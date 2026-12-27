@@ -105,6 +105,7 @@ type JudgedMark = AskJudgeVerdict | 'overruled' | 'not_checked';
 export interface PersonAskToolArgs {
   readonly mode: PersonAskMode;
   readonly run: {
+    readonly openQuestions?: readonly unknown[];
     readonly changeRequestId: string;
     readonly repositoryId?: string;
     readonly phaseId: string | null;
@@ -270,6 +271,7 @@ async function judgeOf(
       ...(args.run.repositoryId !== undefined && { repositoryId: args.run.repositoryId }),
       activityType: args.run.activityType,
       stepKey: args.run.stepKey,
+      ...(args.run.openQuestions?.length && { openQuestions: args.run.openQuestions }),
       items,
       deadlineMs: args.ask.judgeDeadlineMs,
       ...(args.ask.judgeMaxAttempts !== undefined && { maxAttempts: args.ask.judgeMaxAttempts }),

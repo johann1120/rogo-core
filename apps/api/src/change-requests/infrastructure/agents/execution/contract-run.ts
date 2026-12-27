@@ -1,3 +1,5 @@
+import { activityTypeDefinition } from '../../../core/activities/activity-types.js';
+import { reviewSession } from '../../../core/doer-flows/doer-review-and-do/session.js';
 // The executor-side adapter onto the activity engine (Phase 12): an agent
 // that holds an `AgentContext` and a host runs the activity's contract
 // through the ONE engine. Infrastructure resolves the ports from the
@@ -79,6 +81,45 @@ export async function runContractActivity(
     ...workTreePorts(),
     ...runReadsPorts(),
   });
+  if (context.reviewAndDoProducer) {
+    const id = activityTypeDefinition(context.reviewAndDoProducer)?.structuredContract;
+    if (!id) throw new Error('Missing producer contract');
+    const producer = await contractForRun(
+      id,
+      context.changeRequestId,
+      (cr) => getFrozenSettings().read(cr),
+      {
+        ...(context.stepParameters['findingProtocol'] === 2 && { findingProtocol: 2 as const }),
+        ...(context.testSelection !== undefined && { testSelection: context.testSelection }),
+      },
+    );
+    const combined = reviewSession(
+      contract,
+      producer,
+      getStepCommentService(),
+      {
+        authorType: 'agent',
+        authorId: agentId,
+        activityRecordId: context.activityRecordId,
+        changeRequestId: context.changeRequestId,
+      },
+      context.reviewed?.recordId,
+    );
+    return engine.runActivity(
+      { contract: combined.contract, activityRole: context.activityRole, reviewAndDo: true },
+      {
+        ...host,
+        obtainSubmission: (input) => {
+          combined.attach(input);
+          return host.obtainSubmission(input);
+        },
+      },
+      {
+        ...(await engineContextOf(context, agentId)),
+        toolResponseLimit: responseLimitOf(harness.toolResultChars),
+      },
+    );
+  }
   return await engine.runActivity({ contract, activityRole: context.activityRole }, host, {
     ...(await engineContextOf(context, agentId)),
     toolResponseLimit: responseLimitOf(harness.toolResultChars),

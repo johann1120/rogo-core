@@ -433,6 +433,13 @@ describe("Codex's error classes", () => {
     expect(codexResetsAt(usageLimit, after)).toEqual(new Date(2026, 9, 4, 9, 33, 0));
   });
 
+  it('allows configured failover when workspace discovery refuses login', () => {
+    const denied = rpcError(-32_603, 'Internal error', {
+      message: 'workspace routing discovery unauthorized (401)',
+    });
+    expect(codexErrorClass(denied)).toBe('auth');
+  });
+
   it('a refused login, the process exiting and anything else', () => {
     expect(codexErrorClass(rpcError(-32_000, 'Authentication required'))).toBe('auth');
     expect(

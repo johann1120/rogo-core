@@ -5,7 +5,6 @@
 // Every document write is fail-loud and retained before this method succeeds.
 
 import path from 'node:path';
-
 import type { PrismaClient } from '@prisma/client';
 import type {
   AgentArtifact,
@@ -16,6 +15,7 @@ import type { AgentSessionResult } from '../../../../agent-execution/core/ports/
 import { getLogger } from '../../../../logger.js';
 import { OUTPUT_MD, STEPS_DIR } from '../../../core/deliverables/index.js';
 import { renderStepOutput } from '../../../core/deliverables/step-output.js';
+import type { ReviewEvidenceSummary } from '../../../core/domain/review-evidence.js';
 import type {
   ArtifactWriteTarget,
   IArtifactPersister,
@@ -170,6 +170,11 @@ export class PrismaArtifactPersister implements IArtifactPersister {
   // happens in Postgres, so two concurrent patches of disjoint keys both land — a
   // read-modify-write here lost whichever finished first. Top-level keys only,
   // like `||` and like the fake.
+  async saveReviewEvidence(id: string, evidence: ReviewEvidenceSummary): Promise<void> {
+    if (!(await mergeAttemptJsonIn(this.prisma, id, 'input', { reviewEvidence: evidence })))
+      throw new Error('Missing evidence attempt');
+  }
+
   async mergeOutputData(activityRecordId: string, patch: Record<string, unknown>): Promise<void> {
     if (!(await mergeAttemptJsonIn(this.prisma, activityRecordId, 'output', patch)))
       throw new Error(`activity record ${activityRecordId} not found`);

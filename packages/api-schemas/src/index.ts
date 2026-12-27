@@ -86,6 +86,7 @@ export * from './governance/delivery.js';
 export * from './governance/documents.js';
 export * from './governance/functional-areas.js';
 export * from './governance/known-facts.js';
+export * from './governance/obligation-proof.js';
 export * from './governance/obligation-title.js';
 export * from './governance/obligations.js';
 export * from './models/model-rates.js';

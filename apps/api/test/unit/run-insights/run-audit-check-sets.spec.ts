@@ -171,6 +171,20 @@ const AUDIT_12 = AUDIT_11.map((id) => (id === 'run.numbers@1' ? 'run.numbers@2' 
 const AUDIT_13 = [...AUDIT_12, 'designs.size@1'];
 const AUDIT_14 = [...AUDIT_13, 'run.check_waivers@1'];
 
+const REVIEW_CHECKS = new Map([
+  ['obligations.unanswered@1', 'obligations.unanswered@2'],
+  ['findings.off_list@1', 'findings.off_list@2'],
+  ['run.obligation_ledger@1', 'run.obligation_ledger@2'],
+  ['obligations.disputed@1', 'obligations.disputed@2'],
+  ['obligations.ledger_mismatch@1', 'obligations.ledger_mismatch@2'],
+  ['doer.claims@1', 'doer.claims@2'],
+  ['verdicts.flipped@1', 'verdicts.flipped@2'],
+  ['findings.escaped@2', 'findings.escaped@3'],
+  ['obligations.unattested@2', 'obligations.unattested@3'],
+  ['gates.rounds@1', 'gates.rounds@2'],
+]);
+const AUDIT_15 = AUDIT_14.map((id) => REVIEW_CHECKS.get(id) ?? id);
+
 const sorted = (ids: readonly string[]): string[] => ids.toSorted((a, b) => a.localeCompare(b));
 
 // A run's outcomes but the overrun check's, the one audit@3 changes.
@@ -178,7 +192,7 @@ const rest = (outcomes: CheckOutcome[]): CheckOutcome[] =>
   outcomes.filter((o) => !o.checkId.startsWith('steps.overran@'));
 
 describe('the audit check sets', () => {
-  it('resolves audit@1 to audit@13 to exactly their checks, in order; audit@13 is current', () => {
+  it('resolves audit@1 to audit@15 to exactly their checks in order', () => {
     const registry = registerAuditChecks(new CheckRegistry());
     expect(registry.resolve('audit@1').map((check) => check.id)).toEqual(AUDIT_1);
     expect(registry.resolve('audit@2').map((check) => check.id)).toEqual(AUDIT_2);
@@ -194,7 +208,8 @@ describe('the audit check sets', () => {
     expect(registry.resolve('audit@12').map((check) => check.id)).toEqual(AUDIT_12);
     expect(registry.resolve('audit@13').map((check) => check.id)).toEqual(AUDIT_13);
     expect(registry.resolve('audit@14').map((check) => check.id)).toEqual(AUDIT_14);
-    expect(CURRENT_AUDIT_SET).toBe('audit@14');
+    expect(registry.resolve('audit@15').map((check) => check.id)).toEqual(AUDIT_15);
+    expect(CURRENT_AUDIT_SET).toBe('audit@15');
     expect(AUDIT_SETS['audit@1']).toEqual(AUDIT_1);
     expect(AUDIT_SETS['audit@2']).toEqual(AUDIT_2);
     expect(AUDIT_SETS['audit@3']).toEqual(AUDIT_3);
@@ -209,6 +224,7 @@ describe('the audit check sets', () => {
     expect(AUDIT_SETS['audit@12']).toEqual(AUDIT_12);
     expect(AUDIT_SETS['audit@13']).toEqual(AUDIT_13);
     expect(AUDIT_SETS['audit@14']).toEqual(AUDIT_14);
+    expect(AUDIT_SETS['audit@15']).toEqual(AUDIT_15);
     // audit@11 and audit@12 agree on every check but run.numbers.
     expect(AUDIT_11.filter((id) => !AUDIT_12.includes(id))).toEqual(['run.numbers@1']);
     expect(AUDIT_12.filter((id) => !AUDIT_11.includes(id))).toEqual(['run.numbers@2']);
@@ -228,6 +244,7 @@ describe('the audit check sets', () => {
       'audit@12',
       'audit@13',
       'audit@14',
+      'audit@15',
     ]);
     // Every registered check is in a set, and registered once.
     expect(sorted(AUDIT_CHECKS.map((check) => check.id))).toEqual(
@@ -247,6 +264,7 @@ describe('the audit check sets', () => {
           ...AUDIT_12,
           ...AUDIT_13,
           ...AUDIT_14,
+          ...AUDIT_15,
         ]),
       ]),
     );
@@ -307,6 +325,23 @@ describe('the audit check sets', () => {
     expect(AUDIT_10.slice(0, AUDIT_9.length)).toEqual(AUDIT_9);
     expect(AUDIT_10.filter((id) => !AUDIT_9.includes(id))).toEqual(AUDIT_10_ADDS);
     expect(AUDIT_10_ADDS.some((id) => id.startsWith('doer.'))).toBe(false);
+  });
+
+  it('leaves audit@14 as it was: audit@15 changes only the review checks, with the same status on a handoff record', () => {
+    const registry = registerAuditChecks(new CheckRegistry());
+    for (const view of [richView(), viewOf()]) {
+      const v14 = runChecks([view], registry.resolve('audit@14'));
+      const v15 = runChecks([view], registry.resolve('audit@15'));
+      expect(v15.filter((o) => o.status === 'error')).toEqual([]);
+      expect(v15).toHaveLength(v14.length);
+      for (const [index, before] of v14.entries()) {
+        const after = v15.at(index);
+        if (REVIEW_CHECKS.has(before.checkId)) {
+          expect(after?.checkId).toBe(REVIEW_CHECKS.get(before.checkId));
+          expect([before.checkId, after?.status]).toEqual([before.checkId, before.status]);
+        } else expect(after).toEqual(before);
+      }
+    }
   });
 
   it('leaves audit@9 as it was: audit@10 gives its results, plus the review cycle’s', () => {
@@ -377,7 +412,7 @@ describe('the audit check sets', () => {
 
   it('throws on an unknown set, an empty one, and nothing to run', () => {
     const registry = registerAuditChecks(new CheckRegistry());
-    expect(() => registry.resolve('audit@15')).toThrow(/no check set "audit@15"/);
+    expect(() => registry.resolve('audit@16')).toThrow(/no check set "audit@16"/);
     expect(() => registry.resolve([])).toThrow(/no rule check to run/);
     expect(() => registry.defineSet('empty@1', [])).toThrow(/names no rule check/);
     expect(() => registry.defineSet('audit@1', ['run.numbers@1'])).toThrow(/already defined/);

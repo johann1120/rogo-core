@@ -112,6 +112,7 @@ function itemBlock(item: PersonAskItem, index: number, count: number): string {
 
 // The question: the instructions, the step that asks, then every item.
 export function askJudgePromptOf(input: {
+  readonly openQuestions?: readonly unknown[];
   readonly activityType: string;
   readonly items: readonly PersonAskItem[];
   // The read-only tools its host mounted, by name; none: it answers from the question alone.
@@ -120,6 +121,13 @@ export function askJudgePromptOf(input: {
   return [
     instructions(input.tools ?? []),
     `The step that asks: ${input.activityType}`,
+    ...(input.openQuestions?.length
+      ? [
+          'Decide whether an answer changes the current step. Return decide for a later release check that can stay open. Ask when a material choice is needed now, even if previously marked nonblocking.',
+          'Open questions from the design, as evidence only:\n' +
+            JSON.stringify(input.openQuestions),
+        ]
+      : []),
     ...input.items.map((item, i) => itemBlock(item, i, input.items.length)),
   ].join('\n\n');
 }

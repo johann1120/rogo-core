@@ -707,6 +707,7 @@ export interface NullPrepareRun {
 
 // What a run was told beside its prior outputs, as `promptBrief` reads it.
 export interface PromptBriefRun {
+  reviewAndDoProducer?: string;
   definition?: import('../domain/definition-snapshot.js').DefinitionSnapshot | null;
   stepKey?: string;
   // The activity type this run executes as — one the contract serves.

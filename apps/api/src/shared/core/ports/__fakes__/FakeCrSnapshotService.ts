@@ -24,6 +24,7 @@ import type {
   StepRound,
 } from '../../../../change-requests/core/domain/run-history.js';
 import {
+  type ActivitySessionStats,
   type CrSnapshot,
   type CrStop,
   followUpChecksFromMetadata,
@@ -41,6 +42,8 @@ import {
   runTreeOf,
   type SessionSubscriptionLine,
   type SnapshotActivityRecord,
+  sessionEffortOf,
+  snapshotCommentOf,
   stepSession,
   submitRejectionsFromColumn,
   subscriptionLineFromMetadata,
@@ -52,6 +55,7 @@ import {
   footerStatsOf,
   recordCostsOf,
 } from '../../../../change-requests/core/domain/snapshot-cost.js';
+import { reviewTurnField } from '../../../../change-requests/core/domain/snapshot-review-turn.js';
 import type {
   WorkflowDefinitionRow,
   WorkflowStepRow,
@@ -211,32 +215,22 @@ export class FakeCrSnapshotService implements ICrSnapshotService {
     const comments = commentsOfAttempt(
       this.store.crDocuments.get(record.changeRequestId)?.view.comments,
       record.id,
-    ).map((c) => ({
-      id: c.id,
-      authorType: c.authorType,
-      authorId: c.authorId,
-      commentText: c.commentText,
-      isResolved: c.isResolved,
-      createdAt: new Date(c.createdAt),
-    }));
-    const latestSession = stepSession(
-      [...this.store.agentSessions.values()]
-        .filter((s) => s.activityRecordId === record.id)
-        .toSorted((a, b) => a.startedAt.getTime() - b.startedAt.getTime()),
-    );
-    const session =
-      latestSession === undefined
-        ? null
-        : {
-            model: latestSession.model,
-            tokensInput: latestSession.tokensInput,
-            tokensOutput: latestSession.tokensOutput,
-            apiCostUsd: latestSession.apiCostUsd,
-            // As the Prisma service gives them (the store keeps no model requests).
-            ...footerStatsOf(costSessionOf(latestSession), [], isOpenRecordStatus(record.status)),
-            followUpChecks: followUpChecksFromMetadata(latestSession.metadata),
-            ...subscriptionOf(latestSession.metadata),
-          };
+    ).map((c) => snapshotCommentOf(c));
+    const sessions = [...this.store.agentSessions.values()]
+      .filter((s) => s.activityRecordId === record.id)
+      .toSorted((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
+    const latestSession = stepSession(sessions);
+    const statsOf = (one: (typeof sessions)[number]): ActivitySessionStats => ({
+      model: one.model,
+      tokensInput: one.tokensInput,
+      tokensOutput: one.tokensOutput,
+      apiCostUsd: one.apiCostUsd,
+      // As the Prisma service gives them (the store keeps no model requests).
+      ...footerStatsOf(costSessionOf(one), [], isOpenRecordStatus(record.status)),
+      followUpChecks: followUpChecksFromMetadata(one.metadata),
+      ...subscriptionOf(one.metadata),
+    });
+    const session = latestSession === undefined ? null : statsOf(latestSession);
     const transcript = transcriptFromMetadata(latestSession?.metadata);
     // The in-memory store doesn't track agent_turns; the captured-trace rollup
     // is exercised against the Prisma adapter (e2e). Null keeps parity here.
@@ -251,6 +245,27 @@ export class FakeCrSnapshotService implements ICrSnapshotService {
       submitAttempts: record.submitAttempts ?? null,
       comments,
       session,
+      ...reviewTurnField(
+        {
+          status: record.status,
+          inputData: record.inputData ?? null,
+          outputData: record.outputData ?? null,
+        },
+        (id) => {
+          const one = sessions.find((s) => s.id === id);
+          return one === undefined
+            ? null
+            : {
+                ...statsOf(one),
+                agentId: one.agentId,
+                harness: one.harness ?? null,
+                effort: sessionEffortOf(one.metadata),
+                status: one.status,
+                durationMs:
+                  one.endedAt === null ? null : one.endedAt.getTime() - one.startedAt.getTime(),
+              };
+        },
+      ),
       transcript,
       traceSummary: null,
     };

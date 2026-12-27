@@ -158,6 +158,22 @@ function briefOf(context: AgentContext): string {
   return userMessageSections(context).find((section) => section.name === 'submit_ids')?.text ?? '';
 }
 
+it('gives the combined reviewer the entire design and only the relevant observations', () => {
+  const run = messageContext('detailed_design_review_l3', { assuranceLevel: 3 });
+  run.structuredContract = 'detailed_design_review@1';
+  run.stepKey = 'default-cr-5--detailed_design_review_l3/cycle-1';
+  expect(briefOf(run)).toContain('Reviewers this round');
+  run.reviewAndDoProducer = 'detailed_design';
+  run.reviewHandoff = ['Check the recovery path.'];
+  const message = userMessageSections(run)
+    .map((part) => part.text)
+    .join('\n');
+  expect(message).toContain('Review the whole design');
+  expect(message).toContain('Check the recovery path.');
+  expect(message).not.toContain('Reviewers this round');
+  expect(message).not.toContain('not the detail beyond it');
+});
+
 describe('L3 without a panel', () => {
   const context = messageContext('design_review_l3', { assuranceLevel: 3 });
 

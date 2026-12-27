@@ -86,6 +86,7 @@ import type { ReviseBase } from '../../review-protocol/revise-base.js';
 import { reviseOf } from '../../review-protocol/revise-base.js';
 import { gateNaming, gateProducedBy, validatorsFor } from '../../review-protocol/roster.js';
 import type { AnswersObligations, AttestsObligations } from '../obligations.js';
+import { reviewRevisionOf } from '../review-revision.js';
 import { type ClaimChallengingContract, claimChallengeCheckOf } from './claim-challenge-check.js';
 import {
   type ClaimVerifierRun,
@@ -742,6 +743,7 @@ class ReviewerReadyForReviewCheck<TPayload, TGateCtx>
   check(ctx: CompletionContext<TPayload, TGateCtx>): CompletionFinding | null {
     const payload = ctx.submitted;
     if (payload === undefined || !due(ctx)) return null;
+    if (reviewRevisionOf(payload) !== undefined) return null;
     const reviewer =
       this.contract.reviewProtocol?.side === 'reviewer' ? this.contract.reviewProtocol : null;
     const protocol = reviewer?.contextOf(ctx.gateContext);

@@ -1,0 +1,239 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a review that hands back to its doer > pins the 'design_review_l3' prompt, tools and verdict > prompt 1`] = `
+[
+  {
+    "name": "prior_output",
+    "text": "## Prior activity outputs (binding — these are inputs, not suggestions)
+
+### solution_architect (the fields this step works from)
+
+\`\`\`json
+{"summary":["Preserve stored items"],"documentConformance":[{"documentId":"arch.storage","status":"holds","locator":"store.ts"}]}
+\`\`\`",
+  },
+  {
+    "name": "submit_ids",
+    "text": "## Reviewers this round
+
+This design is reviewed at assurance level 3 by one reviewer only, listed under **Running**. No other reviewer reads it this round; that reviewer's domain scope is the obligation list under **Obligations you attest**, alongside the prepared mandatory completion conditions.
+
+**Running:**
+- \`design_review_l3\` (you) — the level reviewer; owns the obligation list under **Obligations you attest**: each of the architect's answers confirmed with what its locator shows, or disputed with what is missing — not the design beyond it.
+
+## Checked at the submit
+
+These checks ran on the delivery at its submit, with the same function its gate uses. Their result is below — judge with it; do not re-derive it. An advisory check's finding did not refuse the submit: weigh it.
+
+A check marked "not checked" has no saved result on this delivery: what it would find is not known. Never read it as clear.
+
+- \`obligation-ledger\` (blocking): every obligation on the list is answered, every answer cites a place that resolves and holds what it says, and a reviewer attests every producer list with a verdict that agrees — not checked: the delivery saved no result for it
+- \`claims\` (blocking): every claim the delivery states about the code holds against the code it names; a blocking finding never rests on a refuted claim — not checked: the delivery saved no result for it
+- \`architect.requirement-coverage\` (blocking): every requirement (the intake's and the derived) is satisfied by a component or explicitly not addressed, never both, and none is unknown — not checked: the delivery saved no result for it
+- \`design.locator-resolve\` (blocking): every cited path exists, every cited line is inside its file, and every named symbol occurs in its file — not checked: the delivery saved no result for it
+- \`design.requirement-verification\` (blocking): every requirement a component claims to satisfy has a verification entry or an open question naming it — not checked: the delivery saved no result for it
+- \`architect.area-placement\` (blocking): every component lands in a functional area the code map declares or this design proposes, the proposal fits the map, and the CR functional area list is kept — not checked: the delivery saved no result for it
+- \`architect.interfaces\` (advisory): every interface joins components the design has: its \`from\` is a component's key, its \`to\` one too or \`external\` — not checked: the delivery saved no result for it",
+  },
+]
+`;
+
+exports[`a review that hands back to its doer > pins the 'design_review_l3' prompt, tools and verdict > proof 1`] = `
+{
+  "approveConfirmed": [],
+  "approveDisputed": [
+    "verdict_must_send_back",
+  ],
+  "approveWithout": [
+    "attestation_missing",
+  ],
+}
+`;
+
+exports[`a review that hands back to its doer > pins the 'design_review_l3' prompt, tools and verdict > tools 1`] = `
+[
+  "check_submission",
+  "answer_ready_check",
+  "file_at",
+  "history",
+  "read_file",
+  "cr_record",
+  "document",
+  "obligations",
+  "code_map",
+  "decisions",
+  "check_citation",
+  "quote_at",
+  "locate_symbol",
+  "references",
+  "spec_files",
+  "verification_facts",
+  "parts",
+]
+`;
+
+exports[`a review that hands back to its doer > pins the 'detailed_design_review_l3' prompt, tools and verdict > prompt 1`] = `
+[
+  {
+    "name": "prior_output",
+    "text": "## Prior activity outputs (binding — these are inputs, not suggestions)
+
+### detailed_design (the fields this step works from)
+
+\`\`\`json
+{"summary":["Preserve stored items"],"documentConformance":[{"documentId":"arch.storage","status":"holds","locator":"store.ts"}]}
+\`\`\`",
+  },
+  {
+    "name": "submit_ids",
+    "text": "## Reviewers this round
+
+This design is reviewed at assurance level 3 by one reviewer only, listed under **Running**. No other reviewer reads it this round; that reviewer's domain scope is the obligation list under **Obligations you attest**, alongside the prepared mandatory completion conditions.
+
+**Running:**
+- \`detailed_design_review_l3\` (you) — the level reviewer; owns the obligation list under **Obligations you attest**: each of the detailed designer's answers confirmed with what its locator shows, or disputed with what is missing — not the detail beyond it, nor the high-level design its own reviewer vetted.
+
+## Checked at the submit
+
+These checks ran on the delivery at its submit, with the same function its gate uses. Their result is below — judge with it; do not re-derive it. An advisory check's finding did not refuse the submit: weigh it.
+
+A check marked "not checked" has no saved result on this delivery: what it would find is not known. Never read it as clear.
+
+- \`obligation-ledger\` (blocking): every obligation on the list is answered, every answer cites a place that resolves and holds what it says, and a reviewer attests every producer list with a verdict that agrees — not checked: the delivery saved no result for it
+- \`claims\` (blocking): every claim the delivery states about the code holds against the code it names; a blocking finding never rests on a refuted claim — not checked: the delivery saved no result for it
+- \`detailed-design.area-placement\` (blocking): every file and artifact names the functional areas it lands in, each one the map's, unmapped, or a new one this change lists — not checked: the delivery saved no result for it
+- \`design.locator-resolve\` (blocking): every cited path exists, every cited line is inside its file, and every named symbol occurs in its file — not checked: the delivery saved no result for it
+- \`design.requirement-verification\` (blocking): every requirement a component claims to satisfy has a verification entry or an open question naming it — not checked: the delivery saved no result for it
+- \`detailed-design.test-list\` (blocking): every verification entry shown by a test names its spec files and its cases, each spec one of the detail’s files — not checked: the delivery saved no result for it
+- \`detailed-design.functional-area-list\` (blocking): on a CR the functional area list gates: every line is on the list, every entry is used or says why, new ones are placed with their map files, and nothing is dropped unsaid — not checked: the delivery saved no result for it
+- \`design.trace\` (advisory): every id the delivery names of its parent level is the parent's, and every part that must trace to the parent names one — an id the parent lacks is an open question to it — not checked: the delivery saved no result for it",
+  },
+]
+`;
+
+exports[`a review that hands back to its doer > pins the 'detailed_design_review_l3' prompt, tools and verdict > proof 1`] = `
+{
+  "approveConfirmed": [],
+  "approveDisputed": [
+    "verdict_must_send_back",
+  ],
+  "approveWithout": [
+    "attestation_missing",
+  ],
+}
+`;
+
+exports[`a review that hands back to its doer > pins the 'detailed_design_review_l3' prompt, tools and verdict > tools 1`] = `
+[
+  "check_submission",
+  "answer_ready_check",
+  "file_at",
+  "history",
+  "read_file",
+  "cr_record",
+  "document",
+  "obligations",
+  "code_map",
+  "decisions",
+  "check_citation",
+  "quote_at",
+  "locate_symbol",
+  "references",
+  "spec_files",
+  "verification_facts",
+  "parts",
+]
+`;
+
+exports[`the handoff every level but detailed design keeps > pins each gate row and its limits under default settings 1`] = `
+[
+  {
+    "cycleBudget": "review",
+    "l1MaxCycles": 2,
+    "level": "architect",
+    "maxCheckFailures": 5,
+    "maxCycles": 5,
+    "onExhausted": "block",
+    "producer": "solution_architect",
+    "retryProducer": null,
+    "validators": {
+      "1": [
+        "design_review_l1",
+      ],
+      "2": [
+        "design_review_l2",
+      ],
+      "3": [
+        "design_review_l3",
+      ],
+    },
+  },
+  {
+    "cycleBudget": "review",
+    "l1MaxCycles": 2,
+    "level": "planner",
+    "maxCheckFailures": 5,
+    "maxCycles": 5,
+    "onExhausted": "block",
+    "producer": "release_planner",
+    "retryProducer": null,
+    "validators": {
+      "1": [
+        "plan_review_l1",
+      ],
+      "2": [
+        "plan_review_l2",
+      ],
+      "3": [
+        "plan_review_l3",
+      ],
+    },
+  },
+  {
+    "cycleBudget": "final_review",
+    "l1MaxCycles": 2,
+    "level": null,
+    "maxCheckFailures": 5,
+    "maxCycles": 4,
+    "onExhausted": "block",
+    "producer": "developer",
+    "retryProducer": null,
+    "validators": [
+      "local_verification",
+    ],
+  },
+]
+`;
+
+exports[`the handoff every level but detailed design keeps > pins the limits a change request freezes 1`] = `
+[
+  [
+    "architect",
+    "review",
+    7,
+    2,
+    5,
+  ],
+  [
+    "detailed_design",
+    "review",
+    7,
+    2,
+    5,
+  ],
+  [
+    "planner",
+    "review",
+    7,
+    2,
+    5,
+  ],
+  [
+    "developer",
+    "final_review",
+    4,
+    2,
+    5,
+  ],
+]
+`;

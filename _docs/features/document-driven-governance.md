@@ -761,6 +761,23 @@ against any other digest than the one its prompt showed is refused
 
 ### Attestation and the verdict
 
+What an obligation is owed and what it got are read by one function for the gate, the audit and
+the CR page (`obligationProof`, `packages/api-schemas/src/governance/obligation-proof.ts`): whether
+an answer is owed and given, whether a citation is owed and supplied, whether a review is owed, and
+the assessment. They are separate facts. A supplied citation says evidence was named; a quotation
+that matches confirms the text and does not by itself establish the behavior it is cited for — the
+reviewer's assessment does. A confirmation carried from an earlier review names that review; a
+dispute after a resolution reopens the item for that obligation version. Each assessment is tied to
+the exact delivery it judged (`reviewedDeliveries` on the review's input, read by
+`reviewedDeliveryFor`); a record from before those fields keeps its missing metadata unknown.
+
+In review and fix (the detailed design gate, [workflow engine
+§6.6](../mvp_design_workflow_engine.md#review-and-fix--how-the-detailed-design-gate-reviews)) a
+reviewer that corrects the design submits the complete revision instead of a list of disputes; the
+revision is published as the producer's next delivery and a different agent attests its list. A
+blocking finding outside the list is kept as an independent finding there and raises no off-list
+violation.
+
 A gate runs one reviewer per level, and this list is its whole job
 (`_plans/obligation-list-review-and-scoped-revision.md`, Phase 1; [mvp_design_agent_system.md
 §7, Reviewers](../mvp_design_agent_system.md#reviewers--one-per-level-on-the-obligation-list)):

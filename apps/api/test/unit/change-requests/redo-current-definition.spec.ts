@@ -2,6 +2,16 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  type IAgentService,
+  registerAgentService,
+  resetAgentService,
+} from '../../../src/agent-execution/core/ports/AgentService.port.js';
+import {
+  registerEffectiveAgentResolver,
+  resetEffectiveAgentResolver,
+} from '../../../src/agent-execution/core/ports/EffectiveAgentResolver.port.js';
+import { FlowRefusedError } from '../../../src/change-requests/core/doer-flows/shared/refused.js';
+import {
   hashDefinitions,
   type RecordedDefinition,
 } from '../../../src/change-requests/core/domain/definition-snapshot.js';
@@ -21,12 +31,23 @@ import {
   resetFrozenSettings,
 } from '../../../src/platform/core/ports/FrozenSettings.port.js';
 import { registerSettings, resetSettings } from '../../../src/platform/core/ports/Settings.port.js';
-import type { ChangeRequest } from '../../../src/shared/core/domain/types.js';
+import type {
+  Agent,
+  ChangeRequest,
+  ResolvedAssignment,
+} from '../../../src/shared/core/domain/types.js';
 import { FakeFrozenSettings } from '../../../src/shared/core/ports/__fakes__/FakeFrozenSettings.js';
 import { FakeSettings } from '../../../src/shared/core/ports/__fakes__/FakeSettings.js';
 import { recordedFinalReviewDefinition } from '../../_helpers/final-review-gate.js';
 
 const CR = { id: 'cr-1', repositoryId: 'repo-1' } as ChangeRequest;
+
+function flowOf(cr: WorkflowDefinitionRow) {
+  const gate = cr.steps.find(
+    (step) => step.kind === 'gate_cycle' && step.config.levelId === 'detailed_design',
+  );
+  return gate?.kind === 'gate_cycle' ? gate.config.doerFlow : undefined;
+}
 const FINAL_REVIEW = 'cr/default-cr-10';
 
 // The default tables with `change` applied to the CR table, as one frozen before it changed (its
@@ -79,13 +100,49 @@ function twoValidatorMergeGate(cr: WorkflowDefinitionRow): WorkflowDefinitionRow
   };
 }
 
+const SEATS = new Map<string, Partial<Agent>>();
+
+function assign(activityType: string, agent: Partial<Agent>) {
+  SEATS.set(activityType, agent);
+}
+
+function registerSeats() {
+  SEATS.clear();
+  for (const type of [
+    'detailed_design_review_l1',
+    'detailed_design_review_l2',
+    'detailed_design_review_l3',
+  ])
+    assign(type, { id: 'reviewer', type: 'model', mode: 'headless' });
+  assign('detailed_design', { id: 'designer', type: 'model', mode: 'headless' });
+  registerEffectiveAgentResolver({
+    resolve: ({ activityType }) => {
+      const agentId = SEATS.get(activityType)?.id;
+      return Promise.resolve(
+        agentId === undefined
+          ? null
+          : ({ assignment: { agentId } } as unknown as ResolvedAssignment),
+      );
+    },
+  });
+  registerAgentService({
+    findById: (id: string) =>
+      Promise.resolve(
+        ([...SEATS.values()].find((agent) => agent.id === id) ?? null) as Agent | null,
+      ),
+  } as unknown as IAgentService);
+}
+
 beforeEach(() => {
+  registerSeats();
   registerWorkflowDefinitionService(new CodeWorkflowDefinitionService());
   registerSettings(new FakeSettings());
   registerFrozenSettings(new FakeFrozenSettings());
 });
 
 afterEach(() => {
+  resetEffectiveAgentResolver();
+  resetAgentService();
   resetWorkflowDefinitionService();
   resetSettings();
   resetFrozenSettings();
@@ -128,6 +185,36 @@ describe('a redo on today’s definition', () => {
     const current = await currentDefinitionFor(CR, frozen, 'cr/default-cr-1');
     if (isRedoRefusal(current)) throw new Error(current.says);
     expect(current.phase.version).not.toBe(0);
+  });
+
+  it('puts detailed design on review and fix, whatever the frozen table and settings say', async () => {
+    const frozen = frozenWith(oldFinalReview);
+    expect(flowOf(frozen.cr)).toBeUndefined();
+    const frozenSettings = new FakeFrozenSettings();
+    await frozenSettings.record(CR.id, {
+      'review-and-ship.doerFlow.detailed_design': 'doer-reviewer',
+    });
+    registerFrozenSettings(frozenSettings);
+    const current = await currentDefinitionFor(CR, frozen, 'cr/default-cr-1');
+    if (isRedoRefusal(current)) throw new Error(current.says);
+    expect(flowOf(current.cr)).toEqual({ name: 'doer-review-and-do' });
+    const others = current.cr.steps.filter(
+      (step) => step.kind === 'gate_cycle' && step.config.levelId !== 'detailed_design',
+    );
+    expect(others.length).toBeGreaterThan(0);
+    for (const step of others)
+      expect(step.kind === 'gate_cycle' && step.config.doerFlow).toBeUndefined();
+  });
+
+  it('refuses a redo whose assignments review and fix cannot run with, before any work', async () => {
+    assign('detailed_design_review_l3', { id: 'person', type: 'human', mode: null });
+    await expect(
+      currentDefinitionFor(CR, frozenWith(oldFinalReview), 'cr/default-cr-1'),
+    ).rejects.toThrow(FlowRefusedError);
+    assign('detailed_design_review_l3', { id: 'designer', type: 'model', mode: 'headless' });
+    await expect(
+      currentDefinitionFor(CR, frozenWith(oldFinalReview), 'cr/default-cr-1'),
+    ).rejects.toThrow(/second agent.*assurance level 3/);
   });
 
   it('refuses when a step before it changed', async () => {

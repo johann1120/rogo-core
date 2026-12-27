@@ -60,6 +60,7 @@ export class CrStoreStepComments implements IStepCommentService {
       commentText: input.commentText,
       isResolved: false,
       createdAt: this.now().toISOString(),
+      ...(input.disposition !== undefined && { disposition: input.disposition }),
     };
     const written = await writeThroughStore(store, input.changeRequestId, () => ({
       change: { kind: 'stepCommentFiled', comment },

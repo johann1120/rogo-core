@@ -12,7 +12,15 @@
 // carried confirms and attested digests its `attestations`, a review's findings its payload. Only
 // the intake's classification is read off its own step output, which is no level record.
 
-import { DEVELOPER_DELIVERY, readDoerDelivery } from '@rogo/api-schemas';
+import {
+  DEVELOPER_DELIVERY,
+  type DocumentEvidence,
+  documentEvidenceSchema,
+  hasObligationEvidence,
+  obligationLevelSchema,
+  obligationProof,
+  readDoerDelivery,
+} from '@rogo/api-schemas';
 import { isUnder } from '@rogo/api-schemas/primitives';
 
 import type { AttemptView, RecordView } from '../../run-analysis/checks/record-view.js';
@@ -46,6 +54,8 @@ export interface ListedObligation {
   n: number | null;
   level: string | null;
   granularity: Granularity;
+  digest?: string | null;
+  evidence?: DocumentEvidence | undefined;
 }
 
 export interface DoerList {
@@ -65,7 +75,7 @@ function levelOfSeverity(severity: string | null): string | null {
 // The ledger as stored (`obligations.storedLedger`), read leniently: any `{ digest, obligations }`,
 // each item that names an id and a document — as the audit always read it, a ledger the schema
 // refuses included.
-function stampedListOf(attempt: AttemptView): DoerList | null {
+function stampedListOf(attempt: AttemptView, exact: boolean): DoerList | null {
   const ledger = rowOf(doerDeliveryOf(attempt).obligations.storedLedger);
   const digest = textOf(ledger, 'digest');
   if (ledger === null || digest === null || !hasArray(ledger, 'obligations')) return null;
@@ -82,6 +92,10 @@ function stampedListOf(attempt: AttemptView): DoerList | null {
         n: numberOf(item, 'n'),
         level: textOf(item, 'level'),
         granularity: 'obligation',
+        ...(exact && {
+          digest: textOf(item, 'digest'),
+          evidence: documentEvidenceSchema.safeParse(textOf(item, 'evidence')).data,
+        }),
       },
     ];
   });
@@ -92,8 +106,8 @@ function stampedListOf(attempt: AttemptView): DoerList | null {
  * The list an attempt answered: its stamped `obligationLedger`, else — a record from before the
  * ledger — one obligation per `documentConformance` row. Null when it answered nothing.
  */
-export function doerListOf(attempt: AttemptView): DoerList | null {
-  const stamped = stampedListOf(attempt);
+export function doerListOf(attempt: AttemptView, exact = false): DoerList | null {
+  const stamped = stampedListOf(attempt, exact);
   if (stamped !== null) return stamped;
   const rows = answerRowsOf(attempt);
   if (rows.length === 0) return null;
@@ -128,6 +142,22 @@ const ANSWERED_LEVELS: ReadonlySet<string> = new Set([
 export function isOwed(obligation: ListedObligation): boolean {
   if (obligation.granularity === 'document') return obligation.level === 'must';
   return obligation.level !== null && ANSWERED_LEVELS.has(obligation.level);
+}
+
+export function proofOf(
+  obligation: ListedObligation,
+  answer: Answer | null,
+  assessments: string[] = [],
+) {
+  const level = obligationLevelSchema.safeParse(obligation.level);
+  if (!level.success || obligation.granularity === 'document') return null;
+  return obligationProof({
+    level: level.data,
+    answer: answer?.status ?? null,
+    evidenceKind: obligation.evidence,
+    evidence: hasObligationEvidence(answer),
+    assessments,
+  });
 }
 
 // ── the doer's answers ────────────────────────────────────────────────────
@@ -244,6 +274,7 @@ export function answerTo(
 // ── the reviewer's attestations ───────────────────────────────────────────
 
 export interface ObligationAttestation {
+  carriedFrom?: string;
   // The producer's activity type.
   producer: string;
   // The obligation id, or the document id where the row names none (a pre-ledger attestation).
@@ -308,6 +339,32 @@ export function carriedConfirmsOf(attempt: AttemptView): CarriedConfirmRead[] {
       },
     ];
   });
+}
+
+export function assessmentRowsOf(
+  attempt: AttemptView,
+  exact: boolean,
+): ObligationAttestation[] | null {
+  const rows = obligationAttestationsOf(attempt);
+  if (!exact) return rows;
+  const assessments = rows ?? [];
+  for (const { producer, obligationId, fromRecordId } of carriedConfirmsOf(attempt)) {
+    if (
+      !fromRecordId ||
+      assessments.some((row) => row.producer === producer && row.key === obligationId)
+    )
+      continue;
+    assessments.push({
+      producer,
+      key: obligationId,
+      documentId: obligationId.split('#')[0] ?? obligationId,
+      assessment: 'confirmed',
+      reason: null,
+      locator: null,
+      carriedFrom: fromRecordId,
+    });
+  }
+  return assessments.length > 0 ? assessments : rows;
 }
 
 /** `attestedLedgers`: the digest of each producer's list the reviewer attested, by producer. */

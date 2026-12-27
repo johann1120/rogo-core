@@ -5,23 +5,26 @@
 // producer type and obligation; records from before the ledger are `documents.unanswered`'s.
 
 import type { FindingDraft } from '../../run-analysis/domain/finding.js';
-import { type AuditCheck, findingOf, resultOf } from './audit-check.js';
+import { deliveryChecks, findingOf, resultOf } from './audit-check.js';
 import { obligationLedger } from './obligation-ledger.js';
 import { isOwed } from './obligation-reads.js';
 import { attemptEvidence } from './reads.js';
 
-export const obligationsUnanswered: AuditCheck = {
-  id: 'obligations.unanswered@1',
+export const [obligationsUnanswered, obligationsUnansweredExact] = deliveryChecks({
+  legacy: 'obligations.unanswered@1',
+  current: 'obligations.unanswered@2',
   title: 'Every doer answered every must and explain obligation on its list',
   severity: 'blocking',
-  run(view) {
-    const owed = obligationLedger(view).entries.filter(
-      (entry) => entry.obligation.granularity === 'obligation' && isOwed(entry.obligation),
+  run(view, exact) {
+    const owed = obligationLedger(view, exact).entries.filter(
+      (entry) =>
+        entry.obligation.granularity === 'obligation' &&
+        (entry.proof?.answerOwed ?? isOwed(entry.obligation)),
     );
     const seen = new Set<string>();
     const findings: FindingDraft[] = owed.flatMap((entry) => {
       const key = `${entry.producer.run.activityType}\n${entry.obligation.id}`;
-      if (entry.answer !== null || seen.has(key)) return [];
+      if ((entry.proof?.answered ?? entry.answer !== null) || seen.has(key)) return [];
       seen.add(key);
       return [
         findingOf('blocking', {
@@ -36,4 +39,4 @@ export const obligationsUnanswered: AuditCheck = {
     });
     return resultOf(owed.length > 0, findings, { owed: owed.length });
   },
-};
+});

@@ -3006,6 +3006,15 @@ model RunAuditObligationRow {
   final             Boolean?
   disputes          Int?
   resolved          Boolean?
+  doerFlow          String?  @map("doer_flow") @db.Text
+  obligationDigest  String?  @map("obligation_digest") @db.Text
+  answerOwed        Boolean? @map("answer_owed")
+  answered          Boolean?
+  evidenceOwed      Boolean? @map("evidence_owed")
+  evidenceSupplied  Boolean? @map("evidence_supplied")
+  reviewOwed        Boolean? @map("review_owed")
+  carriedFrom       String?  @map("carried_from") @db.Text
+  reopened          Boolean?
 
   audit RunAudit @relation(fields: [auditId], references: [id], onDelete: Cascade)
 

@@ -223,6 +223,7 @@ import {
   withDispositionProperty,
 } from './panel/disposition.js';
 import { memberArtifacts } from './panel/member-artifacts.js';
+import { priorPayload } from './prior-outputs.js';
 import { protocolContractLookup } from './protocol-lookup.js';
 import { withReadinessBinding } from './readiness.js';
 import type { RecheckRun } from './recheck-run.js';
@@ -232,6 +233,7 @@ import {
   withRecordedCompletionOfRun,
   withRecordedCompletionOutput,
 } from './recorded-completion.js';
+import { reviewRevisionOf, reviewRevisionRecord } from './review-revision.js';
 import type { ReviseMerge } from './revise-merge.js';
 import { withRunTools } from './run-tools.js';
 import { withSettledUpstreamOfRun } from './settled-upstream-run.js';
@@ -261,6 +263,7 @@ import { workspaceFileReader } from './worktree-read.js';
 // ── The spec: data ───────────────────────────────────────────────────────────
 
 export interface ActivitySpec<TPayload = unknown, TGateCtx = unknown> {
+  reviewAndDo?: true;
   contract: StructuredContract<TPayload, TGateCtx>;
   // From the Activity row. `reviewer` is the one role the engine treats
   // specially: its payload is hoisted to `structuredVerdict` and an approval
@@ -456,12 +459,21 @@ function withStepTools<TPayload, TGateCtx>(
   );
   const crAreas = () => crAreasOfRun(ports.functionalAreaLists, context);
   const listWorking = workingFiles(context.worktreePath);
+  const working = reads && {
+    readWorking: (path: string) => reads.git.readWorking(path),
+    listWorking,
+  };
+  const files =
+    working && contract.stepTools?.includes('run_experiment') && reads.reviewFiles
+      ? reads.reviewFiles(working)
+      : working;
   // What the submit judges a candidate with: the live gate context and session state (3.1).
   const judging = {
     contract,
     gateContext,
     judgement: {
       recordId: context.activityRecordId,
+      changeRequestId: context.changeRequestId,
       worktreeRoot: context.worktreePath,
       recordedScripts: () => composed.state.validationRecord?.()?.documentChecks ?? [],
       validationRecord: () => composed.state.validationRecord?.(),
@@ -499,8 +511,7 @@ function withStepTools<TPayload, TGateCtx>(
     // Its reads of its own work (model-step-tools Phase 4).
     ...(reads !== undefined && {
       git: reads.git,
-      readWorking: (path: string) => reads.git.readWorking(path),
-      listWorking,
+      ...files,
       resolveScope: (scope: RunScope) => reads.resolveScope(scope),
       changes: (scope: RunScope) => reads.changes(scope),
       restoreFile: (path: string) => reads.restoreFile(path),
@@ -565,10 +576,14 @@ function withStepTools<TPayload, TGateCtx>(
         candidate,
         render: (payload, judged) =>
           contract.render(payload, renderContextOf(context, false), judged),
-        judgement: { recordId: context.activityRecordId, worktreeRoot: context.worktreePath },
+        judgement: {
+          recordId: context.activityRecordId,
+          changeRequestId: context.changeRequestId,
+          worktreeRoot: context.worktreePath,
+        },
       }),
     // The claims a draft states, checked as the gate checks them (model-step-tools 3.3).
-    checkClaims: draftClaimsCheckOf(context.worktreePath, gateContext),
+    checkClaims: draftClaimsCheckOf(context.worktreePath, gateContext, context.changeRequestId),
   });
 }
 
@@ -980,7 +995,9 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
           submissionWaivers: waivers,
         }),
         ...(!isFeatureRun(context) && { recordId: context.activityRecordId }),
-        ...(isFeatureRun(context) ? {} : { worktreeRoot: context.worktreePath }),
+        ...(isFeatureRun(context)
+          ? {}
+          : { changeRequestId: context.changeRequestId, worktreeRoot: context.worktreePath }),
         recordedScripts: () => state.validationRecord?.()?.documentChecks ?? [],
         validationRecord: () => state.validationRecord?.(),
       },
@@ -1439,9 +1456,12 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
     const engineRejectionsBefore = session.state.rejections().length;
     const workChanged = () =>
       workChangedOf(ports.workTree, context, session.state, 'selfReview' in contract);
-    const submission: Submission = (await needsSubmission(recorded, workChanged))
-      ? await host.obtainSubmission({ spec, context, ...prepared })
-      : await retainedSubmission(host, { spec, context, ...prepared }, recorded);
+    const submission = await obtainOrRecover(
+      host,
+      { spec, context, ...prepared },
+      recorded,
+      workChanged,
+    );
     // HOST-layer rejections: the harness SDK refused the call before any
     // handler ran, so nothing above saw it. The run's own tool calls counted
     // every refusal; the ones the engine recorded are the difference. Emitted
@@ -1477,6 +1497,8 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
       };
     }
 
+    const revision = submittedRevision(spec, submitted, submission.degraded);
+    if (revision) return { accepted: false, outcome: revision };
     // Validate — schema, then the contract's own coherence gate. Every host
     // goes through it: a finalize host re-validates a committed file rather
     // than trusting it, a null host proves its canned payload survives its
@@ -2439,9 +2461,11 @@ function withPersonAsk<TPayload, TToolsInput>(
       claimsOf(contract.reviewProtocol, submitted),
     );
   };
+  const openQuestions = priorPayload(context.priorOutputs, 'detailed_design')['openQuestions'];
   const tool = personAskTool({
     mode,
     run: {
+      ...(Array.isArray(openQuestions) && openQuestions.length > 0 && { openQuestions }),
       changeRequestId: context.changeRequestId,
       ...(context.repositoryId !== undefined && { repositoryId: context.repositoryId }),
       phaseId: context.phaseId,
@@ -3470,6 +3494,17 @@ function reviseInputOf(
 
 // The output with the run's state: under `run` for a level's record, at the top level for any
 // other; the record's own keys (a continuation's submission and tool calls) beside it either way.
+async function obtainOrRecover(
+  host: ActivityHost,
+  input: ObtainInput,
+  recorded: unknown,
+  workChanged: () => Promise<boolean>,
+): Promise<Submission> {
+  return (await needsSubmission(recorded, workChanged))
+    ? host.obtainSubmission(input)
+    : retainedSubmission(host, input, recorded);
+}
+
 async function retainedSubmission(
   host: ActivityHost,
   input: ObtainInput,
@@ -3604,4 +3639,20 @@ function preparedCompletionText<P, C>(contract: StructuredContract<P, C>, contex
   return rendered.length === 0
     ? ''
     : `\n\n## Prepared completion\n\nThe submit gate applies these prepared mandatory conditions in addition to your independent domain review. A system condition does not require an invented domain finding or obligation.\n\n${rendered.join('\n\n')}`;
+}
+
+function submittedRevision(
+  spec: RunSpec,
+  submitted: unknown,
+  degraded: boolean,
+): EngineOutcome | null {
+  if (!('reviewAndDo' in spec)) return null;
+  const revision = reviewRevisionOf(submitted);
+  if (revision === undefined) return null;
+  return {
+    delivered: true,
+    artifacts: [],
+    degraded,
+    output: reviewRevisionRecord(spec.contract.id, revision),
+  };
 }

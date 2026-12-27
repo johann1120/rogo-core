@@ -9,6 +9,7 @@
 import type { AskJudgeVerdict, PersonAskItem } from '@rogo/api-schemas';
 
 export interface AskJudgeRequest {
+  readonly openQuestions?: readonly unknown[];
   readonly changeRequestId: string;
   // Where `ask_judge` is resolved; the change request's own repository when absent.
   readonly repositoryId?: string;

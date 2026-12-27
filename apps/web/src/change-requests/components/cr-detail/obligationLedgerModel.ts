@@ -30,13 +30,15 @@ import {
   correctionExecutionSchema,
   type DeliveryReference,
   type DocumentEvidence,
-  deliveryReferenceSchema,
   documentConformanceSchema,
   documentEvidenceSchema,
+  hasObligationEvidence,
+  levelOwesAnswer,
   type Obligation,
   type ObligationLedger,
-  type ObligationLevel,
   obligationLedgerSchema,
+  obligationProof,
+  reviewedDeliveryFor,
   type UpstreamConformance,
   upstreamConformanceSchema,
 } from '@rogo/api-schemas';
@@ -473,17 +475,9 @@ function exactProducerForReview(
   producer: string,
   snapshot: CrSnapshot,
 ): ActivityRecordRow | null | undefined {
-  if (Object.hasOwn(review.inputData ?? {}, 'reviewedDeliveries')) {
-    const parsed = z
-      .array(deliveryReferenceSchema)
-      .safeParse(review.inputData?.['reviewedDeliveries']);
-    if (!parsed.success) return null;
-    const refs = parsed.data.filter((ref) => ref.activityType === producer);
-    const ref = refs[0];
-    return refs.length === 1 && ref !== undefined
-      ? exactDeliveryRecord(review, producer, ref, snapshot)
-      : null;
-  }
+  const ref = reviewedDeliveryFor(review.inputData, producer);
+  if (ref !== undefined)
+    return ref === null ? null : exactDeliveryRecord(review, producer, ref, snapshot);
   const state = snapshot.projection.state;
   const operation = state.designCorrection;
   const targets = Object.entries(operation?.progress ?? {}).filter(([, target]) => {
@@ -662,6 +656,8 @@ export function producerRecordFor(
 ): ActivityRecordRow | null {
   const exact = exactProducerForReview(review, producerActivityType, snapshot);
   if (exact !== undefined) return exact;
+  const named = turnReviewedRecord(review, producerActivityType, snapshot);
+  if (named !== null) return named;
   const scope = stepRecords(scopeRecords(snapshot, review.phaseId)).filter(
     (r) => r.activityType === producerActivityType,
   );
@@ -688,6 +684,18 @@ export function producerRecordFor(
     if (sameCycle !== undefined) return sameCycle;
   }
   return scope.at(-1) ?? everywhere.at(-1) ?? null;
+}
+
+function turnReviewedRecord(
+  review: ActivityRecordRow,
+  producerActivityType: string,
+  snapshot: CrSnapshot,
+): ActivityRecordRow | null {
+  if (review.reviewTurn === undefined) return null;
+  const id = asRecord(review.inputData?.['reviewed'])?.['recordId'];
+  if (typeof id !== 'string') return null;
+  const record = allRecords(snapshot).find((candidate) => candidate.id === id);
+  return record?.activityType === producerActivityType ? record : null;
 }
 
 // The producer run a gate validator's round followed: the producer's last step record before the
@@ -1022,16 +1030,33 @@ export interface LedgerCounts {
   readonly noReason: number;
 }
 
-const OWED: ReadonlySet<ObligationLevel> = new Set([
-  'must',
-  'judgement',
-  'explain',
-  'non-blocking',
-]);
+export function proofCounts(rows: readonly LedgerRow[]) {
+  const proof = rows.flatMap((row) =>
+    row.obligation
+      ? [
+          obligationProof({
+            level: row.obligation.level,
+            answer: row.answer?.status ?? null,
+            evidence: hasObligationEvidence(row.answer),
+            evidenceKind: row.obligation.evidence,
+            assessments: [...row.verdicts.values()].map((entry) => entry.assessment),
+          }),
+        ]
+      : [],
+  );
+  const answers = proof.filter((item) => item.answerOwed);
+  const citations = proof.filter((item) => item.evidenceOwed);
+  const reviews = proof.filter((item) => item.reviewOwed);
+  return [
+    ['Answers', answers.filter((item) => item.answered).length, answers.length],
+    ['Citations', citations.filter((item) => item.evidenceSupplied).length, citations.length],
+    ['Assessed', reviews.filter((item) => item.assessment !== null).length, reviews.length],
+  ] as const;
+}
 
 /** An obligation the doer owes an answer (any level but `guideline`) and gave none; never a pre-ledger row. */
 export function isUnanswered(row: LedgerRow): boolean {
-  return row.obligation !== null && OWED.has(row.obligation.level) && row.answer === null;
+  return row.obligation !== null && levelOwesAnswer(row.obligation.level) && row.answer === null;
 }
 
 export function ledgerCounts(rows: readonly LedgerRow[]): LedgerCounts {

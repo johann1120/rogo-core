@@ -17,8 +17,8 @@ import type {
   AgentResult,
   RecordedExecution,
 } from '../../../agent-execution/core/domain/agent.js';
-
 import type { AgentSessionResult } from '../../../agent-execution/core/ports/AgentSessionRunner.port.js';
+import type { ReviewEvidenceSummary } from '../domain/review-evidence.js';
 
 // The minimal slice of AgentContext a write needs — AgentContext satisfies it
 // structurally, and non-executor callers (the intake result writer) can build
@@ -77,6 +77,8 @@ export interface IArtifactPersister {
   // failed to start") and design/review absorb silently as a null revision.
   // Throws if the record does not exist.
   readStepParameters(activityRecordId: string): Promise<Record<string, unknown>>;
+
+  saveReviewEvidence(activityRecordId: string, evidence: ReviewEvidenceSummary): Promise<void>;
 
   // Shallow-merge a patch into the record's outputData (incremental draft
   // upserts, shape flips). Fail-loud.

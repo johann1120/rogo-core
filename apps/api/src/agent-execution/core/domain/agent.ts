@@ -93,6 +93,9 @@ export interface AgentContext extends Omit<CompletionExecutionFacts, 'completion
   seat?: SessionSeat;
   // From the Activity row — lets agents branch on role/output_shape (data),
   // never on the activityType string (P7-D3).
+  reviewAndDoProducer?: string;
+  reviewExperiment?: string;
+  reviewHandoff?: readonly string[];
   activityRole: string;
   activityOutputShape: string;
   // The registered StructuredContract id from the Activity row, or null for a

@@ -1,3 +1,17 @@
+import { reviewSession } from '../../../src/change-requests/core/doer-flows/doer-review-and-do/session.js';
+import { completionContextOf } from '../../../src/change-requests/core/structured-contract/completion/completion-context.js';
+import {
+  activityCompletionChecks,
+  CompletionVerifier,
+  contractForRun,
+  createEngine,
+  createFinalizeHost,
+} from '../../../src/change-requests/core/structured-contract/index.js';
+import { defaultHeadlessRunCaps } from '../../../src/platform/core/domain/settings/headless-limits.js';
+import { FakeAuditEmitter } from '../../../src/shared/core/ports/__fakes__/FakeAuditEmitter.js';
+import { specRunTools } from '../../_helpers/run-tools.js';
+import { TestPersonAsks } from '../../_helpers/store-asks.js';
+import { TestStepComments } from '../../_helpers/store-records.js';
 // The detailed design (_plans/mvp-rework/07-design-split.md): `detailed_design@1`'s schema, and
 // what the split changed in the architect's stored schema (7.2); its gate, rule by rule, a pass
 // and a refusal each, its canned payloads passing it, its document, its output and its revise
@@ -13,7 +27,7 @@ import {
   storedSubmitDesignSchema,
   submitDetailedDesignSchema,
 } from '@rogo/api-schemas';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { detailedDesignContract } from '../../../src/change-requests/core/activities/detailed-design/contract.js';
 import type {
@@ -791,6 +805,164 @@ describe('the contract', () => {
     expect((output['renderedDocuments'] as Record<string, string>)['detailed-design.md']).toMatch(
       /^## Summary/,
     );
+    const comments = new TestStepComments(store);
+    const owner = {
+      authorType: 'agent' as const,
+      authorId: 'reviewer',
+      activityRecordId: base.activityRecordId,
+      changeRequestId: base.changeRequestId,
+    };
+    const reviewer = await contractForRun(
+      'detailed_design_review@1',
+      'cr-1',
+      () => Promise.resolve(null),
+      {
+        findingProtocol: 2,
+      },
+    );
+    const producer = await contractForRun(
+      'detailed_design@1',
+      'cr-1',
+      () => Promise.resolve(null),
+      {
+        findingProtocol: 2,
+      },
+    );
+    const combined = reviewSession(reviewer, producer, comments, owner);
+    const run = {
+      ...withDesign,
+      activityType: 'detailed_design_review_l3',
+      agentId: 'reviewer',
+      crNumber: 1,
+      crSlug: 'x',
+      crTitle: 'X',
+      today: '2026-12-26',
+      stepKey: 'detail-review',
+      documents: null,
+      stepParameters: { cycle: 1, revision: 1, assuranceLevel: 3, findingProtocol: 2 },
+      priorOutputs: {
+        ...withDesign.priorOutputs,
+        detailed_design: unwrapPriorOutput(detailedDesignContract.toOutput(payload, ctx)),
+      },
+      askPerson: { maxPerStep: 3, askedSoFar: 0, priorItems: [], judgeDeadlineMs: 1000 },
+    };
+    const engine = createEngine({
+      ...specRunTools(),
+      persister,
+      comments,
+      audit: new FakeAuditEmitter(),
+      personAsks: { store: new TestPersonAsks() },
+    });
+    const outcome = await engine.runActivity(
+      { contract: combined.contract, activityRole: 'reviewer', reviewAndDo: true },
+      {
+        personAsk: 'end_attempt',
+        obtainSubmission: async (input) => {
+          combined.attach(input);
+          const tools = input.session.sessionTools.tools;
+          expect(tools.map((tool) => tool.name)).toEqual(
+            expect.arrayContaining(['ask_person', 'review_note', reviewer.submitTool]),
+          );
+          const submit = tools.find((tool) => tool.name === reviewer.submitTool);
+          if (!submit) throw new Error('Missing revision tool');
+          const candidate = { revision: { ...payload, summary: ['Fixed omitted dependency'] } };
+          const call = {
+            callId: 'fix',
+            emitEvent: vi.fn(),
+            awaitOwnerAnswer: () => Promise.reject(new Error('unexpected question')),
+          };
+          const check = tools.find((tool) => tool.name === 'check_submission');
+          if (!check) throw new Error('Missing preview');
+          await expect(check.handler({ candidate }, call)).resolves.toMatchObject({
+            kind: 'accepted',
+          });
+          expect(input.session.state.submitted()).toBeUndefined();
+          await expect(submit.handler({ ...candidate, approval: {} }, call)).rejects.toThrow(
+            'exactly one',
+          );
+          await submit.handler(candidate, call);
+          const verifier = new CompletionVerifier({
+            role: input.spec.activityRole,
+            activity: { checks: activityCompletionChecks(input.spec.contract) },
+          });
+          expect(
+            verifier.firstFinding(
+              completionContextOf(input, { trigger: 'end_turn', limits: defaultHeadlessRunCaps() }),
+            ),
+          ).toBeNull();
+          return { payload: input.session.state.submitted(), degraded: false };
+        },
+      },
+      run,
+    );
+    if (!outcome.delivered) throw new Error(outcome.message);
+    expect(outcome.output).toMatchObject({
+      reviewAndDo: true,
+      payload: { summary: ['Fixed omitted dependency'] },
+    });
+    const original = store.activityRecords.get('record-1');
+    if (!original) throw new Error('missing draft');
+    store.activityRecords.set('record-2', {
+      ...original,
+      id: 'record-2',
+      outputData: null,
+      activityType: 'detailed_design',
+    });
+    const published = await engine.runActivity(
+      { contract: producer, activityRole: 'designer' },
+      createFinalizeHost(outcome.output.payload),
+      {
+        ...run,
+        activityRecordId: 'record-2',
+        activityType: 'detailed_design',
+        stepKey: 'detail-publish',
+      },
+    );
+    expect(published).toMatchObject({
+      delivered: true,
+      output: { payload: { summary: ['Fixed omitted dependency'] } },
+    });
+    store.activityRecords.set('record-3', {
+      ...original,
+      id: 'record-3',
+      outputData: null,
+      activityType: run.activityType,
+    });
+    const next = reviewSession(reviewer, producer, comments, {
+      ...owner,
+      authorId: 'fresh',
+      activityRecordId: 'record-3',
+    });
+    if (!published.delivered) throw new Error(published.message);
+    const accepted = await engine.runActivity(
+      { contract: next.contract, activityRole: 'reviewer', reviewAndDo: true },
+      {
+        obtainSubmission: async (input) => {
+          next.attach(input);
+          const approve = input.session.sessionTools.tools.find(
+            (tool) => tool.name === reviewer.submitTool,
+          );
+          if (!approve) throw new Error('Missing approval tool');
+          await approve.handler(
+            { approval: { upstreamConformance: [], documentConformance: [], mustAnswer: [] } },
+            {
+              callId: 'accept',
+              emitEvent: vi.fn(),
+              awaitOwnerAnswer: () => Promise.reject(new Error('unexpected question')),
+            },
+          );
+          return { payload: input.session.state.submitted(), degraded: false };
+        },
+      },
+      {
+        ...run,
+        activityRecordId: 'record-3',
+        agentId: 'fresh',
+        priorOutputs: { ...run.priorOutputs, detailed_design: unwrapPriorOutput(published.output) },
+      },
+    );
+    if (!accepted.delivered) throw new Error(accepted.message);
+    expect(accepted.output).toMatchObject({ payload: { verdict: 'approve' } });
     resetAssurancePinResolver();
     resetDecisionMemory();
     resetCoChangeIndex();

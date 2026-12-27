@@ -4,7 +4,7 @@
 // `upstreamConformance` skeleton to fill. Read off the same ledger contexts the gate judges with,
 // so the answer and the gate can never disagree on what is owed; nothing here writes.
 
-import type { Obligation } from '@rogo/api-schemas';
+import { levelOwesAnswer, type Obligation } from '@rogo/api-schemas';
 
 import {
   type AttestationGateContext,
@@ -132,7 +132,7 @@ function saysOf(view: Omit<ObligationsView, 'says'>): string {
   const parts: string[] = [];
   if (view.owes !== null)
     parts.push(
-      `You answer ${String(view.owes.obligations.length)} obligation(s): one documentConformance row per document, item by item.`,
+      `You answer ${String(view.owes.obligations.filter((item) => levelOwesAnswer(item.level)).length)} obligation(s): one documentConformance row per document, item by item.`,
     );
   if (view.attests !== null)
     parts.push(

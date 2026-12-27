@@ -79,8 +79,19 @@ export function designReviewTargets(
 export function renderDesignReviewTargets(
   priorOutputs: PriorOutputs,
   producer: string = HIGH_LEVEL_PRODUCER,
+  reviewAndDo = false,
 ): string | null {
   const targets = designReviewTargets(priorOutputs, producer);
+  if (reviewAndDo) {
+    return [
+      '## Independent review',
+      'Review the whole design, including failure paths and recovery. Assess every assigned obligation. Use cr_record for the full architecture and supporting records.',
+      ...(targets.mustAnswer.length > 0
+        ? ['Answer these in mustAnswer on approval.', ...questionLines(targets.mustAnswer)]
+        : []),
+      ...adoptedLines(targets),
+    ].join('\n');
+  }
   if (
     targets.sections.length === 0 &&
     targets.mustAnswer.length === 0 &&

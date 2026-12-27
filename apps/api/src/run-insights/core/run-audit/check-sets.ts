@@ -492,11 +492,25 @@ const HISTORICAL_AUDIT_SETS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+const AUDIT_14 = [...(HISTORICAL_AUDIT_SETS['audit@13'] ?? []), 'run.check_waivers@1'];
+const REVIEW_CHECKS = new Map([
+  ['obligations.unanswered@1', 'obligations.unanswered@2'],
+  ['findings.off_list@1', 'findings.off_list@2'],
+  ['run.obligation_ledger@1', 'run.obligation_ledger@2'],
+  ['obligations.disputed@1', 'obligations.disputed@2'],
+  ['obligations.ledger_mismatch@1', 'obligations.ledger_mismatch@2'],
+  ['doer.claims@1', 'doer.claims@2'],
+  ['verdicts.flipped@1', 'verdicts.flipped@2'],
+  ['findings.escaped@2', 'findings.escaped@3'],
+  ['obligations.unattested@2', 'obligations.unattested@3'],
+  ['gates.rounds@1', 'gates.rounds@2'],
+]);
 export const AUDIT_SETS: Readonly<Record<string, readonly string[]>> = {
   ...HISTORICAL_AUDIT_SETS,
-  'audit@14': [...(HISTORICAL_AUDIT_SETS['audit@13'] ?? []), 'run.check_waivers@1'],
+  'audit@14': AUDIT_14,
+  'audit@15': AUDIT_14.map((id) => REVIEW_CHECKS.get(id) ?? id),
 };
-export const CURRENT_AUDIT_SET = 'audit@14';
+export const CURRENT_AUDIT_SET = 'audit@15';
 
 // A set's check ids, in order; undefined for a set that does not exist.
 export function setIdsOf(name: string): readonly string[] | undefined {

@@ -3,6 +3,7 @@
 // findings at the matching severity (blocking → major, advisory → minor). Pure, like every rule
 // check (rule.rule-checks-are-pure): it reads only its RecordView.
 
+import type { RecordView } from '../../run-analysis/checks/record-view.js';
 import type { CheckResult, RuleCheck } from '../../run-analysis/checks/rule-check.js';
 import type {
   Evidence,
@@ -61,4 +62,20 @@ export function resultOf(
   if (!applicable) status = 'not_applicable';
   else if (findings.length > 0) status = 'fail';
   return { status, findings, ...(metrics !== undefined && { metrics }) };
+}
+
+export function deliveryChecks(check: {
+  legacy: string;
+  current: string;
+  title: string;
+  severity: AuditSeverity;
+  run(view: RecordView, exact: boolean): CheckResult;
+}): [AuditCheck, AuditCheck] {
+  const version = (id: string, exact: boolean): AuditCheck => ({
+    id,
+    title: check.title,
+    severity: check.severity,
+    run: (view) => check.run(view, exact),
+  });
+  return [version(check.legacy, false), version(check.current, true)];
 }

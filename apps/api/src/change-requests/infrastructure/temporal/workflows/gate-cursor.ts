@@ -1,4 +1,5 @@
 import type { CrProgressGate, CrProgressPark } from '@rogo/api-schemas';
+import type { FlowTurn } from '../../../core/doer-flows/shared/flow.js';
 // Where an interrupted review gate stopped (_plans/mvp-rework/01-session-resume.md, Decision 7,
 // "Gates"). A gate whose reviewer or revising producer was interrupted (a worker shutdown, a lost
 // heartbeat) parks; Resume used to re-run the gate from cycle 1, which re-asks every reviewer and
@@ -63,6 +64,7 @@ export interface GateMemory {
   pendingFindings?: NonNullable<CrProgressPark['finding']>[];
   findingAnswers?: NonNullable<CrProgressGate['findingDecision']>[];
   verificationRefresh?: VerificationRefresh;
+  correction?: Extract<FlowTurn, { role: 'publish' }>;
   accumulated: string[];
   recordIds: string[];
   // What the last round that failed failed on — the producer's revise turn is handed it.

@@ -251,11 +251,11 @@ describe('a CR’s run audit', () => {
     expect(audit).toMatchObject({
       recordId,
       changeRequestId: crId,
-      checkSet: 'audit@14',
+      checkSet: 'audit@15',
       complete: true,
       errored: 0,
     });
-    expect(audit.checks.map((c: { checkId: string }) => c.checkId)).toEqual(AUDIT_SETS['audit@14']);
+    expect(audit.checks.map((c: { checkId: string }) => c.checkId)).toEqual(AUDIT_SETS['audit@15']);
     expect(audit.checks.find((c: { checkId: string }) => c.checkId === 'steps.failed@1')).toEqual({
       checkId: 'steps.failed@1',
       title: expect.any(String),

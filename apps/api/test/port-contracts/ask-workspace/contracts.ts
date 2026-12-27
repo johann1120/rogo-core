@@ -20,6 +20,7 @@ export function askSandboxContract(
       expect(result.output.length).toBeLessThanOrEqual(64_000);
       expect(Number.isInteger(result.exitCode)).toBe(true);
       expect(result.copyMs).toBeGreaterThanOrEqual(0);
+      expect(result.snapshot).toEqual({ head: 'head', tree: 'tree' });
       expect(f.request).toEqual(before);
     });
     it('refuses an already cancelled run', async () => {

@@ -23,10 +23,10 @@ export interface ProducerRecordQuery {
 // The record's `inputData`; null when there is no such record or it carries none. Only the current
 // run's producer (activity-data-model 5.1): an earlier run's producer is not the one this review
 // judges, however late it completed.
-export async function latestProducerRecord(
+export async function latestProducerAttempt(
   attempts: Pick<ICrAttempts, 'find'>,
   query: ProducerRecordQuery,
-): Promise<unknown> {
+) {
   const scope = await currentRunScopeFromHistory(query.changeRequestId);
   const [record] = await attempts.find({
     crId: query.changeRequestId,
@@ -38,7 +38,15 @@ export async function latestProducerRecord(
     orderBy: [{ by: 'completedAt', desc: true }],
     limit: 1,
   });
-  return record?.inputData ?? null;
+  return record ?? null;
+}
+
+export async function latestProducerRecord(
+  attempts: Pick<ICrAttempts, 'find'>,
+  query: ProducerRecordQuery,
+): Promise<unknown> {
+  const attempt = await latestProducerAttempt(attempts, query);
+  return attempt?.inputData ?? null;
 }
 
 // Every record of the producing activity in this change request and phase, members included —

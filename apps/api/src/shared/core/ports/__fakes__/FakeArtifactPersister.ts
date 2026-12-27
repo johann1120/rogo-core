@@ -1,4 +1,5 @@
 import path from 'node:path';
+import type { ReviewEvidenceSummary } from '../../../../change-requests/core/domain/review-evidence.js';
 import { FakeProducedDocumentRepository } from './FakeProducedDocumentRepository.js';
 // In-memory IArtifactPersister. Records every call so tests can assert the
 // save path was exercised; `persistSessionResult` mirrors the real adapter's
@@ -177,6 +178,13 @@ export class FakeArtifactPersister implements IArtifactPersister {
       return Promise.reject(new Error(`activity record ${activityRecordId} not found`));
     }
     record.captureReadyAt ??= new Date();
+    return Promise.resolve();
+  }
+
+  saveReviewEvidence(id: string, evidence: ReviewEvidenceSummary): Promise<void> {
+    const record = this.store.activityRecords.get(id);
+    if (!record) return Promise.reject(new Error('Missing evidence attempt'));
+    record.inputData = { ...record.inputData, reviewEvidence: evidence };
     return Promise.resolve();
   }
 

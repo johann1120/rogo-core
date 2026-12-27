@@ -315,6 +315,7 @@ function documentsSections(context: AgentContext): PromptSection[] {
 // the step told the run (`stepParameters`) and its panel seat.
 function submitIdsSections(context: AgentContext): PromptSection[] {
   const brief = contractPromptBrief(context.structuredContract, context.priorOutputs, {
+    ...(context.reviewAndDoProducer && { reviewAndDoProducer: context.reviewAndDoProducer }),
     activityType: context.activityType,
     stepKey: context.stepKey,
     ...(context.definition !== undefined && { definition: context.definition }),
@@ -549,6 +550,26 @@ function sourceIndexSections(context: AgentContext): PromptSection[] {
   ];
 }
 
+function reviewObservations(notes?: readonly string[]): PromptSection[] {
+  if (!notes?.length) return [];
+  return [
+    {
+      name: 'review_comments',
+      text: [
+        '## Prior review observations',
+        'Use these as leads. Verify the revised design independently.',
+        ...notes,
+      ].join('\n'),
+    },
+  ];
+}
+
+function experimentSections(context: AgentContext): PromptSection[] {
+  return context.reviewExperiment && context.reviewAndDoProducer === 'detailed_design'
+    ? [{ name: 'review_experiment', text: context.reviewExperiment }]
+    : [];
+}
+
 export function userMessageSections(context: AgentContext): PromptSection[] {
   const sections: PromptSection[] = [];
   const f = context.files;
@@ -635,13 +656,19 @@ export function userMessageSections(context: AgentContext): PromptSection[] {
   // are INLINED: they are structured inputs this activity must obey (triage
   // obligations, review comments), not background reading it may skip — in
   // the fields this activity works from, compact (`prior-output-prompt.ts`).
-  const priorOutputs = priorOutputSectionText(context.activityType, context.priorOutputs);
+  const priorOutputs = priorOutputSectionText(
+    context.activityType,
+    context.priorOutputs,
+    context.reviewAndDoProducer,
+  );
+  sections.push(...reviewObservations(context.reviewHandoff));
   if (priorOutputs !== null) sections.push({ name: 'prior_output', text: priorOutputs });
 
   // What the reviewers of the level above passed down to this one (design-levels-adoption 8.1),
   // and a consolidator's members' outputs: beside the prior outputs, like them inputs this run
   // works from, inlined whole.
   sections.push(
+    ...experimentSections(context),
     ...sourceIndexSections(context),
     ...savedCompletionSections(context),
     ...passedDownSections(context),

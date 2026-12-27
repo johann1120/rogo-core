@@ -37,7 +37,10 @@ import {
 } from '../../../src/run-insights/core/run-audit/checks/findings-escaped.js';
 import { findingsOriginOf } from '../../../src/run-insights/core/run-audit/checks/findings-origin.js';
 import { fixesBadOf } from '../../../src/run-insights/core/run-audit/checks/fixes-bad.js';
-import { gatesRounds } from '../../../src/run-insights/core/run-audit/checks/gates-rounds.js';
+import {
+  gatesRounds,
+  gatesRoundsV2,
+} from '../../../src/run-insights/core/run-audit/checks/gates-rounds.js';
 import { reviewCycleOf } from '../../../src/run-insights/core/run-audit/checks/review-cycle.js';
 import { verdictsFlipped } from '../../../src/run-insights/core/run-audit/checks/verdicts-flipped.js';
 import { InMemoryRunAuditStore } from '../../../src/run-insights/core/run-audit/ports/__fakes__/InMemoryRunAuditStore.js';
@@ -267,6 +270,67 @@ const numbers = (rows: unknown) =>
       r.value,
     ]),
   );
+
+// ── gates.rounds@2 ────────────────────────────────────────────────────────
+
+function approved(attempt: AttemptView): AttemptView {
+  return { ...attempt, outputData: { ...attempt.outputData, decision: 'approved' } };
+}
+
+describe('gates.rounds@2', () => {
+  it('keeps the first version’s rows and counts a handoff’s revises as send-backs', () => {
+    const before = gatesRounds.run(cycleView());
+    const result = gatesRoundsV2.run(cycleView());
+    const kept = before.rows ?? [];
+    expect(result.rows?.slice(0, kept.length)).toEqual(kept);
+    expect(numbers(result.rows)).toMatchObject({
+      [`${DESIGN_KEY} revises`]: 2,
+      [`${DESIGN_KEY} reviewerRevisions`]: 0,
+      [`${DESIGN_KEY} sendBacks`]: 2,
+      [`${DESIGN_KEY} retries`]: 0,
+      [`${PLAN_KEY} sendBacks`]: 0,
+    });
+    expect(result.metrics).toMatchObject({ ...before.metrics, reviewerRevisions: 0, sendBacks: 2 });
+  });
+
+  it('counts a reviewer’s published revision apart from a send-back, the approved round and a repeated attempt', () => {
+    const published = design(
+      'dd-2',
+      `${DESIGN_GATE}--${DD}/cycle-2`,
+      20,
+      designOutput(PARTS_2, ['a:2', 'b:1', 'c:1']),
+    );
+    const fresh = approved(
+      review(L2, 'l2-c2', `${DESIGN_GATE}--${L2}/cycle-2`, 30, [
+        attest(1, 'confirmed'),
+        attest(2, 'confirmed'),
+        attest(3, 'confirmed'),
+      ]),
+    );
+    const view = viewOf({
+      attempts: [
+        ...firstRound(),
+        {
+          ...published,
+          inputData: { flowTurn: { role: 'publish', revisionId: 'l2-c1' } },
+        },
+        { ...fresh, status: 'failed', outputData: null },
+        { ...fresh, key: 'l2-c2#2', attemptNumber: 2 },
+      ],
+    });
+    const result = gatesRoundsV2.run(view);
+    expect(numbers(result.rows)).toEqual({
+      [`${DESIGN_KEY} rounds`]: 2,
+      [`${DESIGN_KEY} reviews`]: 2,
+      [`${DESIGN_KEY} revises`]: 1,
+      [`${DESIGN_KEY} reviewerRevisions`]: 1,
+      [`${DESIGN_KEY} sendBacks`]: 0,
+      [`${DESIGN_KEY} approvedRounds`]: 1,
+      [`${DESIGN_KEY} retries`]: 1,
+    });
+    expect(result.metrics).toMatchObject({ reviewerRevisions: 1, sendBacks: 0 });
+  });
+});
 
 // ── gates.rounds@1 ────────────────────────────────────────────────────────
 

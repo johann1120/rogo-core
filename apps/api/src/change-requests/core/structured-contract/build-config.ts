@@ -239,6 +239,7 @@ export function composeContractSession<TPayload, TGateCtx>(
     consolidation: input.consolidation,
     // The evidence a submission cites is read from the CR's worktree — the
     // tree its gate context's snapshot was taken of.
+    changeRequestId: input.changeRequestId,
     worktreeRoot: input.worktreePath,
     onClaimsChecked: input.onClaimsChecked,
     ...(input.submissionWaivers !== undefined && { submissionWaivers: input.submissionWaivers }),
@@ -302,6 +303,7 @@ function composeSession<TPayload, TGateCtx, TToolsInput>(input: {
   render: (payload: TPayload) => AgentArtifact[];
   onRejection: RejectionObserver | undefined;
   consolidation: Consolidation | undefined;
+  changeRequestId?: string;
   worktreeRoot: string | undefined;
   onClaimsChecked: ClaimsObserver | undefined;
 }): ComposedContractSession<TPayload, TToolsInput> {
@@ -367,6 +369,7 @@ function composeSession<TPayload, TGateCtx, TToolsInput>(input: {
                   ...(typeof input.logFields['activityRecordId'] === 'string' && {
                     recordId: input.logFields['activityRecordId'],
                   }),
+                  ...(input.changeRequestId && { changeRequestId: input.changeRequestId }),
                   ...(input.worktreeRoot !== undefined && { worktreeRoot: input.worktreeRoot }),
                   recordedScripts: () => config.state.validationRecord?.()?.documentChecks ?? [],
                   validationRecord: () => config.state.validationRecord?.(),
@@ -621,8 +624,16 @@ export async function judgedGateContext<TPayload, TGateCtx>(
   worktreeRoot?: string,
   recorded?: readonly DocumentCheckEntry[],
   validationRecord?: ValidationRecord,
+  changeRequestId?: string,
 ): Promise<TGateCtx> {
-  const judged = await evidencedGateContext(contract, payload, gateContext, worktreeRoot, recorded);
+  const judged = await evidencedGateContext(
+    contract,
+    payload,
+    gateContext,
+    worktreeRoot,
+    recorded,
+    changeRequestId,
+  );
   // What the verifier answered on this reviewer's claim challenges so far (verified-review-cycle
   // 3.5): a dispute resting on a claim whose challenge was answered `holds` is refused.
   const challenged = withClaimChallengeVerdicts(
@@ -653,8 +664,10 @@ async function evidencedGateContext<TPayload, TGateCtx>(
   gateContext: TGateCtx,
   worktreeRoot?: string,
   recorded?: readonly DocumentCheckEntry[],
+  changeRequestId?: string,
 ): Promise<TGateCtx> {
-  const reader = worktreeRoot === undefined ? undefined : createSubmitReader(worktreeRoot);
+  const reader =
+    worktreeRoot === undefined ? undefined : createSubmitReader(worktreeRoot, {}, changeRequestId);
   const evidence = reader === undefined ? null : evidencePlanOf(contract, payload, gateContext);
   const files =
     worktreeRoot === undefined || !listingWanted(contract, payload, gateContext, evidence)
@@ -965,6 +978,7 @@ function warnEvidenceNotRead(
 // What the submit gate is told beyond the contract and its context
 // (in-session-doer-validation 1.1, 1.6).
 export interface SubmitJudgement<TGateCtx> extends SubmissionWaiverOptions {
+  changeRequestId?: string;
   submissionWaivers?: ISubmissionWaivers;
   // The run's worktree: the evidence a submission cites is read from it, at
   // every submit (`judgedGateContext`). Absent: nothing is read.
@@ -1049,6 +1063,7 @@ export async function evaluateSubmission<P, C>(
     judgement.worktreeRoot,
     judgement.recordedScripts?.(),
     judgement.validationRecord?.(),
+    judgement.changeRequestId,
   );
   const normalized = normalizeCandidate(contract, prepared, candidate);
   logShapeRepairs(contract, normalized, judgement.mode);
@@ -1063,6 +1078,7 @@ export async function evaluateSubmission<P, C>(
       judgement.worktreeRoot,
       judgement.recordedScripts?.(),
       judgement.validationRecord?.(),
+      judgement.changeRequestId,
     );
   }
   candidate = normalized;

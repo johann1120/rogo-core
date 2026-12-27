@@ -105,6 +105,7 @@ import {
   needsAttention,
   producerRecordFor,
   producersAttestedBy,
+  proofCounts,
   reviewerOf,
   reviewersFor,
   supersededInSnapshot,
@@ -286,13 +287,25 @@ export function ObligationLedger({
       {...(openAtFirst && { open: true })}
     >
       <div className="space-y-1.5 border-t p-2">
+        {!preLedger && (
+          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Obligation coverage">
+            {proofCounts(all).map(([label, present, owed]) => (
+              <div key={label} className="flex items-baseline gap-1">
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="font-medium tabular-nums">
+                  {present}/{owed}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
         {rows.length > 0 && (
           <ApplicabilityPicker rows={rows} filter={filter} onFilter={setFilter} />
         )}
         <p className="text-xs text-muted-foreground">
           {preLedger
             ? 'Stored before the obligation ledger: one row per repository document, as answered.'
-            : 'One list from the repository’s _rogo/ documents — the doer answers every item, each reviewer attests it.'}
+            : 'Counts cover all required items on this delivery. Citations show evidence supplied. Open each item to see the review.'}
           {doer.ledger !== null && (
             <>
               {' '}

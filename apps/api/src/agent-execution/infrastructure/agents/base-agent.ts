@@ -304,6 +304,74 @@ export async function recordFailedAttempt(
   emitFailedOver(context, attempt);
 }
 
+export async function fileSideRun(
+  config: AgentConfig,
+  context: AgentContext,
+  purpose: string,
+  run: (agentSessionId: string) => Promise<RunResult>,
+): Promise<{ agentSessionId: string; result: RunResult }> {
+  const log = getLogger().child({
+    agentId: config.id,
+    activityType: context.activityType,
+    purpose,
+  });
+  const tracker = getSessionTracker();
+  const started = Date.now();
+  const session = await tracker.startSession({
+    activityRecordId: context.activityRecordId,
+    agentId: config.id,
+    authMode: config.authMode,
+    purpose,
+  });
+  let ran: RunResult;
+  try {
+    ran = await run(session.id);
+  } catch (error) {
+    const partial = await pricedPartial(partialRunOf(error), config, context, log);
+    await tracker.endSession(session.id, {
+      status: 'failed',
+      durationMs: Date.now() - started,
+      model: partial?.model ?? config.model,
+      provider: partial?.provider ?? null,
+      modelEntryId: config.modelEntryId,
+      harness: config.harness,
+      errorMessage: errorMessage(error),
+      purpose,
+      effort: config.effort ?? null,
+      ...spentBy(partial),
+    });
+    if (partial !== null)
+      await recordFailedRun(session.id, context, partial, config.modelEntryId, {
+        harness: config.harness,
+        model: partial.model,
+      });
+    throw error;
+  }
+  const result = (await pricedPartial(ran, config, context, log)) ?? ran;
+  const harness = result.subscription?.harness ?? config.harness;
+  const model = result.subscription?.model ?? result.model;
+  await tracker.endSession(session.id, {
+    status: 'success',
+    durationMs: Date.now() - started,
+    model,
+    ...(result.answeredModel !== undefined && { answeredModel: result.answeredModel }),
+    provider: result.provider ?? null,
+    modelEntryId: result.modelEntryId ?? config.modelEntryId,
+    presetVersion: result.presetVersion ?? null,
+    harness,
+    ...(result.subscription !== undefined && { subscription: { ...result.subscription } }),
+    errorMessage: null,
+    purpose,
+    effort: result.subscription?.effort ?? config.effort ?? null,
+    ...spentBy(result),
+  });
+  await recordFailedRun(session.id, context, result, result.modelEntryId ?? config.modelEntryId, {
+    harness,
+    model,
+  });
+  return { agentSessionId: session.id, result };
+}
+
 // Before anything starts: a stale assignment that puts a model on a system
 // activity (or the system agent on a model's) is refused here, the one seam
 // every agent run passes through — never run and found out later

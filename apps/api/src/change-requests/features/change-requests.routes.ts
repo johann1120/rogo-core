@@ -89,6 +89,7 @@ import { skipStep } from './skip-step.js';
 import {
   getEventsHandler,
   getFileHandler,
+  getReviewEvidenceHandler,
   getSnapshotHandler,
   getStepFilesHandler,
 } from './snapshot.js';
@@ -214,6 +215,18 @@ changeRequestsRouter.get(
   async (req, res, next) => {
     try {
       await getStepFilesHandler(req, res);
+    } catch (error) {
+      next(toHttpError(error));
+    }
+  },
+);
+
+changeRequestsRouter.get(
+  '/:id/attempts/:recordId/review-evidence',
+  validate({ params: idParamSchema.extend({ recordId: z.uuid() }) }),
+  async (req, res, next) => {
+    try {
+      await getReviewEvidenceHandler(req, res);
     } catch (error) {
       next(toHttpError(error));
     }

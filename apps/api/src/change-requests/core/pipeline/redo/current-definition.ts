@@ -10,6 +10,7 @@
 import type { ChangeRequest } from '../../../../shared/core/domain/types.js';
 import { hashDefinitions, type RecordedDefinition } from '../../domain/definition-snapshot.js';
 import { getWorkflowDefinitionService } from '../../ports/WorkflowDefinitionService.port.js';
+import { flowWiringFor } from '../flow-wiring.js';
 import { freezeGateValidatorRoles } from '../freeze-gate-validator-roles.js';
 import { freezeSettings } from '../freeze-settings.js';
 import { withGateSettings } from '../gate-settings.js';
@@ -32,9 +33,15 @@ export async function currentDefinitionFor(
   }
   const stepId = stepKey.slice(CR_KEY_PREFIX.length);
   const settings = await freezeSettings(cr.id, cr.repositoryId);
-  const today = freezeGateValidatorRoles(
-    withGateSettings(await getWorkflowDefinitionService().resolveDefault('cr'), settings),
-  );
+  const tables = {
+    cr: await getWorkflowDefinitionService().resolveDefault('cr'),
+    phase: await getWorkflowDefinitionService().resolveDefault('phase'),
+  };
+  const flows = await flowWiringFor([tables.cr, tables.phase], {
+    repositoryId: cr.repositoryId,
+    changeRequestId: cr.id,
+  });
+  const today = freezeGateValidatorRoles(withGateSettings(tables.cr, settings, flows));
   const was = frozen.cr.steps.find((step) => step.id === stepId);
   const now = today.steps.find((step) => step.id === stepId);
   if (was === undefined || now?.stepIndex !== was.stepIndex) {
@@ -59,9 +66,7 @@ export async function currentDefinitionFor(
   // From the first step (a restart) every phase runs again too, so it takes today's phase table.
   const fromFirst = kept.length === 0;
   const phase = fromFirst
-    ? freezeGateValidatorRoles(
-        withGateSettings(await getWorkflowDefinitionService().resolveDefault('phase'), settings),
-      )
+    ? freezeGateValidatorRoles(withGateSettings(tables.phase, settings, flows))
     : frozen.phase;
   const snapshot = { cr: today, phase };
   return { ...snapshot, hash: hashDefinitions(snapshot) };

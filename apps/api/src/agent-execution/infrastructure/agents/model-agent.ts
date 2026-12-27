@@ -1,3 +1,4 @@
+import { reviewAndDoPromptFor } from '../../../change-requests/core/doer-flows/doer-review-and-do/session.js';
 import { getSessionTracker } from '../../core/ports/SessionTracker.port.js';
 import type { BudgetHostOptions } from './harnesses/claude-code/budget-continuation.js';
 import { aggregateContinuationRuns } from './harnesses/claude-code/continuation-accounting.js';
@@ -306,7 +307,15 @@ export class ClaudeCodeHeadlessAgent extends BaseAgent {
       tools,
     } = this.resolveRunConfig(context);
 
-    const promptMeta = await this.prompts.resolveWithMeta(context.activityType, context);
+    const reviewPrompt = reviewAndDoPromptFor(context.askPerson !== undefined);
+    const promptMeta = context.reviewAndDoProducer
+      ? {
+          text: reviewPrompt,
+          promptHash: 'sha256:' + shortDigest(reviewPrompt, 12),
+          templateSha: '',
+          sourcePath: 'doer-flows/doer-review-and-do/session.ts',
+        }
+      : await this.prompts.resolveWithMeta(context.activityType, context);
     const systemPromptAppend = promptMeta.text;
     // Sections first, then the message they join into — so the breakdown is
     // measured on the exact strings that get sent, not on a second rendering

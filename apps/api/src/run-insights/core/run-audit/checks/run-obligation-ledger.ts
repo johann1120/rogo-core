@@ -19,22 +19,23 @@
 import { isPanelMember } from '../../../../change-requests/core/domain/activity-panel.js';
 import type { AttemptView, RecordView } from '../../run-analysis/checks/record-view.js';
 import type { CheckRow } from '../../run-analysis/checks/rule-check.js';
-import type { AuditCheck } from './audit-check.js';
+import { deliveryChecks } from './audit-check.js';
 import {
   foldedRuns,
   type ObligationEntry,
   obligationLedger,
-  producerAt,
+  producersForReview,
 } from './obligation-ledger.js';
 import {
   answersOf,
   answerTo,
+  assessmentRowsOf,
   attestedLedgersOf,
   doerListOf,
-  obligationAttestationsOf,
+  proofOf,
   reviewFindingsOf,
 } from './obligation-reads.js';
-import { activityRuns, allowed, decidedAt, instantOf } from './reads.js';
+import { activityRuns, allowed, decidedAt, instantOf, textOf } from './reads.js';
 
 const EMPTY: CheckRow = {
   producerAttemptId: null,
@@ -58,8 +59,9 @@ const EMPTY: CheckRow = {
 function doerRows(
   attempt: AttemptView,
   standing: ReadonlyMap<string, ObligationEntry> | undefined,
+  exact: boolean,
 ): CheckRow[] {
-  const list = doerListOf(attempt);
+  const list = doerListOf(attempt, exact);
   if (list === null) return [];
   const answers = answersOf(attempt);
   // A producer panel's member (the design panel, mvp-rework 09) answered the list too, but its
@@ -85,6 +87,13 @@ function doerRows(
       verified: answer?.verified ?? null,
       locator: answer?.locator ?? null,
       reason: answer?.reason ?? null,
+      ...(exact && {
+        doerFlow: textOf(attempt.inputData, 'doerFlow'),
+        obligationDigest: obligation.digest ?? null,
+        reopened: entry?.reopened ?? null,
+        ...(entry?.proof ?? proofOf(obligation, answer)),
+        assessment: null,
+      }),
       ...(entry !== undefined && {
         standing: entry.standing,
         final: entry.producer.final,
@@ -95,19 +104,19 @@ function doerRows(
   });
 }
 
-function reviewerRows(view: RecordView, attempt: AttemptView): CheckRow[] {
-  const rows = allowed(attempt) ? obligationAttestationsOf(attempt) : null;
+function reviewerRows(view: RecordView, attempt: AttemptView, exact: boolean): CheckRow[] {
+  const rows = allowed(attempt) ? assessmentRowsOf(attempt, exact) : null;
   if (rows === null) return [];
   const at = instantOf(decidedAt(attempt));
-  const runs = foldedRuns(view);
+  const producerFor = producersForReview(foldedRuns(view), attempt, at, exact);
   const ledgers = attestedLedgersOf(attempt);
   const findings = reviewFindingsOf(attempt);
   const role = isPanelMember(attempt.inputData) ? 'panel_member' : 'reviewer';
   // The last row for an obligation wins: a list attests each once.
   const byKey = new Map(rows.map((row) => [`${row.producer}\n${row.key}`, row]));
   return [...byKey.values()].map((row): CheckRow => {
-    const producer = at === null ? null : producerAt(runs, row.producer, at);
-    const list = producer === null ? null : doerListOf(producer.last);
+    const producer = producerFor(row.producer);
+    const list = producer === null ? null : doerListOf(producer.last, exact);
     const obligation = list?.obligations.find((o) => o.id === row.key) ?? null;
     const attested = ledgers.get(row.producer) ?? null;
     const citing = findings.filter((f) => f.obligationId === row.key);
@@ -127,14 +136,22 @@ function reviewerRows(view: RecordView, attempt: AttemptView): CheckRow[] {
       digestMatch: attested === null ? null : attested === (list?.digest ?? null),
       assessment: row.assessment,
       reason: row.reason,
+      ...(exact && {
+        doerFlow:
+          textOf(attempt.inputData, 'doerFlow') ??
+          textOf(producer?.last.inputData ?? null, 'doerFlow'),
+        obligationDigest: obligation?.digest ?? null,
+        carriedFrom: row.carriedFrom ?? null,
+        locator: row.locator,
+      }),
       findings: citing.length,
       blockingFindings: citing.filter((f) => f.blocking).length,
     };
   });
 }
 
-function rowsOf(view: RecordView): CheckRow[] {
-  const { entries } = obligationLedger(view);
+function rowsOf(view: RecordView, exact: boolean): CheckRow[] {
+  const { entries } = obligationLedger(view, exact);
   const standingOf = new Map<string, Map<string, ObligationEntry>>();
   for (const entry of entries) {
     const key = entry.producer.run.last.key;
@@ -144,17 +161,18 @@ function rowsOf(view: RecordView): CheckRow[] {
   }
   const lastOf = new Set(activityRuns(view).map((run) => run.last.key));
   return view.attempts.flatMap((attempt) => [
-    ...doerRows(attempt, lastOf.has(attempt.key) ? standingOf.get(attempt.key) : undefined),
-    ...reviewerRows(view, attempt),
+    ...doerRows(attempt, lastOf.has(attempt.key) ? standingOf.get(attempt.key) : undefined, exact),
+    ...reviewerRows(view, attempt, exact),
   ]);
 }
 
-export const runObligationLedger: AuditCheck = {
-  id: 'run.obligation_ledger@1',
+export const [runObligationLedger, runObligationLedgerExact] = deliveryChecks({
+  legacy: 'run.obligation_ledger@1',
+  current: 'run.obligation_ledger@2',
   title: 'Obligations × attempts: listed, answered, attested, standing',
   severity: 'advisory',
-  run(view) {
-    const rows = rowsOf(view);
+  run(view, exact) {
+    const rows = rowsOf(view, exact);
     return { status: 'pass', findings: [], metrics: { rows: rows.length }, rows };
   },
-};
+});

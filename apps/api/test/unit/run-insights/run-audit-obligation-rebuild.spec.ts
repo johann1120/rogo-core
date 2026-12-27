@@ -40,7 +40,10 @@ function fixtureAttempts(): FixtureAttempt[] {
       outputData: attempt.outputData,
       documentsDelivered: attempt.documentsDelivered,
       submitRejections: attempt.submitRejections,
-      inputData: { stepKey: attempt.stepKey },
+      inputData: {
+        stepKey: attempt.stepKey,
+        doerFlow: attempt.activityType === 'developer' ? 'doer-reviewer' : 'doer-review-and-do',
+      },
     },
   }));
 }
@@ -160,5 +163,32 @@ describe('run-audit:rebuild under audit@4 over a fixture record', () => {
     expect(older.written[0]?.ledger.length).toBeGreaterThan(0);
     // The latest audit is still the highest set version.
     expect((await store.latestOf(recordId))?.checkSet).toBe('audit@4');
+    const current = await rebuild('audit@15');
+    expect(current.written[0]).toMatchObject({ checkSet: 'audit@15', complete: true, errored: 0 });
+    const rows = (await store.latestOf(recordId))?.obligations ?? [];
+    expect(
+      rows.find((row) => row.attemptId === 'sa-2#1' && row.obligationId === 'chk.retry#2'),
+    ).toMatchObject({
+      doerFlow: 'doer-review-and-do',
+      obligationDigest: '01234567',
+      answered: true,
+      answerOwed: true,
+      evidenceOwed: true,
+      evidenceSupplied: true,
+      reviewOwed: true,
+      resolved: true,
+      reopened: false,
+    });
+    expect(
+      rows.find((row) => row.attemptId === 'dev-1#1' && row.obligationId === 'std.api#1'),
+    ).toMatchObject({
+      doerFlow: 'doer-reviewer',
+      answered: false,
+      answerOwed: true,
+      evidenceOwed: false,
+    });
+    expect(current.written[0]?.coverage.filter((row) => row.kind === 'off_list')).toHaveLength(3);
+    expect(audit?.obligations.every((row) => row.answerOwed === null)).toBe(true);
+    expect(await rebuild('audit@15')).toMatchObject({ written: [], skipped: 1 });
   });
 });

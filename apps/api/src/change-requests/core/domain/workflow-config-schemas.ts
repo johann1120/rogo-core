@@ -1,3 +1,4 @@
+import { doerFlowNames, type FlowSelection } from '../doer-flows/shared/flow.js';
 // Zod schemas for the per-step `config` JSON. Used only by the loader
 // activity (P5-D18) — workflow files never import zod, so determinism stays
 // intact. snake_case (DB shape) is converted to camelCase via `.transform`.
@@ -145,10 +146,23 @@ const validatorsByLevelSchema = z.object({
   '3': validatorListSchema,
 });
 
+function flowField(
+  flow: { name: FlowSelection['name']; evidence?: boolean | undefined } | undefined,
+): Pick<GateCycleStepConfig, 'doerFlow'> {
+  if (flow === undefined) return {};
+  return {
+    doerFlow: { name: flow.name, ...(flow.evidence !== undefined && { evidence: flow.evidence }) },
+  };
+}
+
 export const gateCycleStepConfigSchema = z
   .object({
     status_on_entry: crStatusSchema.optional(),
     producer_activity_type: z.string().min(1),
+    doer_flow: z
+      .object({ name: z.enum(doerFlowNames), evidence: z.boolean().optional() })
+      .strict()
+      .optional(),
     retry_producer: z.boolean().optional(),
     // Optional ONLY when `validators_by_level` is given, in which case it is
     // derived as the union — one source of truth, and `collectActivityTypes`
@@ -219,6 +233,7 @@ export const gateCycleStepConfigSchema = z
     const validators: [string, ...string[]] = [first, ...rest];
     const out: GateCycleStepConfig = {
       producerActivityType: raw.producer_activity_type,
+      ...flowField(raw.doer_flow),
       validatorActivityTypes: validators,
       maxCycles: raw.max_cycles,
       approvalPolicy: raw.approval_policy,

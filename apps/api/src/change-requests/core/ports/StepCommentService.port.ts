@@ -3,12 +3,15 @@
 // because the activity engine (core) files an agent's reject comment and must
 // not know the table (architecture-review Phase 12).
 
+import type { StepCommentDisposition } from '@rogo/api-schemas';
+
 export interface StepCommentInput {
   activityRecordId: string;
   changeRequestId: string;
   authorType: 'agent' | 'system';
   authorId: string | null;
   commentText: string;
+  disposition?: StepCommentDisposition;
 }
 
 export interface IStepCommentService {

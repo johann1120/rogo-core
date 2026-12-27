@@ -10,7 +10,13 @@
 
 import type { CheckRow } from '../../run-analysis/checks/rule-check.js';
 import type { AuditCheck } from './audit-check.js';
-import { reviewGatesOf } from './review-cycle.js';
+import { reviewerVerdictOf } from './reads.js';
+import {
+  type ReviewGate,
+  type ReviewGateTurns,
+  reviewGatesOf,
+  reviewGateTurnsOf,
+} from './review-cycle.js';
 
 export const gatesRounds: AuditCheck = {
   id: 'gates.rounds@1',
@@ -37,6 +43,49 @@ export const gatesRounds: AuditCheck = {
         gatesRevised: rounds.filter((n) => n > 1).length,
       },
       rows,
+    };
+  },
+};
+
+function approvedRounds(gate: ReviewGate): number {
+  return gate.rounds.filter((round) =>
+    round.reviews.every((run) => reviewerVerdictOf(run.last).decision === 'approved'),
+  ).length;
+}
+
+export const gatesRoundsV2: AuditCheck = {
+  id: 'gates.rounds@2',
+  title: gatesRounds.title,
+  severity: 'advisory',
+  run(view) {
+    const base = gatesRounds.run(view);
+    const gates = reviewGateTurnsOf(view);
+    const rows: CheckRow[] = gates.flatMap((gate) => [
+      {
+        scope: 'gate',
+        key: gate.key,
+        metric: 'reviewerRevisions',
+        value: gate.reviewerRevisions,
+      },
+      {
+        scope: 'gate',
+        key: gate.key,
+        metric: 'sendBacks',
+        value: gate.revises - gate.reviewerRevisions,
+      },
+      { scope: 'gate', key: gate.key, metric: 'approvedRounds', value: approvedRounds(gate) },
+      { scope: 'gate', key: gate.key, metric: 'retries', value: gate.retries },
+    ]);
+    const sum = (of: (gate: ReviewGateTurns) => number) =>
+      gates.reduce((n, gate) => n + of(gate), 0);
+    return {
+      ...base,
+      metrics: {
+        ...base.metrics,
+        reviewerRevisions: sum((gate) => gate.reviewerRevisions),
+        sendBacks: sum((gate) => gate.revises - gate.reviewerRevisions),
+      },
+      rows: [...(base.rows ?? []), ...rows],
     };
   },
 };

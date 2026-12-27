@@ -764,3 +764,66 @@ const DESIGN_OUTPUT_CTX: DesignGateContext = {
     adoptedAssumptions: [],
   },
 };
+
+import { reviewSession } from '../../../src/change-requests/core/doer-flows/doer-review-and-do/session.js';
+
+describe('combined review and revision', () => {
+  for (const revise of [true, false]) {
+    it(
+      revise
+        ? 'records notes, checks and saves a revision with one model call'
+        : 'approves only the unchanged candidate',
+      async () => {
+        const combined = reviewSession(contract(), contract(), comments, {
+          authorType: 'agent',
+          authorId: 'agent-single',
+          changeRequestId: 'cr-1',
+          activityRecordId: SINGLE_RECORD,
+        });
+        const spec = {
+          contract: combined.contract,
+          activityRole: 'reviewer',
+          reviewAndDo: true,
+        } as const;
+        let calls = 0;
+        const run = () =>
+          engine().runActivity(
+            spec,
+            {
+              obtainSubmission: async (input) => {
+                calls++;
+                combined.attach(input);
+                const call = (name: string, raw: Record<string, unknown>) => {
+                  const tool = input.session.sessionTools.tools.find((t) => t.name === name);
+                  if (!tool) throw new Error(name);
+                  expect(input.session.allowedTools).toContain(toolWireName(SERVER, name));
+                  return tool.handler(raw, toolContext(name));
+                };
+                await call('review_note', { text: 'An earlier failure is hidden.' });
+                if (revise) {
+                  await expect(
+                    call(SUBMIT, { revision: { verdict: 'revise', note: 'forbidden' } }),
+                  ).rejects.toThrow();
+                  await call(SUBMIT, { revision: { verdict: 'revise', note: 'corrected' } });
+                  await expect(call(SUBMIT, { approval: { note: 'approved' } })).rejects.toThrow();
+                } else await call(SUBMIT, { approval: { note: 'approved' } });
+                return { payload: input.session.state.submitted(), degraded: false };
+              },
+            },
+            context(),
+          );
+        const outcome = await run();
+        expect(outcome).toMatchObject({ delivered: true });
+        if (revise) {
+          expect(outcome).toMatchObject({
+            artifacts: [],
+            output: { reviewAndDo: true, payload: { note: 'corrected' } },
+          });
+          expect(await run()).toEqual(outcome);
+        }
+        expect(commentsIn(store)).toHaveLength(1);
+        expect(calls).toBe(1);
+      },
+    );
+  }
+});

@@ -72,6 +72,7 @@ import { getScopeContextResolver } from '../ports/ScopeContextResolver.port.js';
 import { getWorkflowDefinitionService } from '../ports/WorkflowDefinitionService.port.js';
 import { statusOf } from '../state/status.js';
 import { validatedCrProjection } from '../state/validated-projection.js';
+import { flowWiringFor } from './flow-wiring.js';
 import { freezeGateValidatorRoles } from './freeze-gate-validator-roles.js';
 import { freezeSettings } from './freeze-settings.js';
 import { withGateSettings } from './gate-settings.js';
@@ -145,13 +146,17 @@ async function start(
     // the workflow starts. The hash travels in the input; redo compares.
     const definitions = getWorkflowDefinitionService();
     const settings = await freezeSettings(prepared.id, prepared.repositoryId);
+    const tables = {
+      cr: await definitions.resolveDefault('cr'),
+      phase: await definitions.resolveDefault('phase'),
+    };
+    const flows = await flowWiringFor([tables.cr, tables.phase], {
+      repositoryId: prepared.repositoryId,
+      changeRequestId: prepared.id,
+    });
     const snapshot = {
-      cr: freezeGateValidatorRoles(
-        withGateSettings(await definitions.resolveDefault('cr'), settings),
-      ),
-      phase: freezeGateValidatorRoles(
-        withGateSettings(await definitions.resolveDefault('phase'), settings),
-      ),
+      cr: freezeGateValidatorRoles(withGateSettings(tables.cr, settings, flows)),
+      phase: freezeGateValidatorRoles(withGateSettings(tables.phase, settings, flows)),
     };
     const definitionHash = hashDefinitions(snapshot);
     await crs.recordDefinition(prepared.id, { ...snapshot, hash: definitionHash });

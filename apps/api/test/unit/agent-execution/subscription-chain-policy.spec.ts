@@ -196,10 +196,13 @@ describe('the subscription assignment table', () => {
     ]);
   });
 
-  it('lets the design consolidators and developer ask the person', () => {
+  it('lets the design consolidators, the detailed design reviewers and the developer ask the person', () => {
     expect([...SUBSCRIPTION_ASK_PERSON_ACTIVITIES]).toEqual([
       'solution_architect',
       'detailed_design',
+      'detailed_design_review_l1',
+      'detailed_design_review_l2',
+      'detailed_design_review_l3',
       'developer',
     ]);
     for (const type of ['solution_architect', 'detailed_design']) {

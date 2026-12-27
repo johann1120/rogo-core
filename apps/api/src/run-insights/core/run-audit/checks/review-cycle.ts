@@ -23,6 +23,7 @@
 // the delivery the round before judged to the one this round judges.
 
 import { type FindingHistoryRow, furtherLocatorsOf, readDeliveryRunPart } from '@rogo/api-schemas';
+import { isRecord } from '@rogo/api-schemas/primitives';
 
 import type { AttemptView, RecordView } from '../../run-analysis/checks/record-view.js';
 import type { ReviewProtocolReads } from '../ports/ReviewProtocolReads.port.js';
@@ -30,6 +31,7 @@ import {
   foldedRuns,
   type LandedAttestation,
   type ObligationEntry,
+  obligationKey,
   obligationLedger,
 } from './obligation-ledger.js';
 import {
@@ -69,6 +71,11 @@ export interface ReviewGate {
   revises: number;
 }
 
+export interface ReviewGateTurns extends ReviewGate {
+  reviewerRevisions: number;
+  retries: number;
+}
+
 function rankOf(run: ActivityRun): number {
   return instantOf(decidedAt(run.last)) ?? Number.NEGATIVE_INFINITY;
 }
@@ -79,6 +86,11 @@ function byDecision(a: ActivityRun, b: ActivityRun): number {
 
 function startOf(run: ActivityRun): number {
   return instantOf(run.last.startedAt) ?? rankOf(run);
+}
+
+function isReviewerRevision(run: ActivityRun): boolean {
+  const turn = run.last.inputData?.['flowTurn'];
+  return isRecord(turn) && turn['role'] === 'publish';
 }
 
 function isReview(run: ActivityRun): boolean {
@@ -148,8 +160,22 @@ function roundsOf(deliveries: readonly ActivityRun[], producer: string | null): 
   return rounds;
 }
 
+function firstReviewOf(gate: ReviewGate): number {
+  return Math.min(...gate.rounds.flatMap((round) => round.reviews.map((run) => rankOf(run))));
+}
+
 /** The run's review gates, in the order their first review was decided. */
 export function reviewGatesOf(view: RecordView): ReviewGate[] {
+  return reviewGateTurnsOf(view).map(({ stepId, producer, key, rounds, revises }) => ({
+    stepId,
+    producer,
+    key,
+    rounds,
+    revises,
+  }));
+}
+
+export function reviewGateTurnsOf(view: RecordView): ReviewGateTurns[] {
   const runs = foldedRuns(view).filter((run) => allowed(run.last));
   const byStep = new Map<string, ActivityRun[]>();
   for (const run of runs) {
@@ -157,7 +183,7 @@ export function reviewGatesOf(view: RecordView): ReviewGate[] {
     if (gate === null) continue;
     byStep.set(gate.stepId, [...(byStep.get(gate.stepId) ?? []), run]);
   }
-  const gates = [...byStep].flatMap(([stepId, inStep]): ReviewGate[] => {
+  const gates = [...byStep].flatMap(([stepId, inStep]): ReviewGateTurns[] => {
     const reviews = inStep.filter((run) => isReview(run));
     if (reviews.length === 0) return [];
     const producer = producerOf(runs, inStep, reviews);
@@ -169,18 +195,19 @@ export function reviewGatesOf(view: RecordView): ReviewGate[] {
       byDecision,
     );
     const firstDoer = deliveries.find((run) => !isReview(run));
+    const revises = deliveries.filter((run) => !isReview(run) && run !== firstDoer);
     return [
       {
         stepId,
         producer,
         key: `${producer ?? 'unknown'}@${stepId}`,
         rounds: roundsOf(deliveries, producer),
-        revises: deliveries.filter((run) => !isReview(run) && run !== firstDoer).length,
+        revises: revises.length,
+        reviewerRevisions: revises.filter((run) => isReviewerRevision(run)).length,
+        retries: deliveries.reduce((sum, run) => sum + run.attempts.length - 1, 0),
       },
     ];
   });
-  const firstReviewOf = (gate: ReviewGate): number =>
-    Math.min(...gate.rounds.flatMap((round) => round.reviews.map((run) => rankOf(run))));
   return gates.toSorted(
     (a, b) => firstReviewOf(a) - firstReviewOf(b) || a.key.localeCompare(b.key),
   );
@@ -389,16 +416,18 @@ export interface AssessedObligation {
 export function assessedObligationsOf(
   view: RecordView,
   positions: ReadonlyMap<string, Position>,
+  exact = false,
 ): AssessedObligation[] {
   const groups = new Map<string, AssessedObligation>();
-  for (const entry of obligationLedger(view).entries) {
-    const key = `${entry.producer.chain}\n${entry.obligation.id}`;
+  for (const entry of obligationLedger(view, exact).entries) {
+    const key = obligationKey(entry, exact);
     const group = groups.get(key) ?? {
       producer: entry.producer.run.activityType,
       obligationId: entry.obligation.id,
       assessments: [],
     };
     for (const landed of entry.attestations) {
+      if (landed.row.carriedFrom) continue;
       const { assessment } = landed.row;
       const position = positions.get(landed.by.activityRecordId);
       if (position === undefined) continue;

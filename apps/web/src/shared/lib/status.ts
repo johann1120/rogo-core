@@ -584,6 +584,30 @@ export function evidenceCheckChip(state: string): string {
   return EVIDENCE_CHECK_CHIP.get(state) ?? DEFAULT_STATUS_CHIP;
 }
 
+const REVIEW_CHECK_CHIP = new Map<string, string>([
+  ['observed', 'bg-success/15 text-success'],
+  ['unavailable', 'bg-warning/15 text-warning'],
+  ['interrupted', 'bg-warning/15 text-warning'],
+  ['stale', 'bg-warning/15 text-warning'],
+  ['timeout', 'bg-warning/15 text-warning'],
+  ['none', 'bg-muted text-muted-foreground'],
+]);
+
+export function reviewCheckChip(state: string): string {
+  return REVIEW_CHECK_CHIP.get(state) ?? DEFAULT_STATUS_CHIP;
+}
+
+const REVIEW_TURN_CHIP = new Map<string, string>([
+  ['approved', 'bg-success/15 text-success'],
+  ['revised', 'bg-info/15 text-info'],
+  ['sent_back', 'bg-warning/15 text-warning'],
+  ['deferred', 'bg-warning/15 text-warning'],
+]);
+
+export function reviewTurnChip(outcome: string): string {
+  return REVIEW_TURN_CHIP.get(outcome) ?? DEFAULT_STATUS_CHIP;
+}
+
 // The independent judge's call on one answer (in-session-doer-validation
 // 5.6, 11.1). No call and a call the doer was never told stay muted: neither
 // is a finding anyone acted on.

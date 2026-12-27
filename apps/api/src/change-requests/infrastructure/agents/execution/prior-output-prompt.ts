@@ -103,8 +103,27 @@ const SECTION_HEADING = '## Prior activity outputs (binding — these are inputs
 export function priorOutputSectionText(
   activityType: string,
   priorOutputs: PriorOutputs,
+  reviewAndDoProducer?: string,
 ): string | null {
   const views = new Map(Object.entries(activityPriorOutputPrompt(activityType)));
+  if (reviewAndDoProducer === 'detailed_design') {
+    views.set('solution_architect', {
+      hoisted: ['summary'],
+      payload: [
+        'goals',
+        'nonGoals',
+        'risks',
+        'derivedRequirements',
+        'interfaces',
+        'assumptions',
+        'openQuestions',
+      ],
+    });
+    views.set(reviewAndDoProducer, {
+      hoisted: ['summary', 'documentConformance'],
+      payload: 'all',
+    });
+  }
   const blocks = Object.entries(priorOutputs)
     .toSorted(([a], [b]) => a.localeCompare(b))
     .flatMap(([type, output]) => {

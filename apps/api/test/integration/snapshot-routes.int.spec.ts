@@ -3,12 +3,14 @@ import { installStoredCrFixture } from '../_helpers/projected-cr-fixture.js';
 // Phase 6 — exercises the new snapshot + events replay routes against the
 // in-memory harness. The snapshot shape mirrors what the web UI consumes.
 
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   requirementsPathRel,
   stepDirRel,
 } from '../../src/change-requests/core/deliverables/index.js';
+import { reviewEvidenceStoreFor } from '../../src/change-requests/core/doer-flows/doer-review-and-do/evidence-store.js';
 import { workflowIdFor } from '../../src/change-requests/core/domain/workflow-id.js';
 import { getCrDocumentRetention } from '../../src/change-requests/core/ports/CrDocumentRetention.port.js';
 import { getCrStore } from '../../src/change-requests/core/ports/CrStore.port.js';
@@ -30,6 +32,39 @@ async function seedCr(): Promise<string> {
     'tester',
   );
   return cr.id;
+}
+
+function evidenceCr(title: string) {
+  return createCrWithBranch(
+    { repositoryId: TEST_IDS.repositoryId, title, requirements: '# reqs' },
+    'tester',
+  );
+}
+
+function evidenceAttempt(crId: string, agentId: string, inputData: Record<string, unknown>) {
+  return getCrStore().attempts.start({
+    id: randomUUID(),
+    changeRequestId: crId,
+    phaseId: null,
+    activityType: 'detailed_design_review_l2',
+    agentId,
+    attemptNumber: 1,
+    inputData,
+    correlationId: null,
+    headAtStart: null,
+    deploySha: null,
+    taskQueue: null,
+    startedAt: new Date(),
+    placement: null,
+    retry: false,
+    placeOnRetry: false,
+  });
+}
+
+function readEvidence(harness: TestHarness, crId: string, recordId: string) {
+  return request(harness.app)
+    .get(`/api/change-requests/${crId}/attempts/${recordId}/review-evidence`)
+    .set('Authorization', 'Bearer test');
 }
 
 describe('GET /api/change-requests/:id/snapshot', () => {
@@ -359,6 +394,34 @@ describe('GET /api/change-requests/:id/events', () => {
     expect(res.body.data).toHaveLength(2);
     expect(res.body.data[0].type).toBe('cr.state.changed');
     expect(res.body.data[1].type).toBe('cr.workflow.completed');
+  });
+
+  it('GET /:id/attempts/:recordId/review-evidence reads the stored body only for the attempt and change request that hold it', async () => {
+    const cr = await evidenceCr('Evidence');
+    const other = await evidenceCr('Other');
+    const store = await reviewEvidenceStoreFor(cr.id);
+    const claim = await store.claim('delivery', 'attempt');
+    const body = {
+      state: 'observed',
+      deliveryId: 'delivery',
+      calls: [{ result: { output: 'ran' } }],
+    };
+    const evidenceId = await store.save('delivery', claim ?? '', body);
+    const agentId =
+      [...harness.store.agents.values()].find((agent) => agent.type === 'null')?.id ?? '';
+    const attempt = (crId: string, inputData: Record<string, unknown>) =>
+      evidenceAttempt(crId, agentId, inputData);
+    const held = await attempt(cr.id, { reviewEvidence: { state: 'observed', evidenceId } });
+    const bare = await attempt(cr.id, {});
+    const foreign = await attempt(other.id, { reviewEvidence: { state: 'observed', evidenceId } });
+    const read = (crId: string, recordId: string) => readEvidence(harness, crId, recordId);
+    const found = await read(cr.id, held.id);
+    expect(found.status).toBe(200);
+    expect(found.body.data).toEqual(body);
+    expect((await read(cr.id, bare.id)).status).toBe(404);
+    expect((await read(other.id, held.id)).status).toBe(404);
+    expect((await read(other.id, foreign.id)).status).toBe(404);
+    expect((await read(cr.id, 'not-an-id')).status).toBe(400);
   });
 
   it('GET /:id/step-files and /file read retained CR documents and hide editor drafts', async () => {

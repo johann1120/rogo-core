@@ -21,6 +21,13 @@ import type {
   ISessionTracker,
 } from '../../../core/ports/SessionTracker.port.js';
 
+function purposeOf(result: EndSessionParams): { purpose?: string; effort?: string } {
+  return {
+    ...(result.purpose !== undefined && { purpose: result.purpose }),
+    ...(result.effort != null && { effort: result.effort }),
+  };
+}
+
 export class PrismaSessionTracker implements ISessionTracker {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -44,6 +51,7 @@ export class PrismaSessionTracker implements ISessionTracker {
         status: 'active',
         // The Rogo build the session ran under (run-analysis-service 2.1).
         deploySha: env.DEPLOY_SHA,
+        ...(params.purpose !== undefined && { metadata: { purpose: params.purpose } }),
         startedAt: params.startedAt ?? new Date(),
       },
       select: { id: true },
@@ -77,6 +85,7 @@ export class PrismaSessionTracker implements ISessionTracker {
       ...(result.followUpChecks !== undefined && { followUpChecks: result.followUpChecks }),
       ...(result.upstreamRetries !== undefined && { upstreamRetries: result.upstreamRetries }),
       ...(result.subscription !== undefined && { subscription: result.subscription }),
+      ...purposeOf(result),
     };
     await this.prisma.agentSession.update({
       where: { id },

@@ -10,6 +10,7 @@
 
 import { asFacts } from '@rogo/api-schemas';
 import { isRecord } from '@rogo/api-schemas/primitives';
+import type { ReactNode } from 'react';
 
 import { Banner } from '@/shared/components/ui/banner';
 import { Brief } from '@/shared/components/ui/brief';
@@ -28,6 +29,7 @@ import { Verdict, type VerdictTone } from './kit/Verdict';
 import { ReviewObligationLedgers } from './ObligationLedger';
 import type { PanelFileProps } from './panelFileProps';
 import { ReviewFollowUps } from './ReviewFollowUps';
+import { ReviewAndFixBlock } from './review/ReviewAndFix';
 import { isUnfinalized, Section, str } from './stepPanelKit';
 import { ValidationTimeline } from './ValidationTimeline';
 
@@ -117,10 +119,31 @@ function capitalize(word: string): string {
   return word.length === 0 ? word : word.charAt(0).toUpperCase() + word.slice(1);
 }
 
-export function ReviewPanel({ record, snapshot, crId, apiUrl, accessToken }: PanelFileProps) {
+export function ReviewPanel({
+  record,
+  snapshot,
+  crId,
+  apiUrl,
+  accessToken,
+  reviewFlow,
+}: PanelFileProps) {
+  const flow =
+    record?.reviewTurn?.role === 'review' ? (
+      <ReviewAndFixBlock
+        record={record}
+        snapshot={snapshot}
+        crId={crId}
+        apiUrl={apiUrl}
+        accessToken={accessToken}
+        reviewFlow={reviewFlow}
+      />
+    ) : null;
+  if (record?.reviewTurn?.outcome === 'revised') {
+    return <RevisedReviewPanel record={record} flow={flow} />;
+  }
   const payload = reviewPayloadOf(record);
   if (payload === null || str(payload['verdict']) === '') {
-    return <ProseReviewPanel record={record} />;
+    return <ProseReviewPanel record={record} flow={flow} />;
   }
   const unfinalized = isUnfinalized(record);
 
@@ -156,6 +179,7 @@ export function ReviewPanel({ record, snapshot, crId, apiUrl, accessToken }: Pan
           decision was hoisted, so later steps cannot route on this.
         </Banner>
       )}
+      {flow}
 
       <CommentList
         title={`Must fix (${String(mustFix.length)})`}
@@ -272,15 +296,54 @@ function OutOfScope({ items }: { readonly items: readonly Record<string, unknown
   );
 }
 
-function ProseReviewPanel({ record }: { readonly record: PanelFileProps['record'] }) {
+function RevisedReviewPanel({
+  record,
+  flow,
+}: {
+  readonly record: PanelFileProps['record'];
+  readonly flow: ReactNode;
+}) {
+  const level = levelOf(record);
+  return (
+    <div className="space-y-4 text-sm" data-testid="review-panel">
+      <Verdict
+        tone="info"
+        verdict="Corrected the design"
+        qualifier=": this review approved nothing. A different reviewer checks its revision next."
+      />
+      {level !== null && (
+        <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <Pill className={levelChip(level)}>{level}</Pill>
+        </p>
+      )}
+      {flow}
+      <ValidationTimeline record={record} />
+    </div>
+  );
+}
+
+function ProseReviewPanel({
+  record,
+  flow,
+}: {
+  readonly record: PanelFileProps['record'];
+  readonly flow: ReactNode;
+}) {
   const verdict = verdictPartsOf(record);
   const decision = str(verdict?.decision);
   const comments = str(verdict?.comments);
   if (decision === '') {
-    return (
+    const none = (
       <p className="text-sm text-muted-foreground">
         No verdict yet — this review hasn&apos;t produced one.
       </p>
+    );
+    if (flow === null) return none;
+    return (
+      <div className="space-y-3 text-sm">
+        {none}
+        {flow}
+      </div>
     );
   }
   const level = levelOf(record);
@@ -295,6 +358,7 @@ function ProseReviewPanel({ record }: { readonly record: PanelFileProps['record'
         {level !== null && <Pill className={levelChip(level)}>{level}</Pill>}
         {concern !== null && <span>{concern}</span>}
       </p>
+      {flow}
       {comments !== '' && (
         <Section title="What the reviewer said">
           <div className={AGENT_VOICE}>

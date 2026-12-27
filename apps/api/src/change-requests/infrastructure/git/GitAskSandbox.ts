@@ -39,6 +39,23 @@ export interface GitAskSandboxDeps {
   readonly lease: (key: string, signal?: AbortSignal) => Promise<AskSandboxLease>;
 }
 
+async function prepareDestination(preparedRoot: string, prepared: string) {
+  await mkdir(path.dirname(prepared), { recursive: true });
+  const parent = await realpath(path.dirname(prepared));
+  if (!isInsideRoot(await realpath(preparedRoot), parent, { rootCounts: true }))
+    throw new Error('Dependencies escape the experiment copy.');
+  if (
+    await lstat(prepared).then(
+      () => true,
+      (error: unknown) => {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+        throw error;
+      },
+    )
+  )
+    throw new Error('Dependency destination already exists.');
+}
+
 async function dependencyMounts(
   root: string,
   preparedRoot: string,
@@ -56,12 +73,13 @@ async function dependencyMounts(
           throw new Error('Dependencies escape the CR worktree.');
         const relative = path.relative(canonical, child);
         const prepared = path.join(preparedRoot, relative);
-        await mkdir(path.dirname(prepared), { recursive: true });
+        await prepareDestination(preparedRoot, prepared);
         // A private copy prevents a Unix socket/FIFO or concurrent mutation in live dependencies
         // from becoming a channel out of the sandbox. Reflinks are copies, never shared writes.
         await cp(source, prepared, {
           recursive: true,
           dereference: false,
+          verbatimSymlinks: true,
           mode: constants.COPYFILE_FICLONE,
           filter: async (entry) => {
             const info = await lstat(entry);
@@ -78,6 +96,20 @@ async function dependencyMounts(
   };
   await walk(canonical);
   return mounts;
+}
+
+function specCommand(
+  pkg: Record<string, unknown>,
+  request: AskSandboxRequest,
+  argv: readonly string[],
+) {
+  if (
+    !request.runPretest ||
+    !isRecord(pkg['scripts']) ||
+    typeof pkg['scripts']['pretest'] !== 'string'
+  )
+    return argv;
+  return ['/bin/sh', '-ec', 'npm run pretest && exec "$@"', '--', ...argv];
 }
 
 async function packageCommand(
@@ -105,9 +137,10 @@ async function packageCommand(
     ...(isRecord(pkg['dependencies']) ? pkg['dependencies'] : {}),
     ...(isRecord(pkg['devDependencies']) ? pkg['devDependencies'] : {}),
   };
-  if (dependencies['vitest'] !== undefined) return [vitest.replace(copyPath, '/work'), 'run', spec];
+  if (dependencies['vitest'] !== undefined)
+    return specCommand(pkg, request, [vitest.replace(copyPath, '/work'), 'run', spec]);
   if (dependencies['@playwright/test'] !== undefined)
-    return [playwright.replace(copyPath, '/work'), 'test', spec];
+    return specCommand(pkg, request, [playwright.replace(copyPath, '/work'), 'test', spec]);
   throw new Error(
     'A spec needs a repository-declared Vitest or Playwright runner; use its script otherwise.',
   );
@@ -126,11 +159,27 @@ interface CopyRun {
   ): Promise<AskSandboxProcessResult>;
 }
 
+async function screenshotIn(copyPath: string) {
+  const file = path.join(copyPath, 'review.png');
+  const stat = await lstat(file).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  });
+  if (!stat) return {};
+  if (!stat.isFile() || stat.size > 1024 * 1024)
+    throw new Error('Expected review.png to be a regular PNG up to 1 MiB.');
+  const data = await readFile(file, { flag: constants.O_RDONLY | constants.O_NOFOLLOW });
+  if (!data.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')))
+    throw new Error('Invalid review.png');
+  return { screenshotPng: data.toString('base64') };
+}
+
 export class GitAskSandbox implements IAskSandbox, IAskFormatter {
   constructor(private readonly deps: GitAskSandboxDeps) {}
 
   async run(request: AskSandboxRequest, signal?: AbortSignal): Promise<AskSandboxResult> {
     return await this.inCopy(request, signal, async (run, copy) => {
+      const { head, tree } = copy.start;
       // Whole contents, or exact replacements planned on the copy (7.1), all or none.
       const contents = await contentsOfEdits(request.edits, (rel) =>
         readAskWorkspaceFile(run.copyPath, rel),
@@ -143,8 +192,10 @@ export class GitAskSandbox implements IAskSandbox, IAskFormatter {
       return {
         ...result,
         output: scrubSecrets(masked(result.output, run.secrets)),
+        snapshot: { head, tree },
         copyMs: run.copyMs,
         changes: changes.paths,
+        ...(request.screenshot && (await screenshotIn(run.copyPath))),
       };
     });
   }
@@ -217,7 +268,9 @@ export class GitAskSandbox implements IAskSandbox, IAskFormatter {
       );
       const dependencies = await dependencyMounts(
         live,
-        path.join(opened.path, '.git', 'rogo-ask-dependencies'),
+        this.deps.runtime.inlineDependencies
+          ? opened.path
+          : path.join(opened.path, '.git', 'rogo-ask-dependencies'),
       );
       const source = await this.deps.environment(scope.changeRequestId);
       const prepared = await prepareRepoEnv(opened.path, source, {

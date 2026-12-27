@@ -5,17 +5,18 @@
 // a defect in Rogo, and Grafana alerts on it (`docker/grafana/provisioning/alerting/run-audit.yaml`).
 
 import type { FindingDraft } from '../../run-analysis/domain/finding.js';
-import { type AuditCheck, findingOf, resultOf } from './audit-check.js';
+import { deliveryChecks, findingOf, resultOf } from './audit-check.js';
 import { obligationLedger } from './obligation-ledger.js';
 import { attestedLedgersOf } from './obligation-reads.js';
 import { attemptEvidence } from './reads.js';
 
-export const obligationsLedgerMismatch: AuditCheck = {
-  id: 'obligations.ledger_mismatch@1',
+export const [obligationsLedgerMismatch, obligationsLedgerMismatchExact] = deliveryChecks({
+  legacy: 'obligations.ledger_mismatch@1',
+  current: 'obligations.ledger_mismatch@2',
   title: 'Every review attested the very list its producer stamped',
   severity: 'blocking',
-  run(view) {
-    const { reviewers, mismatches } = obligationLedger(view);
+  run(view, exact) {
+    const { reviewers, mismatches } = obligationLedger(view, exact);
     const attesting = reviewers.filter((run) => attestedLedgersOf(run.last).size > 0);
     const findings: FindingDraft[] = mismatches.map((mismatch) =>
       findingOf('blocking', {
@@ -37,4 +38,4 @@ export const obligationsLedgerMismatch: AuditCheck = {
     );
     return resultOf(attesting.length > 0, findings, { reviewers: attesting.length });
   },
-};
+});

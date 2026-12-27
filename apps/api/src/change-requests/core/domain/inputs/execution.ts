@@ -1,3 +1,4 @@
+import type { FlowTurn } from '../../doer-flows/shared/flow.js';
 // Running one activity: what the executor is told, what the gatherer needs,
 // and what a finished agent session reports — `cr-page`.
 
@@ -21,6 +22,7 @@ import type { FeatureRunOwner } from '../run-owner.js';
 import type { RoundOpenedBy, RoundPathLevel } from './placement.js';
 
 export interface ExecuteActivityInput extends CompletionExecutionFacts {
+  flowTurn?: FlowTurn;
   correlationId: string;
   activityType: string;
   changeRequestId: string;
@@ -151,6 +153,7 @@ export type StartSessionParams =
       authMode?: ProfileAuthMode | null;
       subscriptionId?: string | null;
       startedAt?: Date;
+      purpose?: string;
     }
   | {
       agentId: string;
@@ -159,6 +162,7 @@ export type StartSessionParams =
       authMode?: ProfileAuthMode | null;
       subscriptionId?: string | null;
       startedAt?: Date;
+      purpose?: string;
     };
 
 export interface EndSessionParams {
@@ -217,4 +221,6 @@ export interface EndSessionParams {
   // no run reported one — the row keeps NULL.
   stopReason?: string | null;
   numTurns?: number | null;
+  purpose?: string;
+  effort?: string | null;
 }

@@ -14,6 +14,7 @@
 // reach may reach the tables back.
 
 import type { ObligationStage } from '../../../governance/core/obligation-ledger/stage.js';
+import type { DoerFlowName } from '../doer-flows/shared/flow.js';
 import type { AssuranceLevel } from '../domain/assurance-level.js';
 import type { CompletionDeclaration } from './completion-sources.js';
 
@@ -59,6 +60,7 @@ export interface LevelDefinition {
   // Whether this level's doer runs on over a budget ceiling (5.1): a run stopped at its budget
   // continues as the same owner instead of failing. The developer's does; absent: it does not.
   readonly continuesAcrossBudget?: boolean;
+  readonly flow?: DoerFlowName;
 }
 
 /** Every reviewer a level names at any assurance level, once each, in level order. */

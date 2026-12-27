@@ -23,6 +23,7 @@ function fixture() {
           output: 'ok',
           truncated: false,
           timedOut: false,
+          snapshot: { head: 'head', tree: 'tree' },
           copyMs: 1,
           changes: [],
         }),

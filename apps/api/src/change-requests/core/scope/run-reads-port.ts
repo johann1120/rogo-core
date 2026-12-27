@@ -15,6 +15,7 @@ import type { RunCheckFacts } from '../verification/check-runs.js';
 import type { VerificationFacts } from '../verification/verification-facts.js';
 import type { CrChanges } from './cr-changes.js';
 import type { PhaseChangeSummary, PhaseSeam } from './phase-changes-read.js';
+import type { ReviewFiles } from './review-repositories.js';
 import type { EditedFiles, FileEdit, RestoredFile } from './worktree-edits.js';
 
 export interface RunReadsInput {
@@ -41,6 +42,7 @@ export interface RunReadsInput {
 
 export interface RunReads {
   readonly git: RunGitReads;
+  readonly reviewFiles?: (working: ReviewFiles) => ReviewFiles;
   readonly resolveScope: (scope: RunScope) => Promise<ScopeRange>;
   readonly changes: (scope: RunScope) => Promise<CrChanges>;
   readonly restoreFile: (path: string) => Promise<RestoredFile>;

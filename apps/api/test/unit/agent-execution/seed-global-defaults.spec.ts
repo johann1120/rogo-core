@@ -215,7 +215,7 @@ describe('the ask setting under the subscription switch', () => {
         key: ASK_KEY,
         scopeLevel: 'repository',
         scopeId: REPO,
-        value: ['solution_architect', 'detailed_design', 'developer'],
+        value: [...SUBSCRIPTION_ASK_PERSON_ACTIVITIES],
         changedBy: 'seed',
       },
     ]);
@@ -253,6 +253,9 @@ describe('the ask setting under the subscription switch', () => {
       'release_planner',
       'solution_architect',
       'detailed_design',
+      'detailed_design_review_l1',
+      'detailed_design_review_l2',
+      'detailed_design_review_l3',
       'developer',
     ]);
     // The operator's off switch is left as they set it.

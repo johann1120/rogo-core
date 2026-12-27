@@ -5,16 +5,17 @@
 // answer is what did not hold.
 
 import type { FindingDraft } from '../../run-analysis/domain/finding.js';
-import { type AuditCheck, findingOf, resultOf } from './audit-check.js';
+import { deliveryChecks, findingOf, resultOf } from './audit-check.js';
 import { obligationLedger } from './obligation-ledger.js';
 import { attemptEvidence, tailOf } from './reads.js';
 
-export const obligationsDisputed: AuditCheck = {
-  id: 'obligations.disputed@1',
+export const [obligationsDisputed, obligationsDisputedExact] = deliveryChecks({
+  legacy: 'obligations.disputed@1',
+  current: 'obligations.disputed@2',
   title: 'No obligation stood disputed when the run sealed',
   severity: 'blocking',
-  run(view) {
-    const { entries } = obligationLedger(view);
+  run(view, exact) {
+    const { entries } = obligationLedger(view, exact);
     const standing = entries.filter(
       (entry) => entry.producer.final && entry.attestations.length > 0,
     );
@@ -41,4 +42,4 @@ export const obligationsDisputed: AuditCheck = {
     const resolved = entries.filter((entry) => entry.producer.final && entry.resolved).length;
     return resultOf(standing.length > 0, findings, { attested: standing.length, resolved });
   },
-};
+});

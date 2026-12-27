@@ -21,7 +21,7 @@
 // consolidator's.
 
 import { type RedoRequestView, storedReleasePlanSchema } from '@rogo/api-schemas';
-import { countOf, listOf } from '@rogo/api-schemas/primitives';
+import { countOf } from '@rogo/api-schemas/primitives';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { useSharedPhaseChanges } from '@/change-requests/features/changes/api';
 import { activityLabel, activityLabels } from '@/change-requests/lib/activityLabel';
@@ -65,7 +65,12 @@ import { useNowSeconds } from '@/shared/hooks/useNow';
 import { correlatedFetch } from '@/shared/lib/correlation';
 import { formatDuration } from '@/shared/lib/formatDuration';
 import { formatUsage } from '@/shared/lib/formatUsage';
-import { AGENT_VOICE, reviewVerdictChip, reviewVerdictLabel } from '@/shared/lib/status';
+import {
+  AGENT_VOICE,
+  reviewTurnChip,
+  reviewVerdictChip,
+  reviewVerdictLabel,
+} from '@/shared/lib/status';
 import { cn } from '@/shared/lib/utils';
 import type {
   ActivityRecordRow,
@@ -73,11 +78,10 @@ import type {
   CrSnapshot,
   InteractiveTicketRow,
   PhaseSnapshot,
-  SessionSubscriptionLine,
 } from '../../lib/snapshotTypes';
-import { isRunning, previewWaitOfActivity } from '../WorkflowGraph/stepMeta';
+import { isRunning, phaseStepNodeId, previewWaitOfActivity } from '../WorkflowGraph/stepMeta';
 import { BaseVerificationResults } from './BaseVerificationResults';
-import { CyclePicker, cycleOptions, leftOutCycles } from './CyclePicker';
+import { type CycleOption, CyclePicker, cycleOptions, leftOutCycles } from './CyclePicker';
 import { DeliverablePreview, deliverablePreview } from './DeliverablePreview';
 import { DetailedDesignPanel } from './DetailedDesignPanel';
 import { deriveGateSummary } from './deriveGateSummary';
@@ -106,6 +110,9 @@ import { CrClosePanel } from './review/CrClosePanel';
 import { CrReviewPanel } from './review/CrReviewPanel';
 import { PhaseClosePanel } from './review/PhaseClosePanel';
 import { PreviewDeployPanel } from './review/PreviewDeployPanel';
+import { RecordLink } from './review/ReviewAndFix';
+import { ReviewerRevisionNote, ReviewTurnNotes } from './review/ReviewTurnNotes';
+import { type ReviewFlowContext, recordFinder } from './review/reviewFlowModel';
 import { SavedCompletionPanel } from './SavedCompletionPanel';
 import { ScopePanel } from './ScopePanel';
 import { StepInPanel } from './step-in/StepInPanel';
@@ -117,6 +124,7 @@ import {
   StepStateChip,
 } from './stepPanelKit';
 import { roundsOfStep } from './stepRounds';
+import { subscriptionRunLine } from './subscriptionRunLine';
 import { closedByRestart } from './summary/failure';
 import { type RedoRequests, RoundTab } from './summary/rounds';
 import { StateNotice, StepSummary, WaitingForYou } from './summary/StepSummary';
@@ -194,7 +202,7 @@ function stepPanelFor(
   crId: string,
   apiUrl: string,
   accessToken: string,
-  view: Pick<PanelFileProps, 'stepDone' | 'pastCycle' | 'afterNote'>,
+  view: Pick<PanelFileProps, 'stepDone' | 'pastCycle' | 'afterNote' | 'reviewFlow'>,
 ): ReactNode {
   const contractId = contractIdOf(record);
   const Panel =
@@ -213,6 +221,7 @@ function stepPanelFor(
       stepDone={view.stepDone}
       pastCycle={view.pastCycle}
       afterNote={view.afterNote}
+      reviewFlow={view.reviewFlow}
     />
   );
 }
@@ -349,6 +358,7 @@ function RoundTabBody({
   phaseId,
   snapshot,
   redoRequests,
+  agentNameOf,
 }: {
   readonly rounds: readonly StepRoundRecords[];
   readonly index: number;
@@ -356,6 +366,7 @@ function RoundTabBody({
   readonly phaseId: string | null;
   readonly snapshot: CrSnapshot;
   readonly redoRequests?: readonly RedoRequestView[] | undefined;
+  readonly agentNameOf: (record: ActivityRecordRow) => string;
 }): ReactNode {
   return (
     <div className="flex flex-col gap-4" data-testid="round-tab">
@@ -367,6 +378,8 @@ function RoundTabBody({
         gateExhaustions={snapshot.gateExhaustions}
         redoRequests={redoRequestsOf(redoRequests, rounds)}
         gateCheckpoints={snapshot.gateCheckpoints}
+        agentNameOf={agentNameOf}
+        findRecord={recordFinder(snapshot)}
       />
     </div>
   );
@@ -514,6 +527,27 @@ interface ActivityDetailPanelProps {
   readonly designAreaLabel?: ((id: string) => string) | undefined;
 }
 
+function holdsRecord(option: CycleOption, recordId: string): boolean {
+  return option.record.id === recordId || option.replaced.some((r) => r.id === recordId);
+}
+
+function pickedCycleKey(
+  pick: {
+    activityType: string;
+    phaseId: string | null | undefined;
+    key?: number;
+    recordId?: string;
+  } | null,
+  cycles: readonly CycleOption[],
+  activityType: string,
+  phaseId: string | null | undefined,
+): number | null {
+  if (pick?.activityType !== activityType) return null;
+  const recordId = pick.recordId;
+  if (recordId !== undefined) return cycles.find((c) => holdsRecord(c, recordId))?.key ?? null;
+  return pick.phaseId === phaseId ? (pick.key ?? null) : null;
+}
+
 // The run named, when it is an earlier one than the current; null for the current run or none.
 function earlierRunOf(snapshot: CrSnapshot, runId: string | null | undefined): string | null {
   return runId != null && runId !== snapshot.currentRunId ? runId : null;
@@ -659,7 +693,8 @@ function StepDetail({
   const [pick, setPick] = useState<{
     activityType: string;
     phaseId: string | null | undefined;
-    key: number;
+    key?: number;
+    recordId?: string;
   } | null>(null);
   const cycles = useMemo(
     () => cycleOptions(records, workflowStep ?? undefined),
@@ -691,10 +726,7 @@ function StepDetail({
       : leftOutCycles(activityType, snapshot.phaseWorkflowDefinition.steps, scope.activityRecords);
   }, [snapshot, activityType, phaseId, latest, workflowStep]);
   const current = cycles.at(-1) ?? null;
-  const pickedKey =
-    pick !== null && pick.activityType === activityType && pick.phaseId === phaseId
-      ? pick.key
-      : null;
+  const pickedKey = pickedCycleKey(pick, cycles, activityType, phaseId);
   const picked =
     pickedKey === null ? null : (cycles.find((c) => c.key === pickedKey)?.record ?? null);
   const record = picked ?? latest;
@@ -759,6 +791,29 @@ function StepDetail({
     [record, runs, workflowStep, activityType],
   );
   const agentNameOf = (r: ActivityRecordRow): string => agentNameFor(r, agents, agent);
+  const findRecord = useMemo(() => recordFinder(snapshot), [snapshot]);
+  const openRecord = (recordId: string): (() => void) | null => {
+    const here = cycles.find((c) => holdsRecord(c, recordId));
+    if (here !== undefined) {
+      return () => {
+        setPick({ activityType, phaseId, key: here.key });
+      };
+    }
+    const target = findRecord(recordId);
+    if (target === null || onSelect === undefined || earlierRunId !== null) return null;
+    const stepId = runTreeReader(snapshot).stepIdOfRecord(recordId);
+    if (stepId === null) return null;
+    const node = target.phaseId === null ? stepId : phaseStepNodeId(target.phaseId, stepId);
+    return () => {
+      setPick({ activityType: target.activityType, phaseId: target.phaseId, recordId });
+      onSelect(node, target.activityType);
+    };
+  };
+  const reviewFlow: ReviewFlowContext = {
+    records: workflowStep === null ? runs : workflowStep.records,
+    agentNameOf,
+    openRecord,
+  };
   const active = tabs.includes(tab) ? tab : 'summary';
   const labelOf = (key: TabKey): ReactNode => (
     <StepTabLabel tabKey={key} rounds={rounds} activityType={activityType} />
@@ -864,6 +919,7 @@ function StepDetail({
               pastCycle={isPastCycle || earlierRunId !== null}
               panelView={panelView}
               agentNameOf={agentNameOf}
+              reviewFlow={reviewFlow}
             />
             {/* The token bill is an operator's number — it trails everything. */}
             {record?.session != null && <SessionFooter session={record.session} />}
@@ -877,9 +933,10 @@ function StepDetail({
             phaseId={phaseId ?? null}
             snapshot={snapshot}
             redoRequests={redoRequests}
+            agentNameOf={agentNameOf}
           />
         )}
-        {active === 'comments' && <CommentsTab records={records} />}
+        {active === 'comments' && <CommentsTab records={records} open={openRecord} />}
         {active === 'transcript' && <TranscriptTab record={record} />}
       </div>
     </div>
@@ -1156,29 +1213,7 @@ function SessionUsage({
   );
 }
 
-// A run that did not start on its agent's own subscription (subscription-fallback D11):
-// "ran on Codex — Claude Code: exhausted"; and a look-only run that changed files in its
-// copy of the worktree, on any link (codex-look-only-steps.md): "Codex changed 2 files on a
-// look-only step; thrown away". Nothing for a run on the main link that wrote nothing.
-export function subscriptionRunLine(line?: SessionSubscriptionLine): string | null {
-  if (line === undefined) return null;
-  const write = line.lookOnlyWrite === undefined ? null : lookOnlyWriteLine(line);
-  if (line.link === 0 && line.passedOver.length === 0) return write;
-  const why = line.passedOver.map((p) => `${p.harness}: ${p.why}`).join('; ');
-  const ran = why === '' ? `ran on ${line.ranOn}` : `ran on ${line.ranOn} — ${why}`;
-  return write === null ? ran : `${ran}; ${write}`;
-}
-
-function lookOnlyWriteLine(line: SessionSubscriptionLine): string {
-  const write = line.lookOnlyWrite ?? { paths: [], indexMoved: false, headMoved: false };
-  const n = write.paths.length;
-  const what = [
-    ...(n > 0 ? [`changed ${countOf(n, 'file')}`] : []),
-    ...(write.indexMoved ? ['staged'] : []),
-    ...(write.headMoved ? ['committed or moved a branch'] : []),
-  ];
-  return `${line.ranOn} ${listOf(what)} on a look-only step; thrown away`;
-}
+export { subscriptionRunLine } from './subscriptionRunLine';
 
 // "2 follow-ups: submit-called, developer.repo-checks-pass".
 export function followUpsLabel(checks: readonly string[]): string {
@@ -1206,11 +1241,13 @@ function SummaryBody({
   cycleCount,
   panelView,
   agentNameOf,
+  reviewFlow,
 }: {
   readonly snapshot: CrSnapshot;
   readonly activityType: string;
   readonly record: ActivityRecordRow | null;
   readonly records: ActivityRecordRow[];
+  readonly reviewFlow?: ReviewFlowContext | undefined;
   readonly state: StepState;
   readonly ticket: InteractiveTicketRow | null;
   readonly crId: string;
@@ -1285,11 +1322,26 @@ function SummaryBody({
           a stray, unnamed area. */}
       {mapChange !== null && <MapChangeNote model={mapChange} />}
 
+      {record?.reviewTurn?.role === 'publish' && (
+        <ReviewerRevisionNote record={record} snapshot={snapshot} reviewFlow={reviewFlow} />
+      )}
+      {record?.reviewTurn?.role === 'review' && (
+        <ReviewTurnNotes
+          record={record}
+          snapshot={snapshot}
+          crId={crId}
+          apiUrl={apiUrl}
+          accessToken={accessToken}
+          reviewFlow={reviewFlow}
+        />
+      )}
+
       {phasePlanner === null ? (
         stepPanelFor(activityType, record, changes, loadDiff, snapshot, crId, apiUrl, accessToken, {
           stepDone,
           pastCycle,
           afterNote: panelInStepPanel ? panelBlock : null,
+          reviewFlow,
         })
       ) : (
         <PhasePlannerPanel
@@ -1664,7 +1716,13 @@ function TechnicalDetails({ record }: { readonly record: ActivityRecordRow | nul
 
 // Reviewer/agent/system notes across every run of this activity (gate cycles
 // produce several), oldest first.
-function CommentsTab({ records }: { readonly records: ActivityRecordRow[] }) {
+function CommentsTab({
+  records,
+  open = () => null,
+}: {
+  readonly records: ActivityRecordRow[];
+  readonly open?: ReviewFlowContext['openRecord'];
+}) {
   const comments = records.flatMap((r) => r.comments ?? []);
   if (comments.length === 0) {
     return <p className="text-sm text-muted-foreground">No comments on this activity.</p>;
@@ -1673,9 +1731,17 @@ function CommentsTab({ records }: { readonly records: ActivityRecordRow[] }) {
     <ul className="space-y-2 text-sm">
       {comments.map((c) => (
         <li key={c.id} className="rounded border p-2">
-          <div className="mb-0.5 flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="mb-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span className="font-medium">{c.authorType}</span>
             {c.isResolved && <span className="text-success">resolved</span>}
+            {c.disposition?.kind === 'deferred' && (
+              <span className="flex flex-wrap items-center gap-1" data-testid="comment-deferred">
+                <Pill className={reviewTurnChip('deferred')}>left open</Pill>
+                <RecordLink recordId={c.disposition.deliveryId} open={open}>
+                  for a later stage, on the design reviewed
+                </RecordLink>
+              </span>
+            )}
             <span>
               <LocalTime iso={c.createdAt} style="datetime" />
             </span>

@@ -313,6 +313,50 @@ describe('SettingsView', () => {
     ]);
   });
 
+  it('offers independent evidence as one switch, off by default, and no control for the flow', async () => {
+    const user = userEvent.setup();
+    const evidence = descriptor({
+      key: 'review-and-ship.detailedDesignReview.independentEvidence',
+      kind: 'boolean',
+      default: false,
+      description:
+        'Independent evidence for the detailed design review. On: one extra session, paid usage on top of the review. Off (the default): no extra session starts; the reviewer can still run its own experiments.',
+    });
+    fetchMock.mockImplementation(() =>
+      jsonReply(200, { data: view(evidence, { effective: true }) }),
+    );
+    renderView({
+      scope: AT_REPO,
+      settings: [
+        view(evidence, { effective: true, source: { from: 'override', scope: AT_CUSTOMER } }),
+      ],
+    });
+    const evidenceCard = card(evidence.key);
+    expect(evidenceCard.getByText(/one extra session, paid usage/)).toBeTruthy();
+    expect(evidenceCard.getByText(/can still run its own experiments/)).toBeTruthy();
+    expect(evidenceCard.getByText('Default: false. True or false.')).toBeTruthy();
+    expect(evidenceCard.getByText('In force here: true, from the customer Acme.')).toBeTruthy();
+    expect(
+      evidenceCard.getByText('Applies to change requests started after you save.'),
+    ).toBeTruthy();
+    expect(evidenceCard.queryByRole('button', { name: 'Reset' })).toBeNull();
+    const field = screen.getByLabelText<HTMLSelectElement>(evidence.key);
+    expect([...field.options].map((option) => option.text)).toEqual([
+      'Inherit (true)',
+      'true',
+      'false',
+    ]);
+    await user.selectOptions(field, 'false');
+    await user.click(evidenceCard.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(refresh).toHaveBeenCalled();
+    });
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`https://api.test/api/settings/${evidence.key}`);
+    expect(JSON.parse(init.body as string)).toEqual({ scope: AT_REPO, value: false });
+    expect(document.querySelector('li[data-setting*="doerFlow"]')).toBeNull();
+  });
+
   it('says a value that is not a whole number under the field, without asking the api', async () => {
     const user = userEvent.setup();
     renderView();

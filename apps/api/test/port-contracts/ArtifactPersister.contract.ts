@@ -45,6 +45,37 @@ export function describePortContract(
       await h.teardown?.();
     });
 
+    it('keeps the evidence summary on the attempt, the latest one, apart from its output', async () => {
+      const id = await h.seedRecord({ verdict: 'unchanged' });
+      const deliveryId = randomUUID();
+      const summary = {
+        state: 'interrupted' as const,
+        deliveryId,
+        source: null,
+        evidenceId: null,
+        agentSessionId: null,
+        experiments: 0,
+        summary: '',
+      };
+      await h.port.saveReviewEvidence(id, summary);
+      const observed = {
+        ...summary,
+        state: 'observed' as const,
+        source: { head: 'h', tree: 't', pins: { sibling: 'sha' } },
+        evidenceId: 'e1',
+        experiments: 2,
+        summary: 'append grows the list',
+      };
+      await h.port.saveReviewEvidence(id, observed);
+      expect(await h.readRecord(id)).toMatchObject({
+        inputData: { reviewEvidence: observed },
+        outputData: { verdict: 'unchanged' },
+      });
+      await expect(h.port.saveReviewEvidence(randomUUID(), observed)).rejects.toThrow(
+        'Missing evidence attempt',
+      );
+    });
+
     it('mergeOutputData merges a patch over the existing top-level keys', async () => {
       const id = await h.seedRecord({ shape: 'human_task', keep: 1, over: 'old' });
       await h.port.mergeOutputData(id, { over: 'new', added: true });

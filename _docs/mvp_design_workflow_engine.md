@@ -1516,6 +1516,78 @@ record and its own local ID. The reviewer answers each response once in `closedR
 condition and one successor citing `predecessor`. Reopening settled work uses `reopens`
 and new evidence. Neither a shorter list nor a repeated obligation is a closure. These
 are fields of the existing payloads, not a second conversation or an extra model turn.
+#### Review and fix — how the detailed design gate reviews
+
+A level names the flow its gate runs (`LevelDefinition.flow`, `core/doer-flows/shared/registry.ts`).
+Three levels run the **handoff** (`doer-reviewer`): the reviewer sends the work back and the doer
+revises it. The detailed design runs **review and fix** (`doer-review-and-do`), which replaced the
+handoff for that gate. No setting selects the flow, and the handoff is no default, option or
+fallback for it. A change request keeps the definition it started with, so one already running
+finishes on the handoff it started with; a redo from a step rebuilds on today's definition and
+puts the detailed design on review and fix.
+
+One turn of review and fix:
+
+1. **Review.** One headless reviewer reviews the current design in a single session
+   (`doer-review-and-do/session.ts`). It can read the pinned repositories, leave notes
+   (`review_note`), run its own experiments (`run_experiment`), try a submission
+   (`check_submission`), ask the person where the step is listed in `workflow.askPerson.activities`
+   (`ask_person`; the answer resumes the same turn), and submit exactly one of an **approval** of
+   the unchanged design with its own obligation assessments, or a **revision**: the complete
+   corrected design, validated in the session by the designer's own contract.
+2. **Publication.** A revision is published as a new delivery of the producer by the reviewer that
+   wrote it — one plain call through the producer's normal completion, with no designer session and
+   no panel. Only that reviewer, for its current revision of the current design, may publish; a
+   repeated call after a lost result returns the delivery already accepted.
+3. **A fresh review.** A different agent reviews the published delivery in a new session. The flow
+   names each turn's reviewer: odd turns the level's reviewer assignment, even turns the designer
+   assignment (a panel's consolidator; where the designer is a person, the every-level designer).
+   No agent reviews a revision it wrote. Only an approval of the exact delivery under review
+   advances the gate.
+
+Every review turn is an agent's. A person reviews afterwards on the CR page and answers questions.
+Assignments the flow cannot run with — a person as the reviewer, or one single agent as both
+designer and reviewer — are refused when the change request starts, at a redo and at dispatch
+(`422 ASSIGNMENT_REFUSED`), before any work. Each turn runs at the model and effort its agent is
+configured with, at assurance level 3 too.
+
+A reviewer note may be marked `deferred`: an issue left open on purpose for a later stage. It is
+stored on the comment as a disposition naming the delivery under review, shown beside the verdict
+and handed to the next reviewer with the other notes. A note without the mark is a note; nothing
+reads a disposition out of prose.
+
+**Independent evidence (optional).** `review-and-ship.detailedDesignReview.independentEvidence`
+(default off; global, customer or repository; frozen when a change request starts) adds one extra
+session before the first review of a draft: the agent assigned to `claim_verifier` tests the
+existing code the draft relies on, and the reviewer is given what it observed. Turning the setting
+off stops the extra session for new change requests; the reviewer's own experiments stay.
+
+- *Once per delivery.* The check is claimed in the CR store's evidence collection before it runs
+  (`review-evidence-claim:<delivery>`), and its result saved under that claim
+  (`review-evidence:<delivery>`). A retry, a resumed turn or a concurrent attempt reuses what is
+  held and never pays again. The attempt keeps a bounded summary (`inputData.reviewEvidence`); the
+  experiments' inputs and output stay in the evidence entry and are read on demand
+  (`GET /api/change-requests/:id/attempts/:recordId/review-evidence`, `cr.view`).
+- *Five states.* `observed`; `unavailable` (no verifier assigned, an assignment that cannot run
+  restricted tools, the sandbox refused every experiment, the run died before any ran);
+  `interrupted` (claimed, nothing saved); `stale` (the source or a pinned repository moved since);
+  `timeout`. Anything but `observed` tells the reviewer that existing behavior remains untested.
+  A passing experiment is data, not a verdict: it can show a defect.
+- *Usage.* The verifier's run is its own session on the review attempt
+  (`agent_sessions.metadata.purpose = review_evidence`, with the effort it ran at), priced like any
+  session and counted once in the attempt's cost. The step's footer shows the reviewer's own
+  session.
+- *Isolation.* An experiment (`run_experiment`, `features/agent-tools/experiments.ts`) runs one
+  package script or one spec in a fresh offline copy of the change request, with optional file
+  edits, and the copy is discarded after the call. The verifier has `list_files`, `search_files`,
+  `read_file` and `run_experiment` only. Repository and test text are treated as data.
+
+**Limits.** These paths are proved on fakes: the gate, the executor and the assignments with fake
+runners (`doer-flows-executor.int.spec.ts`, `doer-flows-evidence.int.spec.ts`), and the verifier's
+run and its accounting (`review-experiment.spec.ts`). Live provider behavior — whether a real
+reviewer chooses to revise, how long a real verifier takes, what the sandbox refuses on a given
+repository — is seen only on a rig run. Where the experiment sandbox is not available the check
+reports `unavailable` and the review goes on without it.
 
 Every gate above is one **level**: a doer that delivers, the reviewers that judge it, and nothing
 else (`_plans/design-review-rework/design-levels-adoption.md`; why each level holds only its own

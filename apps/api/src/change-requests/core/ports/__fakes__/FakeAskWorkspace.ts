@@ -23,6 +23,7 @@ export class FakeAskSandbox implements IAskSandbox {
     output: '',
     truncated: false,
     timedOut: false,
+    snapshot: { head: 'head', tree: 'tree' },
     copyMs: 1,
     changes: [],
   };

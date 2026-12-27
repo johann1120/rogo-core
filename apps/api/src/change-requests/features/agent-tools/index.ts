@@ -11,6 +11,7 @@ import {
   runCheckTool,
 } from './checks.js';
 import { editFilesTool, formatFilesTool, restoreFileTool } from './edits.js';
+import { runExperimentTool } from './experiments.js';
 import { mergeRunTools } from './merge.js';
 import { classifyDoneMeansTool, performerOfTool } from './planning.js';
 import { crRecordTool, phaseStepsTool } from './record.js';
@@ -26,6 +27,7 @@ import { specFilesTool, verificationFactsTool } from './verification.js';
 
 export const changeRequestRunTools: readonly RunToolEntry<CrRunFacts>[] = [
   runCheckTool,
+  runExperimentTool,
   checkStatusTool,
   checkResultsTool,
   checkEnvironmentTool,

@@ -2,7 +2,7 @@
 // gets one audit; a second seal and a concurrent call change nothing; a crash after the analysis
 // or during the write leaves a claim the sweeper finishes, reusing the analysis; the sweeper
 // audits a record whose event was lost; a thrown check counts as a failure; a missing outcome
-// makes an incomplete audit. The real Run Analysis Service runs the current set, `audit@14` (CR-17 and the review-cycle checks, plus each design's size), over
+// makes an incomplete audit. The real Run Analysis Service runs the current set, `audit@15` (CR-17 and the review-cycle checks, plus each design's size), over
 // in-memory records. And (CR-17) the sweeper's re-announcement walk repairs a lost announcement,
 // once, under its span.
 
@@ -195,8 +195,8 @@ describe('the Run Audit Service', () => {
     const audit = await store.latestOf(recordId);
     expect(audit).toMatchObject({
       recordId,
-      checkSet: 'audit@14',
-      setVersion: 14,
+      checkSet: 'audit@15',
+      setVersion: 15,
       rebuild: false,
       crNumber: 12,
       customerId: CUSTOMER,
@@ -205,7 +205,7 @@ describe('the Run Audit Service', () => {
       errored: 0,
     });
     expect(audit?.sealedAt).toBeInstanceOf(Date);
-    expect(audit?.checks.map((c) => c.checkId)).toEqual(AUDIT_SETS['audit@14']);
+    expect(audit?.checks.map((c) => c.checkId)).toEqual(AUDIT_SETS['audit@15']);
     expect(audit?.checks.find((c) => c.checkId === 'steps.failed@1')).toMatchObject({
       status: 'fail',
       severity: 'advisory',
@@ -280,8 +280,8 @@ describe('the Run Audit Service', () => {
     const second = await aRecord();
     const sweeper = sweeperOf(serviceOf());
     expect(await sweeper.tick()).toMatchObject({ audited: 2, failed: 0 });
-    expect(await store.doneOf([first, second], 14)).toEqual(new Set([first, second]));
-    expect(await store.sweptUntil(14)).not.toBeNull();
+    expect(await store.doneOf([first, second], 15)).toEqual(new Set([first, second]));
+    expect(await store.sweptUntil(15)).not.toBeNull();
     expect(await sweeper.tick()).toMatchObject({ audited: 0 });
   });
 
@@ -290,7 +290,7 @@ describe('the Run Audit Service', () => {
     const sweeper = sweeperOf(serviceOf(), 2);
     expect(await sweeper.tick()).toMatchObject({ audited: 2 });
     expect(await sweeper.tick()).toMatchObject({ audited: 1 });
-    expect((await store.doneOf(ids, 14)).size).toBe(3);
+    expect((await store.doneOf(ids, 15)).size).toBe(3);
   });
 
   it('one sweeper pass at a time', async () => {
@@ -312,7 +312,7 @@ describe('the Run Audit Service', () => {
           : check,
       );
     }
-    registry.defineSet('audit@14', AUDIT_SETS['audit@14'] ?? []);
+    registry.defineSet('audit@15', AUDIT_SETS['audit@15'] ?? []);
     const recordId = await aRecord();
     const audit = await serviceOf({ checks: analysisWith(registry) }).auditRecord(recordId);
     expect(audit?.checks.find((c) => c.checkId === 'documents.unanswered@1')).toMatchObject({
@@ -379,7 +379,7 @@ describe('the Run Audit Service', () => {
       data: {
         recordId,
         auditId: audit?.id,
-        checkSet: 'audit@14',
+        checkSet: 'audit@15',
         blockingFailed: audit?.blockingFailed,
         advisoryFailed: audit?.advisoryFailed,
         complete: true,

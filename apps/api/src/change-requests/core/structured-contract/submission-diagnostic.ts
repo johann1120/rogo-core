@@ -294,6 +294,7 @@ export type DraftClaimsAnswer =
 export function draftClaimsCheckOf(
   worktreeRoot: string,
   gateContext: unknown,
+  changeRequestId?: string,
 ): (claims: unknown) => Promise<DraftClaimsAnswer> {
   return async (claims) => {
     const parsed = zod.array(claimSchema).max(200).safeParse(claims);
@@ -302,7 +303,7 @@ export function draftClaimsCheckOf(
     return {
       kind: 'checked',
       claims: await checkDraftClaims(parsed.data, {
-        reader: createSubmitReader(worktreeRoot).budget(MAX_CLAIM_FILES),
+        reader: createSubmitReader(worktreeRoot, {}, changeRequestId).budget(MAX_CLAIM_FILES),
         areaIndex: () =>
           compileAreaIndex(worktreeRoot).catch((error: unknown) => {
             // The area claims are not checked (`fact_unknown`), as at the submit.

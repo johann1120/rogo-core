@@ -3,11 +3,15 @@
 import type { CrHotfixInput, CrRunCheckInput } from '@rogo/api-schemas';
 
 export interface AskSandboxRequest extends CrRunCheckInput {
+  readonly screenshot?: boolean;
+  readonly runPretest?: boolean;
   readonly jobId: string;
   readonly repositoryId: string;
   readonly conversationId: string;
 }
 export interface AskSandboxResult {
+  readonly snapshot?: { readonly head: string; readonly tree: string };
+  readonly screenshotPng?: string;
   readonly exitCode: number;
   readonly output: string;
   readonly truncated: boolean;
@@ -119,6 +123,7 @@ export interface AskSandboxProcessResult {
   readonly timedOut: boolean;
 }
 export interface IAskSandboxRuntime {
+  readonly inlineDependencies?: boolean;
   image(): Promise<string>;
   execute(
     input: AskSandboxContainer,

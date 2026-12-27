@@ -1,0 +1,55 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the fixture level through a two-cycle gate > keeps the original doer-review-and-do dispatch sequence for a single correction 1`] = `
+[
+  [
+    "fixture_review_l2",
+    1,
+    "review",
+    "fixture_review_l2",
+    undefined,
+  ],
+  [
+    "fixture_doer",
+    2,
+    "publish",
+    "fixture_review_l2",
+    undefined,
+  ],
+  [
+    "fixture_review_l2",
+    2,
+    "review",
+    "fixture_doer",
+    undefined,
+  ],
+]
+`;
+
+exports[`the fixture level through a two-cycle gate > keeps the original doer-reviewer dispatch sequence for a single correction 1`] = `
+[
+  [
+    "fixture_review_l2",
+    1,
+    undefined,
+    undefined,
+    undefined,
+  ],
+  [
+    "fixture_doer",
+    2,
+    undefined,
+    undefined,
+    [
+      "fixture.trace#c1",
+    ],
+  ],
+  [
+    "fixture_review_l2",
+    2,
+    undefined,
+    undefined,
+    undefined,
+  ],
+]
+`;

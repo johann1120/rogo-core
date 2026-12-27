@@ -35,6 +35,7 @@ import { crPlanFileRel, getDeliverableSpec } from '../../../core/deliverables/in
 import type { DefinitionSnapshot } from '../../../core/domain/definition-snapshot.js';
 import type { SeatKind } from '../../../core/domain/run-history.js';
 import {
+  type ActivitySessionStats,
   type ActivityTraceSummary,
   type CrSnapshot,
   followUpChecksFromMetadata,
@@ -51,6 +52,8 @@ import {
   runTreeOf,
   type SessionSubscriptionLine,
   type SnapshotActivityRecord,
+  sessionEffortOf,
+  snapshotCommentOf,
   stepSession,
   submitRejectionsFromColumn,
   subscriptionLineFromMetadata,
@@ -64,6 +67,7 @@ import {
   recordCostsOf,
   requestsBySession,
 } from '../../../core/domain/snapshot-cost.js';
+import { reviewTurnField } from '../../../core/domain/snapshot-review-turn.js';
 import type {
   ScopeContext,
   WorkflowDefinitionRow,
@@ -230,6 +234,21 @@ export class PrismaCrSnapshotService implements ICrSnapshotService {
       // The latest session carries the model/tokens/cost the panel footer shows.
       // A failed-over attempt's row is filed after it, so not simply the last.
       const latestSession = stepSession(r.agentSessions);
+      const statsOf = (session: (typeof r.agentSessions)[number]): ActivitySessionStats => ({
+        model: session.model,
+        tokensInput: session.tokensInput,
+        tokensOutput: session.tokensOutput,
+        // NULL stays NULL. `Number(null)` is 0, which would report
+        // an unpriced run as a free one.
+        apiCostUsd: session.apiCostUsd === null ? null : Number(session.apiCostUsd),
+        ...footerStatsOf(
+          costSessionOfRow(session),
+          requestsOfSession.get(session.id) ?? [],
+          isOpenRecordStatus(r.status),
+        ),
+        followUpChecks: followUpChecksFromMetadata(session.metadata),
+        ...subscriptionOf(session.metadata),
+      });
       return {
         id: r.id,
         changeRequestId: r.changeRequestId,
@@ -260,33 +279,29 @@ export class PrismaCrSnapshotService implements ICrSnapshotService {
         completedAt: r.completedAt,
         createdAt: r.createdAt,
         updatedAt: r.updatedAt,
-        comments: commentsOfAttempt(stored?.view.comments, r.id).map((c) => ({
-          id: c.id,
-          authorType: c.authorType,
-          authorId: c.authorId,
-          commentText: c.commentText,
-          isResolved: c.isResolved,
-          createdAt: new Date(c.createdAt),
-        })),
-        session:
-          latestSession === undefined
-            ? null
-            : {
-                model: latestSession.model,
-                tokensInput: latestSession.tokensInput,
-                tokensOutput: latestSession.tokensOutput,
-                // NULL stays NULL. `Number(null)` is 0, which would report
-                // an unpriced run as a free one.
-                apiCostUsd:
-                  latestSession.apiCostUsd === null ? null : Number(latestSession.apiCostUsd),
-                ...footerStatsOf(
-                  costSessionOfRow(latestSession),
-                  requestsOfSession.get(latestSession.id) ?? [],
-                  isOpenRecordStatus(r.status),
-                ),
-                followUpChecks: followUpChecksFromMetadata(latestSession.metadata),
-                ...subscriptionOf(latestSession.metadata),
-              },
+        comments: commentsOfAttempt(stored?.view.comments, r.id).map((c) => snapshotCommentOf(c)),
+        session: latestSession === undefined ? null : statsOf(latestSession),
+        ...reviewTurnField(
+          {
+            status: r.status,
+            inputData: (r.inputData ?? null) as Record<string, unknown> | null,
+            outputData: (r.outputData ?? null) as Record<string, unknown> | null,
+          },
+          (id) => {
+            const row = r.agentSessions.find((s) => s.id === id);
+            return row === undefined
+              ? null
+              : {
+                  ...statsOf(row),
+                  agentId: row.agentId,
+                  harness: row.harness,
+                  effort: sessionEffortOf(row.metadata),
+                  status: row.status,
+                  durationMs:
+                    row.endedAt === null ? null : row.endedAt.getTime() - row.startedAt.getTime(),
+                };
+          },
+        ),
         transcript: transcriptFromMetadata(latestSession?.metadata),
         traceSummary: traceByActivity.get(r.id) ?? null,
       };

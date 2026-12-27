@@ -140,3 +140,14 @@ export const VERIFICATION_BASE_RUN_CONCURRENCY = defineSetting({
   scopes: ['global'],
   effect: 'live',
 });
+
+export const DETAILED_DESIGN_REVIEW_EVIDENCE = defineSetting({
+  key: 'review-and-ship.detailedDesignReview.independentEvidence',
+  owner: 'review-and-ship',
+  kind: 'boolean',
+  description:
+    'Independent evidence for the detailed design review. On: before the first review of a draft, the agent assigned to claim verification runs one extra session that tests the existing code the draft relies on, and the reviewer is given what it observed. That session is paid usage on top of the review. Off (the default): no extra session starts; the reviewer can still run its own experiments. Frozen when a change request starts, so a change applies to new change requests.',
+  default: false,
+  scopes: ['global', 'customer', 'repository'],
+  effect: 'change_request',
+});

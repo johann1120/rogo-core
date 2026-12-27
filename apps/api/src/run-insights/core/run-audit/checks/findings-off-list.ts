@@ -6,7 +6,7 @@
 // gauge (`run.coverage@1`) counts those.
 
 import type { FindingDraft } from '../../run-analysis/domain/finding.js';
-import { type AuditCheck, findingOf, resultOf } from './audit-check.js';
+import { deliveryChecks, findingOf, resultOf } from './audit-check.js';
 import { obligationLedger } from './obligation-ledger.js';
 import {
   attestedLedgersOf,
@@ -14,15 +14,19 @@ import {
   obligationAttestationsOf,
   reviewFindingsOf,
 } from './obligation-reads.js';
-import { attemptEvidence } from './reads.js';
+import { attemptEvidence, textOf } from './reads.js';
 
-export const findingsOffList: AuditCheck = {
-  id: 'findings.off_list@1',
+export const [findingsOffList, findingsOffListExact] = deliveryChecks({
+  legacy: 'findings.off_list@1',
+  current: 'findings.off_list@2',
   title: 'Every blocking review finding names an obligation the review disputed',
   severity: 'blocking',
-  run(view) {
-    const judged = obligationLedger(view).reviewers.filter(
-      (run) => attestedLedgersOf(run.last).size > 0 && !byPerson(run.last),
+  run(view, exact) {
+    const judged = obligationLedger(view, exact).reviewers.filter(
+      (run) =>
+        attestedLedgersOf(run.last).size > 0 &&
+        !byPerson(run.last) &&
+        !(exact && textOf(run.last.inputData, 'doerFlow') === 'doer-review-and-do'),
     );
     const findings: FindingDraft[] = judged.flatMap((run) => {
       const disputed = new Set(
@@ -51,4 +55,4 @@ export const findingsOffList: AuditCheck = {
     });
     return resultOf(judged.length > 0, findings, { reviewers: judged.length });
   },
-};
+});

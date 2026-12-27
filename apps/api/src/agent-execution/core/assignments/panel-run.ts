@@ -12,6 +12,9 @@ import { isRecord } from '@rogo/api-schemas/primitives';
 
 import { needsMergeableBase } from '../../../change-requests/core/activities/activity-types.js';
 import { activityStepId, resolveStepId } from '../../../change-requests/core/deliverables/index.js';
+import type { FlowTurn } from '../../../change-requests/core/doer-flows/shared/flow.js';
+import { FlowRefusedError } from '../../../change-requests/core/doer-flows/shared/refused.js';
+import { doerFlowOf } from '../../../change-requests/core/doer-flows/shared/registry.js';
 import {
   memberStepSuffix,
   type PanelExecution,
@@ -25,7 +28,11 @@ import { getLogger } from '../../../logger.js';
 import { NoAgentAssignedError } from '../../../shared/core/domain/errors.js';
 import type { Agent, AssignmentLevel } from '../../../shared/core/domain/types.js';
 import { getAgentService } from '../ports/AgentService.port.js';
-import { resolveAssignmentForChangeRequest } from './resolve-for-change-request.js';
+import { flowSeatsAt } from './flow-seats.js';
+import {
+  resolveAssignmentForChangeRequest,
+  toldAssuranceLevel,
+} from './resolve-for-change-request.js';
 
 export type ConsolidatorExecution = Extract<PanelExecution, { role: 'consolidator' }>;
 
@@ -42,6 +49,8 @@ export async function agentForRun(
   input: ExecuteActivityInput,
   repositoryId: string,
 ): Promise<Agent> {
+  if (input.flowTurn && input.panel)
+    throw new Error('A reviewer correction requires a single headless actor');
   const assigned =
     input.panel === undefined ? await assignedAgentId(input, repositoryId) : undefined;
   const agentId = input.panel?.agentId ?? assigned?.agentId ?? '';
@@ -81,6 +90,7 @@ async function assignedAgentId(
   // Through the one CR-aware resolver, so the told design depth joins the
   // cascade here exactly as it does for the session service and the deep
   // links (harness-session-modes D5).
+  if (input.flowTurn) return flowActor(input, input.flowTurn, repositoryId);
   const resolved = await resolveAssignmentForChangeRequest({
     activityType: input.activityType,
     repositoryId,
@@ -94,6 +104,30 @@ async function assignedAgentId(
     scope: resolved.resolvedFrom,
     assuranceLevel: resolved.assignment.assuranceLevel,
   };
+}
+
+async function flowActor(
+  input: ExecuteActivityInput,
+  turn: FlowTurn,
+  repositoryId: string,
+): Promise<{ agentId: string; scope: string; assuranceLevel: AssignmentLevel | null }> {
+  const flow = doerFlowOf({ name: turn.flow });
+  const gate = { producer: turn.producer, reviewerGroups: [[turn.reviewer]], onExhausted: 'block' };
+  const told = input.parameters?.['assuranceLevel'];
+  const level =
+    told === 1 || told === 2 || told === 3 ? told : await toldAssuranceLevel(input.changeRequestId);
+  const seats = await flowSeatsAt(gate, level, {
+    repositoryId,
+    changeRequestId: input.changeRequestId,
+  });
+  const refusal = flow.refusal(gate, [seats]);
+  const actor = flow.actor(turn.turn, seats);
+  if (refusal !== null || actor === null)
+    throw new FlowRefusedError(
+      input.activityType,
+      refusal ?? 'The flow names no agent for this turn',
+    );
+  return { agentId: actor.agentId, scope: 'flow', assuranceLevel: level ?? null };
 }
 
 /**

@@ -17,9 +17,7 @@
 
 import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
-
 import { normalizeRepoPath } from '@rogo/api-schemas/primitives';
-
 import {
   listRepoFiles,
   MAX_LISTED_FILES,
@@ -27,6 +25,7 @@ import {
 import { getLogger } from '../../../logger.js';
 import { isAbsence } from '../../../shared/core/domain/absent-on.js';
 import { isInsideRoot } from '../../../shared/core/domain/fs-paths.js';
+import { pinnedReadFor } from '../scope/review-repositories.js';
 
 // Big enough for any hand-written source file; a file past it is generated or
 // vendored, and a claim about one is the reviewer's to check.
@@ -122,7 +121,9 @@ export interface SubmitReader {
 export function createSubmitReader(
   worktreeRoot: string,
   limits: WorktreeReadLimits = {},
+  changeRequestId?: string,
 ): SubmitReader {
+  const pinned = changeRequestId && pinnedReadFor(changeRequestId);
   const maxBytes = limits.maxBytes ?? MAX_CITED_FILE_BYTES;
   // Every file a reader of this submit opened, by normalised path — never a cap's refusal, which is
   // the refusing reader's own.
@@ -136,6 +137,24 @@ export function createSubmitReader(
       return null;
     });
     return root;
+  };
+  const readPath = async (relPath: string): Promise<WorktreeFileRead> => {
+    if (!pinned || !relPath.startsWith('_repositories/') || !isPlainRelative(relPath)) {
+      const resolvedRoot = await rootOf();
+      return resolvedRoot === null
+        ? { path: relPath, content: null, notChecked: 'unreadable' }
+        : readOne(resolvedRoot, relPath, maxBytes);
+    }
+    try {
+      const content = await pinned(relPath);
+      if (content === null) return { path: relPath, content: null, notChecked: 'absent' };
+      if (Buffer.byteLength(content) > maxBytes)
+        return { path: relPath, content: null, notChecked: 'oversized' };
+      return { path: relPath, content };
+    } catch (error) {
+      getLogger().warn({ err: error, relPath }, 'submit_gate.pinned_read_failed');
+      return { path: relPath, content: null, notChecked: 'unreadable' };
+    }
   };
   const readerOf = (maxFiles: number): SubmitReader => {
     // What this reader was asked for, in order, its cap's refusals included.
@@ -159,11 +178,7 @@ export function createSubmitReader(
             read = { path: relPath, content: null, notChecked: 'over_file_cap' };
           } else {
             count += 1;
-            const resolvedRoot = await rootOf();
-            read =
-              resolvedRoot === null
-                ? { path: relPath, content: null, notChecked: 'unreadable' }
-                : await readOne(resolvedRoot, relPath, maxBytes);
+            read = await readPath(relPath);
             opened.set(relPath, read);
           }
           done.set(relPath, read);

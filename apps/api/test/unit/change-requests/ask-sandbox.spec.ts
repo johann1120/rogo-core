@@ -48,7 +48,7 @@ function lease() {
   };
 }
 
-async function fixture() {
+async function fixture(tree = 'tree') {
   const live = path.join(scratch, 'live');
   const copy = path.join(scratch, 'copy');
   const objects = path.join(scratch, 'objects');
@@ -74,7 +74,7 @@ async function fixture() {
     openLookOnlyCopy: () =>
       Promise.resolve({
         path: copy,
-        start: { head: 'head', tree: 'tree', index: 'index' },
+        start: { head: 'head', tree, index: 'index' },
         refs: 'refs',
       }),
     resolveWorktreePath: () => Promise.resolve(live),
@@ -95,6 +95,51 @@ async function fixture() {
 }
 
 describe('confined Ask workspace preparation', () => {
+  it.each([
+    'clean-tree',
+    'local-tree',
+  ])('reports the original %s at the same HEAD before disposable edits', async (tree) => {
+    const f = await fixture(tree);
+    const result = await f.service.run({
+      ...REQUEST,
+      edits: [{ path: 'check.js', content: 'candidate' }],
+    });
+    expect(result.snapshot).toEqual({ head: 'head', tree });
+    expect(f.git.removeLookOnlyCopy).toHaveBeenCalledOnce();
+  });
+
+  it('uses the configured pretest for a reviewer spec and preserves dependency symlinks', async () => {
+    const f = await fixture();
+    await writeFile(
+      path.join(f.copy, 'package.json'),
+      JSON.stringify({ scripts: { pretest: 'npm run build' }, devDependencies: { vitest: '*' } }),
+    );
+    await symlink('dependency.js', path.join(f.live, 'node_modules', 'linked.js'));
+    await f.service.run({
+      repositoryId: 'repo',
+      changeRequestId: 'cr',
+      conversationId: 'conv',
+      jobId: 'job',
+      timeoutMs: 1000,
+      specPath: 'probe.test.ts',
+      runPretest: true,
+      edits: [{ path: 'probe.test.ts', content: 'test' }],
+    });
+    expect(f.runtime.execute.mock.calls[0]?.[0].command).toEqual([
+      '/bin/sh',
+      '-ec',
+      'npm run pretest && exec "$@"',
+      '--',
+      '/work/node_modules/.bin/vitest',
+      'run',
+      'probe.test.ts',
+    ]);
+    const modules = path.join(f.copy, '.git', 'rogo-ask-dependencies', 'node_modules');
+    expect(await realpath(path.join(modules, 'linked.js'))).toBe(
+      await realpath(path.join(modules, 'dependency.js')),
+    );
+  });
+
   it('tries candidate edits only in the copy, privately prepares read-only dependencies and releases after cleanup', async () => {
     const f = await fixture();
     const output = await f.service.run({
@@ -248,4 +293,21 @@ describe("a hotfix's formatting in the sandbox (model-step-tools 7.2)", () => {
     ).rejects.toThrow();
     expect(runtime.execute).not.toHaveBeenCalled();
   });
+});
+
+it('returns a requested screenshot only from a regular PNG inside the disposable copy', async () => {
+  const f = await fixture();
+  const image = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIW2P4//8/AwAI/AL+KDvHuAAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  await writeFile(path.join(f.copy, 'review.png'), image);
+  expect((await f.service.run({ ...REQUEST, screenshot: true })).screenshotPng).toEqual(
+    image.toString('base64'),
+  );
+});
+it('never follows a screenshot link out of the disposable copy', async () => {
+  const f = await fixture();
+  await symlink(path.join(f.live, 'check.js'), path.join(f.copy, 'review.png'));
+  await expect(f.service.run({ ...REQUEST, screenshot: true })).rejects.toThrow('regular PNG');
 });

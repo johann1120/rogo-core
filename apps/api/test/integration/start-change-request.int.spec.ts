@@ -20,6 +20,7 @@ import { getRunHistory } from '../../src/change-requests/core/ports/RunHistory.p
 import { getScopeContextResolver } from '../../src/change-requests/core/ports/ScopeContextResolver.port.js';
 import { frozenValue } from '../../src/platform/core/domain/settings/frozen.js';
 import { MAX_DOES_ENTRIES } from '../../src/platform/core/domain/settings/planning.js';
+import { DETAILED_DESIGN_REVIEW_EVIDENCE } from '../../src/platform/core/domain/settings/review-and-ship.js';
 import { ReadinessGuardedWorkflowEngine } from '../../src/platform/core/health/ReadinessGuardedWorkflowEngine.js';
 import { invalidateSystemStatus } from '../../src/platform/core/health/report.js';
 import {
@@ -577,6 +578,58 @@ describe('POST /api/change-requests/:id/start', () => {
     expect(await harness.settings.get(MAX_DOES_ENTRIES, repository)).toBe(7);
     expect(frozenValue(await harness.frozenSettings.read(id), MAX_DOES_ENTRIES)).toBe(5);
     expect(recordedInput(harness, id).settings?.[MAX_DOES_ENTRIES.key]).toBe(5);
+  });
+
+  function detailedDesignFlow(id: string) {
+    const gates = recordedInput(harness, id).definition.steps.flatMap((step) =>
+      step.kind === 'gate_cycle' ? [step.config] : [],
+    );
+    expect(gates.filter((gate) => gate.doerFlow).map((gate) => gate.levelId)).toEqual([
+      'detailed_design',
+    ]);
+    return gates.find((gate) => gate.levelId === 'detailed_design')?.doerFlow;
+  }
+
+  it('starts detailed design on review and fix with the evidence switch it froze; a later change reaches only new starts', async () => {
+    await harness.settings.override(DETAILED_DESIGN_REVIEW_EVIDENCE, true, repository);
+    const first = await createCr(harness, 'Evidence on');
+    expect(
+      (await request(harness.app).post(`/api/change-requests/${first}/start`).set(auth)).status,
+    ).toBe(202);
+    expect(detailedDesignFlow(first)).toEqual({ name: 'doer-review-and-do', evidence: true });
+
+    await harness.settings.override(DETAILED_DESIGN_REVIEW_EVIDENCE, false, repository);
+    expect(detailedDesignFlow(first)).toEqual({ name: 'doer-review-and-do', evidence: true });
+    expect(
+      frozenValue(await harness.frozenSettings.read(first), DETAILED_DESIGN_REVIEW_EVIDENCE),
+    ).toBe(true);
+
+    const second = await createCr(harness, 'Evidence off');
+    expect(
+      (await request(harness.app).post(`/api/change-requests/${second}/start`).set(auth)).status,
+    ).toBe(202);
+    expect(detailedDesignFlow(second)).toEqual({ name: 'doer-review-and-do' });
+  });
+
+  it('refuses a start whose reviewer is a person, starting nothing, and starts once an agent reviews', async () => {
+    const hosted = '00000000-0000-4000-8000-000000000030';
+    const row = [...harness.store.activityAgents.values()].find(
+      (assignment) => assignment.activityType === 'detailed_design_review_l2',
+    );
+    if (row === undefined) throw new Error('the harness seeds every activity');
+    harness.store.activityAgents.set(row.id, { ...row, agentId: hosted });
+    const id = await createCr(harness, 'A person reviews');
+    const refused = await request(harness.app).post(`/api/change-requests/${id}/start`).set(auth);
+    expect(refused.status).toBe(422);
+    expect(refused.body.error.code).toBe('ASSIGNMENT_REFUSED');
+    expect(branchOf(id).cr.startedBy).toBeNull();
+    expect(JSON.stringify(refused.body)).toContain('Review and fix needs an agent as its reviewer');
+    expect(harness.store.startedWorkflows.size).toBe(0);
+
+    harness.store.activityAgents.set(row.id, row);
+    const started = await request(harness.app).post(`/api/change-requests/${id}/start`).set(auth);
+    expect(started.status, JSON.stringify(started.body)).toBe(202);
+    expect(detailedDesignFlow(id)).toEqual({ name: 'doer-review-and-do' });
   });
 
   it('a start retried after its settings were kept keeps the first values', async () => {

@@ -1,4 +1,8 @@
-import type { FindingHistoryRow } from '@rogo/api-schemas';
+import type {
+  CrViewStepComment,
+  FindingHistoryRow,
+  StepCommentDisposition,
+} from '@rogo/api-schemas';
 // CR detail read model. Assembled by ICrSnapshotService for the UI's
 // first paint; live updates after that flow through the event reducer
 // against the same shape.
@@ -29,6 +33,7 @@ import type { ActivityRecordRow } from './activity-record.js';
 import { type LegacyReviewThread, legacyReviewThreadsOf } from './legacy-review-threads.js';
 import type { ParkedGateView } from './park.js';
 import { type PhaseCloserBlock, readPhaseCloserBlock } from './phase-closer-block.js';
+import type { ReviewEvidenceSummary } from './review-evidence.js';
 import type {
   CrRun,
   PlacedRecord,
@@ -65,6 +70,19 @@ export interface ActivityCommentRow {
   commentText: string;
   isResolved: boolean;
   createdAt: Date;
+  disposition?: StepCommentDisposition;
+}
+
+export function snapshotCommentOf(comment: CrViewStepComment): ActivityCommentRow {
+  return {
+    id: comment.id,
+    authorType: comment.authorType,
+    authorId: comment.authorId,
+    commentText: comment.commentText,
+    isResolved: comment.isResolved,
+    createdAt: new Date(comment.createdAt),
+    ...(comment.disposition !== undefined && { disposition: comment.disposition }),
+  };
 }
 
 // The agent-run accounting for one activity record (agent_sessions): which
@@ -155,6 +173,32 @@ export interface SnapshotActivityRecord extends ActivityRecordRow {
   // the producer was sent back with. `[]` when it approved; null when the record is no structured
   // review (a doer, a prose or report step, no payload).
   reviewAsks: ReviewAsk[] | null;
+  reviewTurn?: SnapshotReviewTurn;
+}
+
+export type ReviewTurnOutcome = 'approved' | 'revised' | 'sent_back';
+
+export interface ReviewEvidenceSession extends ActivitySessionStats {
+  agentId: string;
+  harness: string | null;
+  effort: string | null;
+  status: string;
+  durationMs: number | null;
+}
+
+export interface SnapshotReviewEvidence extends ReviewEvidenceSummary {
+  session: ReviewEvidenceSession | null;
+}
+
+export interface SnapshotReviewTurn {
+  flow: string;
+  turn: number;
+  role: 'review' | 'publish';
+  producer: string;
+  reviewer: string;
+  outcome: ReviewTurnOutcome | null;
+  revisionOf: string | null;
+  evidence: SnapshotReviewEvidence | null;
 }
 
 /** A record's `reviewThreads` field: its well-formed legacy threads, or nothing when it has none. */
@@ -199,7 +243,20 @@ export function isFailedOverAttempt(metadata: unknown): boolean {
 export function stepSession<T extends { metadata: unknown }>(
   sessions: readonly T[],
 ): T | undefined {
-  return sessions.findLast((s) => !isFailedOverAttempt(s.metadata)) ?? sessions.at(-1);
+  const own = sessions.filter((s) => sessionPurposeOf(s.metadata) === null);
+  return own.findLast((s) => !isFailedOverAttempt(s.metadata)) ?? own.at(-1);
+}
+
+export function sessionEffortOf(metadata: unknown): string | null {
+  if (metadata === null || typeof metadata !== 'object') return null;
+  const effort = (metadata as Record<string, unknown>)['effort'];
+  return typeof effort === 'string' && effort !== '' ? effort : null;
+}
+
+export function sessionPurposeOf(metadata: unknown): string | null {
+  if (metadata === null || typeof metadata !== 'object') return null;
+  const purpose = (metadata as Record<string, unknown>)['purpose'];
+  return typeof purpose === 'string' && purpose !== '' ? purpose : null;
 }
 
 // The run record under `subscription` (D11), as the Execution line reads it.

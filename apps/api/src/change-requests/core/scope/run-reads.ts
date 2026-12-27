@@ -54,6 +54,7 @@ import { verificationFactsOf } from '../verification/verification-facts.js';
 import { changeBaseOf } from './change-tree-facts.js';
 import { crChangesOf, runningPhaseStart, type ScopeFacts, scopeRangeOf } from './cr-changes.js';
 import { changeFileOf, phaseChangesOf, seamsOf } from './phase-changes-read.js';
+import { reviewFilesOf } from './review-repositories.js';
 import type { RunReads, RunReadsFactory, RunReadsInput } from './run-reads-port.js';
 import { type EditPolicy, editFiles, restoreFile } from './worktree-edits.js';
 
@@ -133,6 +134,7 @@ function runReadsOf(input: RunReadsInput): RunReads {
   });
   return {
     git: reads,
+    reviewFiles: (working) => reviewFilesOf(crOf, working),
     resolveScope: (scope) => scopeRangeOf(scope, scopes),
     changes: async (scope) =>
       await crChangesOf(scope, { git: reads, scopes, provenance: await provenance() }),

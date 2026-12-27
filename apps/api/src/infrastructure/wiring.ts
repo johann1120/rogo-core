@@ -513,6 +513,7 @@ import {
   CrStoreRunHistory,
 } from '../change-requests/core/run-history/cr-store-runs.js';
 import { registerCrRunTools, runToolsPorts } from '../change-requests/core/run-tools/registry.js';
+import { registerReviewPins } from '../change-requests/core/scope/review-repositories.js';
 import { requireCrInput } from '../change-requests/core/state/control-inputs.js';
 import { CrStoreControlInputs } from '../change-requests/core/state/cr-store-control-inputs.js';
 import { CrStoreEvidence } from '../change-requests/core/state/cr-store-evidence.js';
@@ -2683,6 +2684,18 @@ export async function wireSharedPorts(
       log.warn(fields, message);
     }),
   );
+  registerReviewPins(async (intakeId, cr) => {
+    const store = getIntakeStoreForPlaceEvents();
+    const created = await store.changeRequests(intakeId);
+    if (
+      !created.some(
+        (entry) => entry.changeRequestId === cr.id && entry.repositoryId === cr.repositoryId,
+      )
+    )
+      return {};
+    const intake = await store.get(intakeId);
+    return intake?.pinned ?? {};
+  });
   log.info('infrastructure.redis.wired');
 
   // Agent system (Phase 4). Tracker + gatherer + resolver + factory feed
@@ -3001,6 +3014,7 @@ export async function wireSharedPorts(
           (cr, agentId, activityType) => exportReplayParents(prisma, cr, agentId, activityType),
           captureWorkspace,
         ),
+        claimVerifierAgent,
       ),
     ),
   );

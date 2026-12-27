@@ -39,7 +39,7 @@
 
 import type { CheckRow } from '../../run-analysis/checks/rule-check.js';
 import type { FindingDraft } from '../../run-analysis/domain/finding.js';
-import { type AuditCheck, findingOf, resultOf } from './audit-check.js';
+import { deliveryChecks, findingOf, resultOf } from './audit-check.js';
 import {
   type LandedAttestation,
   type ObligationEntry,
@@ -265,12 +265,13 @@ function findingFor(claim: Claim): FindingDraft {
   });
 }
 
-export const doerClaims: AuditCheck = {
-  id: 'doer.claims@1',
+export const [doerClaims, doerClaimsExact] = deliveryChecks({
+  legacy: 'doer.claims@1',
+  current: 'doer.claims@2',
   title: "What backed each of a doer's claims, and no judge's call left standing on one",
   severity: 'advisory',
-  run(view) {
-    const { producers, entries } = obligationLedger(view);
+  run(view, exact) {
+    const { producers, entries } = obligationLedger(view, exact);
     const judges = new Map(
       producers.map((producer): [string, Judge] => [
         producer.run.activityRecordId,
@@ -326,4 +327,4 @@ export const doerClaims: AuditCheck = {
     );
     return { ...result, rows };
   },
-};
+});

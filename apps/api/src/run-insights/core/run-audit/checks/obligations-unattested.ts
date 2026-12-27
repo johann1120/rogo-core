@@ -37,7 +37,8 @@ function titleOf(entry: ObligationEntry): string {
 // left out.
 function unattestedResult(ledger: ObligationLedger, carried: ReadonlySet<string>) {
   const reviewed = ledger.entries.filter(
-    (entry) => entry.producer.reviewers.length > 0 && isOwed(entry.obligation),
+    (entry) =>
+      entry.producer.reviewers.length > 0 && (entry.proof?.reviewOwed ?? isOwed(entry.obligation)),
   );
   const seen = new Set<string>();
   const findings: FindingDraft[] = reviewed.flatMap((entry) => {
@@ -99,5 +100,14 @@ export const obligationsUnattestedCarried: AuditCheck = {
   run(view) {
     const ledger = obligationLedger(view);
     return unattestedResult(ledger, carriedConfirmsLanded(view, ledger));
+  },
+};
+
+export const obligationsUnattestedExact: AuditCheck = {
+  id: 'obligations.unattested@3',
+  title: 'Each reviewed delivery has its required assessments or carried confirmations',
+  severity: 'blocking',
+  run(view) {
+    return unattestedResult(obligationLedger(view, true), new Set());
   },
 };

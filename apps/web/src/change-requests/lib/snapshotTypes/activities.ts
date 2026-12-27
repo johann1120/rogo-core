@@ -11,6 +11,52 @@ export interface ActivityCommentRow {
   commentText: string;
   isResolved: boolean;
   createdAt: string;
+  disposition?: CommentDisposition;
+}
+
+export interface CommentDisposition {
+  kind: 'deferred';
+  deliveryId: string;
+}
+
+export type ReviewTurnOutcome = 'approved' | 'revised' | 'sent_back';
+
+export type ReviewEvidenceState = 'observed' | 'unavailable' | 'interrupted' | 'stale' | 'timeout';
+
+export interface ReviewEvidenceSource {
+  head: string;
+  tree: string;
+  pins: Record<string, string>;
+}
+
+export interface ReviewEvidenceSession extends ActivitySessionStats {
+  agentId: string;
+  harness: string | null;
+  effort: string | null;
+  status: string;
+  durationMs: number | null;
+}
+
+export interface ReviewTurnEvidence {
+  state: ReviewEvidenceState;
+  deliveryId: string;
+  source: ReviewEvidenceSource | null;
+  evidenceId: string | null;
+  agentSessionId: string | null;
+  experiments: number;
+  summary: string;
+  session: ReviewEvidenceSession | null;
+}
+
+export interface ReviewTurn {
+  flow: string;
+  turn: number;
+  role: 'review' | 'publish';
+  producer: string;
+  reviewer: string;
+  outcome: ReviewTurnOutcome | null;
+  revisionOf: string | null;
+  evidence: ReviewTurnEvidence | null;
 }
 
 export interface ActivitySessionStats {
@@ -115,6 +161,7 @@ export interface ActivityRecordRow {
   // the producer was sent back with (the api's `recordReviewAsks`). `[]` when it approved; null
   // when it is no structured review. Snapshot only: absent on live events and older snapshots.
   reviewAsks?: ReviewAsk[] | null;
+  reviewTurn?: ReviewTurn;
   startedAt: string | null;
   completedAt: string | null;
   // Phase 6 — present from the snapshot's first paint; live events don't carry

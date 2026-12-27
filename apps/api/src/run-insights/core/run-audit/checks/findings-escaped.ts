@@ -20,7 +20,7 @@ import { DESIGN_REVIEW_VERDICT, readReviewerVerdict } from '@rogo/api-schemas';
 import type { RecordView } from '../../run-analysis/checks/record-view.js';
 import type { CheckResult, CheckRow } from '../../run-analysis/checks/rule-check.js';
 import type { FindingDraft } from '../../run-analysis/domain/finding.js';
-import { type AuditCheck, findingOf, resultOf } from './audit-check.js';
+import { type AuditCheck, deliveryChecks, findingOf, resultOf } from './audit-check.js';
 import { type ActivityRun, attemptEvidence, rowsOf, tailOf, textOf } from './reads.js';
 import {
   type Assessment,
@@ -104,12 +104,13 @@ export const findingsEscaped: AuditCheck = {
   },
 };
 
-export const findingsEscapedV2: AuditCheck = {
-  id: 'findings.escaped@2',
+export const [findingsEscapedV2, findingsEscapedExact] = deliveryChecks({
+  legacy: 'findings.escaped@2',
+  current: 'findings.escaped@3',
   title: 'No gate let through a defect a later round or gate found',
   severity: 'advisory',
-  run(view) {
-    const across = escapesAcrossGates(view);
+  run(view, exact) {
+    const across = escapesAcrossGates(view, exact);
     const recorded = recordedEscapesOf(view);
     const counted = new Set(
       across.escapes.map((leak) => leakKey(leak.confirmed.position.gate, leak)),
@@ -156,7 +157,7 @@ export const findingsEscapedV2: AuditCheck = {
       rows,
     };
   },
-};
+});
 
 function leakKey(gate: string, leak: { producer: string; obligationId: string }): string {
   return `${gate}\u0000${leak.producer}\u0000${leak.obligationId}`;
@@ -188,7 +189,10 @@ function escapesOfObligation(
 
 // `findings.escaped@1`'s count — a later gate disputing what an earlier one confirmed — with its
 // per-gate maps, for `@2` to add the recorded escapes to.
-function escapesAcrossGates(view: RecordView): {
+function escapesAcrossGates(
+  view: RecordView,
+  exact = false,
+): {
   result: CheckResult;
   escapes: Escape[];
   escaped: Map<string, number>;
@@ -196,7 +200,7 @@ function escapesAcrossGates(view: RecordView): {
   compared: number;
 } {
   {
-    const obligations = assessedObligationsOf(view, positionsOf(reviewGatesOf(view)));
+    const obligations = assessedObligationsOf(view, positionsOf(reviewGatesOf(view)), exact);
     let compared = 0;
     const escapes: Escape[] = [];
     for (const { producer, obligationId, assessments } of obligations) {

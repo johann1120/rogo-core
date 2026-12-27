@@ -15,19 +15,21 @@
 // confirms it, `not_owed` for a guideline, `unattested` when a review attested this record and
 // none attested the obligation, `not_reviewed` when no review attested the record at all.
 
+import { reviewedDeliveryFor } from '@rogo/api-schemas';
 import { isPanelMember } from '../../../../change-requests/core/domain/activity-panel.js';
 import type { AttemptView, RecordView } from '../../run-analysis/checks/record-view.js';
 import {
   type Answer,
   answersOf,
   answerTo,
+  assessmentRowsOf,
   attestedLedgersOf,
   type DoerList,
   doerListOf,
   isOwed,
   type ListedObligation,
   type ObligationAttestation,
-  obligationAttestationsOf,
+  proofOf,
 } from './obligation-reads.js';
 import {
   type ActivityRun,
@@ -72,6 +74,8 @@ export interface ObligationEntry {
   disputes: number;
   // Disputed somewhere on the chain, and not disputed where it stands.
   resolved: boolean;
+  reopened?: boolean;
+  proof?: ReturnType<typeof proofOf>;
 }
 
 export interface LedgerMismatch {
@@ -118,10 +122,39 @@ export function producerAt(
   return found;
 }
 
-function producersOf(runs: readonly ActivityRun[]): ProducerRecord[] {
+type ProducerLookup = (activityType: string) => ActivityRun | null;
+
+export function producersForReview(
+  runs: readonly ActivityRun[],
+  reviewer: AttemptView,
+  at: number | null,
+  exact: boolean,
+): ProducerLookup {
+  const linked = new Map<string, ActivityRun | null>();
+  function lookup(activityType: string): ActivityRun | null {
+    const ref = exact ? reviewedDeliveryFor(reviewer.inputData, activityType) : undefined;
+    if (ref === undefined) return at === null ? null : producerAt(runs, activityType, at);
+    if (ref === null) return null;
+    const run = runs.find((candidate) => candidate.activityRecordId === ref.recordId);
+    const attested = attestedLedgersOf(reviewer).get(activityType);
+    return run?.activityType === activityType &&
+      allowed(run.last) &&
+      run.last.phaseId === reviewer.phaseId &&
+      doerListOf(run.last)?.digest === ref.ledgerDigest &&
+      (attested === undefined || attested === ref.ledgerDigest)
+      ? run
+      : null;
+  }
+  return (activityType) => {
+    if (!linked.has(activityType)) linked.set(activityType, lookup(activityType));
+    return linked.get(activityType) ?? null;
+  };
+}
+
+function producersOf(runs: readonly ActivityRun[], exact: boolean): ProducerRecord[] {
   const producers = runs.flatMap((run): ProducerRecord[] => {
     if (!allowed(run.last)) return [];
-    const list = doerListOf(run.last);
+    const list = doerListOf(run.last, exact);
     if (list === null) return [];
     return [
       { run, chain: chainOf(run), list, final: false, reviewers: [], notDeliveredTo: new Map() },
@@ -146,32 +179,29 @@ class Landing {
   readonly mismatches: LedgerMismatch[] = [];
 
   constructor(
+    private readonly exact: boolean,
     private readonly runs: readonly ActivityRun[],
     private readonly producers: ReadonlyMap<string, ProducerRecord>,
   ) {}
-
-  private producerFor(activityType: string, at: number): ActivityRun | null {
-    return producerAt(this.runs, activityType, at);
-  }
 
   private noteReviewer(record: ProducerRecord, reviewer: ActivityRun): void {
     if (!record.reviewers.includes(reviewer)) record.reviewers.push(reviewer);
   }
 
   land(reviewer: ActivityRun, at: number): void {
-    this.landAttestations(reviewer, at);
-    this.landLedgers(reviewer, at);
-    this.landUndelivered(reviewer, at);
+    const producerFor = producersForReview(this.runs, reviewer.last, at, this.exact);
+    this.landAttestations(reviewer, at, producerFor);
+    this.landLedgers(reviewer, producerFor);
+    this.landUndelivered(reviewer, producerFor);
   }
 
-  private recordFor(activityType: string, at: number): ProducerRecord | undefined {
-    const run = this.producerFor(activityType, at);
+  private recordFor(run: ActivityRun | null): ProducerRecord | undefined {
     return run === null ? undefined : this.producers.get(run.activityRecordId);
   }
 
-  private landAttestations(reviewer: ActivityRun, at: number): void {
-    for (const row of obligationAttestationsOf(reviewer.last) ?? []) {
-      const record = this.recordFor(row.producer, at);
+  private landAttestations(reviewer: ActivityRun, at: number, producerFor: ProducerLookup): void {
+    for (const row of assessmentRowsOf(reviewer.last, this.exact) ?? []) {
+      const record = this.recordFor(producerFor(row.producer));
       if (record === undefined) continue;
       this.noteReviewer(record, reviewer);
       const id = record.run.activityRecordId;
@@ -184,10 +214,10 @@ class Landing {
   }
 
   // A list attested under a digest the record it lands on did not stamp.
-  private landLedgers(reviewer: ActivityRun, at: number): void {
+  private landLedgers(reviewer: ActivityRun, producerFor: ProducerLookup): void {
     for (const [producer, digest] of attestedLedgersOf(reviewer.last)) {
-      const run = this.producerFor(producer, at);
-      const record = run === null ? undefined : this.producers.get(run.activityRecordId);
+      const run = producerFor(producer);
+      const record = this.recordFor(run);
       if (record !== undefined) this.noteReviewer(record, reviewer);
       const stamped = record?.list.digest ?? null;
       if (stamped !== digest) {
@@ -196,9 +226,9 @@ class Landing {
     }
   }
 
-  private landUndelivered(reviewer: ActivityRun, at: number): void {
+  private landUndelivered(reviewer: ActivityRun, producerFor: ProducerLookup): void {
     for (const claim of lastDelivery(reviewer)?.claimsNotDelivered ?? []) {
-      const record = this.recordFor(claim.activityType, at);
+      const record = this.recordFor(producerFor(claim.activityType));
       if (record === undefined) continue;
       this.noteReviewer(record, reviewer);
       record.notDeliveredTo.set(claim.documentId, reviewer.last);
@@ -223,10 +253,16 @@ function standingOf(
   record: ProducerRecord,
   obligation: ListedObligation,
   latest: readonly LandedAttestation[],
+  proof: ObligationEntry['proof'],
 ): Standing {
-  if (latest.some((a) => a.row.assessment === 'disputed')) return 'disputed';
-  if (latest.some((a) => a.row.assessment === 'confirmed')) return 'confirmed';
-  if (!isOwed(obligation)) return 'not_owed';
+  if (proof) {
+    if (proof.assessment) return proof.assessment;
+    if (!proof.reviewOwed) return 'not_owed';
+  } else {
+    if (latest.some((a) => a.row.assessment === 'disputed')) return 'disputed';
+    if (latest.some((a) => a.row.assessment === 'confirmed')) return 'confirmed';
+    if (!isOwed(obligation)) return 'not_owed';
+  }
   return record.reviewers.length > 0 ? 'unattested' : 'not_reviewed';
 }
 
@@ -235,14 +271,14 @@ export function foldedRuns(view: RecordView): ActivityRun[] {
   return activityRuns(view).filter((run) => !isPanelMember(run.last.inputData));
 }
 
-export function obligationLedger(view: RecordView): ObligationLedger {
+export function obligationLedger(view: RecordView, exact = false): ObligationLedger {
   const runs = foldedRuns(view);
-  const producers = producersOf(runs);
+  const producers = producersOf(runs, exact);
   const byId = new Map(producers.map((p) => [p.run.activityRecordId, p]));
   const reviewers = runs.filter(
-    (run) => allowed(run.last) && obligationAttestationsOf(run.last) !== null,
+    (run) => allowed(run.last) && assessmentRowsOf(run.last, exact) !== null,
   );
-  const landing = new Landing(runs, byId);
+  const landing = new Landing(exact, runs, byId);
   for (const reviewer of reviewers) {
     const at = instantOf(decidedAt(reviewer.last));
     if (at !== null) landing.land(reviewer, at);
@@ -253,12 +289,21 @@ export function obligationLedger(view: RecordView): ObligationLedger {
     return record.list.obligations.map((obligation): ObligationEntry => {
       const attestations = landing.of(record, obligation.id);
       const latest = latestByType(attestations);
+      const answer = answerTo(obligation, record.list, answers);
+      const proof = exact
+        ? proofOf(
+            obligation,
+            answer,
+            latest.flatMap((a) => a.row.assessment ?? []),
+          )
+        : null;
       return {
         producer: record,
         obligation,
-        answer: answerTo(obligation, record.list, answers),
+        answer,
+        ...(exact && { proof }),
         attestations,
-        standing: standingOf(record, obligation, latest),
+        standing: standingOf(record, obligation, latest, proof),
         disputedBy: latest
           .filter((a) => a.row.assessment === 'disputed')
           .map((a) => a.by.activityType),
@@ -269,16 +314,55 @@ export function obligationLedger(view: RecordView): ObligationLedger {
   });
 
   // Disputes over the chain, and whether the final record still stands disputed.
-  const disputesOf = new Map<string, number>();
+  const histories = new Map<string, ObligationEntry[]>();
   for (const entry of entries) {
-    const key = `${entry.producer.chain}\n${entry.obligation.id}`;
-    const disputed = entry.attestations.filter((a) => a.row.assessment === 'disputed').length;
-    disputesOf.set(key, (disputesOf.get(key) ?? 0) + disputed);
+    const key = obligationKey(entry, exact);
+    const history = histories.get(key) ?? [];
+    history.push(entry);
+    histories.set(key, history);
   }
-  for (const entry of entries) {
-    entry.disputes = disputesOf.get(`${entry.producer.chain}\n${entry.obligation.id}`) ?? 0;
-    entry.resolved = entry.disputes > 0 && entry.standing !== 'disputed';
+  for (const history of histories.values()) {
+    if (exact) applyHistory(history);
+    else applyLegacyHistory(history);
   }
-
   return { producers, entries, reviewers, mismatches: landing.mismatches };
+}
+
+function applyLegacyHistory(entries: ObligationEntry[]): void {
+  const disputes = entries
+    .flatMap((entry) => entry.attestations)
+    .filter((a) => a.row.assessment === 'disputed').length;
+  for (const entry of entries) {
+    entry.disputes = disputes;
+    entry.resolved = disputes > 0 && entry.standing !== 'disputed';
+  }
+}
+
+function applyHistory(entries: ObligationEntry[]): void {
+  let disputes = 0;
+  let resolved = false;
+  let reopened = false;
+  for (const entry of entries) {
+    const open = new Set<string>();
+    for (const { row, by } of entry.attestations) {
+      if (row.assessment === 'disputed') {
+        open.add(by.activityType);
+        disputes++;
+        if (resolved) reopened = true;
+        resolved = false;
+      } else if (row.assessment === 'confirmed') {
+        open.delete(by.activityType);
+        resolved = disputes > 0 && open.size === 0;
+      }
+    }
+    entry.disputes = disputes;
+    entry.resolved = disputes > 0 && entry.standing === 'confirmed';
+    entry.reopened = reopened;
+  }
+}
+
+export function obligationKey(entry: ObligationEntry, exact: boolean): string {
+  return [entry.producer.chain, entry.obligation.id, exact ? entry.obligation.digest : null].join(
+    '\n',
+  );
 }

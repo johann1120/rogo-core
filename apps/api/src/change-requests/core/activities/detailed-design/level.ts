@@ -33,4 +33,5 @@ export const detailedDesignLevel: LevelDefinition = {
   ],
   noteDownTo: 'developer',
   stage: 'design',
+  flow: 'doer-review-and-do',
 };

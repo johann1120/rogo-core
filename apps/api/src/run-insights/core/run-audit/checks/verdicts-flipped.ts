@@ -17,7 +17,7 @@
 
 import type { CheckRow } from '../../run-analysis/checks/rule-check.js';
 import type { FindingDraft } from '../../run-analysis/domain/finding.js';
-import { type AuditCheck, findingOf, resultOf } from './audit-check.js';
+import { deliveryChecks, findingOf, resultOf } from './audit-check.js';
 import { attemptEvidence } from './reads.js';
 import {
   type Assessment,
@@ -41,13 +41,14 @@ function where(a: Assessment): string {
   return `${a.position.gate} round ${String(a.position.round)}`;
 }
 
-export const verdictsFlipped: AuditCheck = {
-  id: 'verdicts.flipped@1',
+export const [verdictsFlipped, verdictsFlippedExact] = deliveryChecks({
+  legacy: 'verdicts.flipped@1',
+  current: 'verdicts.flipped@2',
   title: 'No review turned an earlier verdict on an unchanged answer',
   severity: 'advisory',
-  run(view) {
+  run(view, exact) {
     const gates = reviewGatesOf(view);
-    const obligations = assessedObligationsOf(view, positionsOf(gates));
+    const obligations = assessedObligationsOf(view, positionsOf(gates), exact);
     let compared = 0;
     const flips: Flip[] = [];
     for (const { producer, obligationId, assessments } of obligations) {
@@ -108,4 +109,4 @@ export const verdictsFlipped: AuditCheck = {
       rows,
     };
   },
-};
+});

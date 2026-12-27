@@ -1,9 +1,11 @@
+import { doerFlowOf } from '../../../core/doer-flows/shared/registry.js';
 import type { StepParkOutcome } from '../../../core/domain/step-park-outcome.js';
 import { responsesIn } from '../../../core/review-protocol/finding-responses.js';
 import {
   contestedFindings,
   findingToDecide,
 } from '../../../core/review-protocol/finding-routing.js';
+import { isReviewRevision } from '../../../core/structured-contract/review-revision.js';
 // Dispatch helpers shared between the CR + Phase interpreters. Both
 // workflows import `runActivity`, `runGateCycle`, `inferVerdict`. No port
 // lookups, no Prisma, no clock calls — everything that touches the outside
@@ -1643,6 +1645,17 @@ async function runValidators(
       : await resolvePanelsFor(state, eligible, effective.assurance, panels);
   // A panel that cannot run parks the gate on its reason before anyone runs:
   // the round could not be judged, and nothing it ran would be used.
+  if (
+    cfg.doerFlow?.name === 'doer-review-and-do' &&
+    eligible.some((vt) => resolutions.get(vt)?.kind === 'panel')
+  ) {
+    return {
+      validators: [],
+      decisions: [],
+      skipped: [],
+      blocked: panelRefused(cfg.producerActivityType, 'The selected flow requires one reviewer'),
+    };
+  }
   const refused = eligible.flatMap((vt) => {
     const resolution = resolutions.get(vt);
     return resolution?.kind === 'refused' ? [panelRefused(vt, resolution.reason)] : [];
@@ -1949,14 +1962,14 @@ async function refreshVerification(
   return runSingleCycle(run, effective, cycle, kept);
 }
 
-async function runSingleCycle(
+async function reviewRound(
   run: GateRun,
   effective: EffectiveGateConfig,
   cycle: number,
   decided: ReadonlyMap<string, RawExecuteResult>,
-): Promise<CycleResult> {
-  const { state, step, executeActivityFn, publishEventFn, human, patched, panels, memory } = run;
-  const { accumulated, recordIds } = memory;
+): Promise<ValidatorRound> {
+  const { state, step, executeActivityFn, human, patched, panels, memory } = run;
+  const { recordIds } = memory;
   const cfg = step.config;
   state.cyclesUsedByStep?.set(step.stepIndex, cycle);
   state.currentCycle = cycle;
@@ -1965,16 +1978,62 @@ async function runSingleCycle(
   // and the cycle is judged on the validators that RAN — a reviewer left out
   // behind a failed verification said nothing, and is neither an approval nor
   // a no-verdict.
+  const seat = doerFlowOf(cfg.doerFlow).reviewer({
+    turn: cycle,
+    producer: cfg.producerActivityType,
+    reviewers: effective.validators,
+  });
   const round = await runValidators(
     state,
     cfg,
     effective,
-    executeActivityFn,
+    seat === null
+      ? executeActivityFn
+      : (input, intent) =>
+          executeActivityFn(
+            {
+              ...input,
+              flowTurn: {
+                ...seat,
+                role: 'review',
+                ...(cfg.doerFlow?.evidence === true && { evidence: true }),
+              },
+            },
+            intent,
+          ),
     recordIds,
     human,
     patched,
     { stepId: step.id, cycle, panels, decided, refresh: memory.verificationRefresh },
   );
+
+  if (!seat || round.blocked) return round;
+  const [result] = round.decisions;
+  if (!result || !explicitFlowVerdict(result))
+    return {
+      ...round,
+      blocked: {
+        status: 'blocked',
+        activityRecordId: null,
+        outputData: null,
+        errorMessage: 'An explicit independent verdict on the candidate is required',
+      },
+    };
+  if (result.status === 'success' && result.activityRecordId && isReviewRevision(result.outputData))
+    memory.correction = { ...seat, role: 'publish', revisionId: result.activityRecordId };
+  return round;
+}
+
+async function runSingleCycle(
+  run: GateRun,
+  effective: EffectiveGateConfig,
+  cycle: number,
+  decided: ReadonlyMap<string, RawExecuteResult>,
+): Promise<CycleResult> {
+  const { state, step, memory, patched, publishEventFn } = run;
+  const { accumulated } = memory;
+  const cfg = step.config;
+  const round = await reviewRound(run, effective, cycle, decided);
   const { validators, decisions, skipped, blocked } = round;
   const change = verificationChange(run, round);
   if (change !== null) return refreshVerification(run, effective, cycle, round, change);
@@ -2009,6 +2068,8 @@ async function runSingleCycle(
     };
   }
 
+  if (memory.correction)
+    return { kind: 'continue', failedList: [], progress: null, noVerdict: null, mustFix: true };
   const verdicts = cycleVerdicts(decisions, patched);
   workflowLog('debug', 'gate.round.verdicts', {
     changeRequestId: state.changeRequestId,
@@ -2401,6 +2462,7 @@ interface ReviseTurn {
   // the ones its consolidator merged last — or none. Kept by the gate for its
   // whole run; a revise turn that runs the members replaces it.
   producerPanel: { last: PanelMembersRun };
+  plain?: boolean;
 }
 
 /**
@@ -2432,6 +2494,18 @@ async function reviseTurn(
 ): Promise<RawExecuteResult> {
   const told: Carried = { priorComments: carried.accumulated, failedList: carried.failedList };
   const { site, patched, panels, producerPanel } = turn;
+  if (turn.plain === true) {
+    const published = await callStep(
+      state,
+      executeActivityFn,
+      human,
+      { activityType: producerActivityType, ...told },
+      site,
+      undefined,
+      panels,
+    );
+    return published.result;
+  }
   const eligible = panelTypes([producerActivityType], patched, panels);
   const resolutions =
     eligible.length === 0
@@ -2966,7 +3040,7 @@ async function gateRevise(
     { accumulated: memory.accumulated, failedList: memory.failedList },
     memory.recordIds,
     (input) =>
-      executeActivityFn(input, {
+      executeActivityFn(memory.correction ? { ...input, flowTurn: memory.correction } : input, {
         kind: 'producer',
         gateStepKey:
           state.currentPhaseId === null
@@ -2995,6 +3069,7 @@ async function gateRevise(
                 }),
             },
       producerPanel: memory.producerPanel,
+      ...(memory.correction !== undefined && { plain: true }),
     },
   );
   if (retry.ok) {
@@ -3004,6 +3079,7 @@ async function gateRevise(
     )
       delete memory.verificationRefresh;
     // Only the latest revision stays whole (`projectReviseOutputs`): every gate write saves memory.
+    delete memory.correction;
     memory.reviseOutputs = projectReviseOutputs([...memory.reviseOutputs, retry.outputData]);
     memory.producerDeliveryRecordId = retry.deliveryRecordId;
     // What the round under `cycle` is counted against (verified-review-cycle 8.1): this revise's
@@ -3351,4 +3427,12 @@ export function assuranceHoist(
   );
   if (!sawOne) return null;
   return { assuranceLevel: resolved.level, assuranceLevelPinned: resolved.pinned };
+}
+
+function explicitFlowVerdict(result: RawExecuteResult): boolean {
+  if (result.status !== 'success') return true;
+  const decision = readReviewerVerdict(result.outputData).decision;
+  return (
+    !!result.activityRecordId && (decision === 'approved' || isReviewRevision(result.outputData))
+  );
 }

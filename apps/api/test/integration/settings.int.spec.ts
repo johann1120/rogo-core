@@ -219,6 +219,42 @@ describe('settings routes', () => {
       expect((await put(reviewer, AT_REPOSITORY, 'sometimes')).status).toBe(422);
     });
 
+    it('turns independent evidence on at a customer, off again at a repository, and resets it', async () => {
+      const key = 'review-and-ship.detailedDesignReview.independentEvidence';
+      expect(await viewOf(key, AT_REPOSITORY)).toMatchObject({
+        setting: { kind: 'boolean', default: false, effect: 'change_request' },
+        local: null,
+        effective: false,
+        source: { from: 'default' },
+      });
+      expect((await put(key, AT_CUSTOMER, true)).status).toBe(200);
+      expect(await viewOf(key, AT_REPOSITORY)).toMatchObject({
+        local: null,
+        effective: true,
+        source: { from: 'override', scope: { level: 'customer', id: CUSTOMER } },
+      });
+      expect(await viewOf(key)).toMatchObject({ local: null, effective: false });
+      expect((await put(key, AT_REPOSITORY, false)).status).toBe(200);
+      expect(await viewOf(key, AT_REPOSITORY)).toMatchObject({
+        local: { value: false },
+        effective: false,
+        source: { from: 'override', scope: { level: 'repository', id: REPOSITORY } },
+      });
+      expect((await put(key, AT_REPOSITORY, 'on')).status).toBe(422);
+      const reset = await api()
+        .delete(`/api/settings/${key}${query(AT_REPOSITORY)}`)
+        .set(auth);
+      expect(reset.status).toBe(200);
+      expect((reset.body as { data: ViewBody }).data).toMatchObject({
+        local: null,
+        effective: true,
+        source: { from: 'override', scope: { level: 'customer', id: CUSTOMER } },
+      });
+      expect(
+        (await list(AT_REPOSITORY)).some((view) => view.setting.key.includes('doerFlow')),
+      ).toBe(false);
+    });
+
     it('takes the key with its dots, at either end of the range', async () => {
       expect((await put(KEY, GLOBAL, 2)).status).toBe(200);
       const res = await put(KEY, GLOBAL, 8);

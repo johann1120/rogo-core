@@ -8,7 +8,10 @@
 import { describe, expect, it } from 'vitest';
 
 import type { RecordView } from '../../../src/run-insights/core/run-analysis/checks/record-view.js';
-import { findingsOffList } from '../../../src/run-insights/core/run-audit/checks/findings-off-list.js';
+import {
+  findingsOffList,
+  findingsOffListExact,
+} from '../../../src/run-insights/core/run-audit/checks/findings-off-list.js';
 import { obligationLedger } from '../../../src/run-insights/core/run-audit/checks/obligation-ledger.js';
 import { obligationsDisputed } from '../../../src/run-insights/core/run-audit/checks/obligations-disputed.js';
 import { obligationsLedgerMismatch } from '../../../src/run-insights/core/run-audit/checks/obligations-ledger-mismatch.js';
@@ -16,10 +19,15 @@ import { obligationsUnanswered } from '../../../src/run-insights/core/run-audit/
 import {
   obligationsUnattested,
   obligationsUnattestedCarried,
+  obligationsUnattestedExact,
 } from '../../../src/run-insights/core/run-audit/checks/obligations-unattested.js';
-import { runObligationLedger } from '../../../src/run-insights/core/run-audit/checks/run-obligation-ledger.js';
+import {
+  runObligationLedger,
+  runObligationLedgerExact,
+} from '../../../src/run-insights/core/run-audit/checks/run-obligation-ledger.js';
 import {
   obligationView,
+  SA_DIGEST,
   SA2_DIGEST,
   WRONG_DIGEST,
 } from '../../fixtures/run-records/obligation-view.js';
@@ -362,5 +370,203 @@ describe('run.obligation_ledger@1', () => {
       ['doer', 'std.b', 'document', 'explain'],
       ['reviewer', 'rule.a', 'document', 'must'],
     ]);
+  });
+});
+
+function revisionView() {
+  const view = obligationView();
+  view.attempts = view.attempts.filter((a) =>
+    ['sa-1', 'sa-2', 'dr-1'].includes(a.activityRecordId),
+  );
+  const [first, review, revision] = view.attempts;
+  if (!first?.outputData || !review?.outputData || !revision?.outputData)
+    throw new Error('missing design fixture');
+  first.inputData = { doerFlow: 'doer-review-and-do' };
+  revision.outputData = structuredClone(first.outputData);
+  review.completedAt = revision.completedAt;
+  const reference = {
+    activityType: 'solution_architect',
+    recordId: 'sa-1',
+    stepKey: 'cr/architect',
+    ledgerDigest: SA_DIGEST,
+    payloadDigest: 'first',
+  };
+  review.inputData = { reviewedDeliveries: [reference] };
+  return { view, review, first, revision, reference };
+}
+
+describe('audit@15 obligation proof', () => {
+  it('links a late review to the precise delivery even when both deliveries used one list', () => {
+    const { view } = revisionView();
+    const rows = runObligationLedgerExact.run(view).rows ?? [];
+    expect(rows.find((r) => r['attemptId'] === 'dr-1#1')).toMatchObject({
+      producerAttemptId: 'sa-1#1',
+      digestMatch: true,
+      doerFlow: 'doer-review-and-do',
+    });
+    expect(
+      rows.find((r) => r['attemptId'] === 'sa-1#1' && r['obligationId'] === 'chk.retry#2'),
+    ).toMatchObject({
+      obligationDigest: '01234567',
+      answerOwed: true,
+      answered: true,
+      evidenceOwed: true,
+      evidenceSupplied: true,
+      reviewOwed: true,
+      standing: 'disputed',
+    });
+    expect(
+      rows.find((r) => r['attemptId'] === 'sa-2#1' && r['obligationId'] === 'chk.retry#2'),
+    ).toMatchObject({ standing: 'not_reviewed', resolved: false });
+    expect(
+      runObligationLedger.run(view).rows?.find((r) => r['attemptId'] === 'dr-1#1'),
+    ).toMatchObject({ producerAttemptId: 'sa-2#1' });
+  });
+
+  it('leaves broken, ambiguous, missing and mismatched explicit delivery references unlinked', () => {
+    const { view, review, reference } = revisionView();
+    for (const refs of [
+      null,
+      [],
+      [reference, reference],
+      [{ ...reference, recordId: 'absent' }],
+      [{ ...reference, ledgerDigest: WRONG_DIGEST }],
+    ]) {
+      review.inputData = { reviewedDeliveries: refs };
+      const rows = runObligationLedgerExact.run(view).rows ?? [];
+      expect(rows.find((r) => r['attemptId'] === 'dr-1#1')).toMatchObject({
+        producerAttemptId: null,
+        digestMatch: false,
+      });
+      expect(
+        rows.filter((r) => r['reviewOwed']).every((r) => r['standing'] === 'not_reviewed'),
+      ).toBe(true);
+    }
+  });
+
+  it('records missing evidence, optional reviews, and items that owe no citation independently', () => {
+    const { view, first } = revisionView();
+    const list = first.outputData?.['obligationLedger'] as {
+      obligations: Record<string, unknown>[];
+    };
+    const answers = first.outputData?.['documentConformance'] as {
+      items: Record<string, unknown>[];
+    }[];
+    Object.assign(answers[0]?.items[0] ?? {}, { locator: null });
+    Object.assign(answers[0]?.items[1] ?? {}, { locator: null });
+    Object.assign(list.obligations[1] ?? {}, { evidence: 'none', level: 'non-blocking' });
+    const rows = runObligationLedgerExact.run(view).rows ?? [];
+    expect(rows[0]).toMatchObject({
+      answered: true,
+      evidenceOwed: true,
+      evidenceSupplied: false,
+      reviewOwed: true,
+    });
+    expect(rows[1]).toMatchObject({
+      answered: true,
+      evidenceOwed: false,
+      evidenceSupplied: false,
+      reviewOwed: false,
+    });
+    expect(rows[3]).toMatchObject({
+      answered: false,
+      answerOwed: false,
+      reviewOwed: false,
+      standing: 'not_owed',
+    });
+  });
+
+  it('keeps the source of a carried confirmation and prefers an explicit dispute', () => {
+    const view = obligationView();
+    const reviewer = view.attempts.find((a) => a.activityRecordId === 'dr-2');
+    if (!reviewer?.outputData) throw new Error('missing review');
+    const rows = reviewer.outputData['upstreamConformance'] as Record<string, unknown>[];
+    reviewer.outputData['upstreamConformance'] = rows.slice(1);
+    reviewer.outputData['carriedConfirms'] = ['chk.retry#1', 'std.api#1'].map((obligationId) => ({
+      producer: 'solution_architect',
+      obligationId,
+      fromRecordId: 'dr-1',
+      round: 1,
+    }));
+    const proof = runObligationLedgerExact.run(view).rows ?? [];
+    expect(proof.filter((r) => r['attemptId'] === 'dr-2#1' && r['carriedFrom'])).toEqual([
+      expect.objectContaining({
+        obligationId: 'chk.retry#1',
+        assessment: 'confirmed',
+        carriedFrom: 'dr-1',
+        producerAttemptId: 'sa-2#1',
+      }),
+    ]);
+    expect(
+      proof.find((r) => r['attemptId'] === 'sa-2#1' && r['obligationId'] === 'std.api#1'),
+    ).toMatchObject({ standing: 'disputed' });
+    expect(keys(obligationsUnattestedExact.run(view))).toEqual(['solution_architect chk.retry#3']);
+  });
+
+  it('preserves independent blocking findings in review-and-do without raising a contract violation', () => {
+    const view = obligationView();
+    const review = view.attempts.find((a) => a.activityRecordId === 'sec');
+    if (!review) throw new Error('missing review');
+    review.inputData = { doerFlow: 'doer-reviewer' };
+    expect(keys(findingsOffListExact.run(view))).toEqual(['design_review_security c1']);
+    review.inputData = { doerFlow: 'doer-review-and-do' };
+    expect(findingsOffListExact.run(view).findings).toEqual([]);
+    expect(keys(findingsOffList.run(view))).toEqual(['design_review_security c1']);
+  });
+
+  it('keeps a dispute open when a different reviewer confirms that same delivery', () => {
+    const { view, review } = revisionView();
+    const confirmation = structuredClone(review);
+    confirmation.activityType = 'security';
+    confirmation.activityRecordId = 'security';
+    confirmation.key = 'security#1';
+    if (!confirmation.outputData) throw new Error('missing review');
+    confirmation.outputData['upstreamConformance'] = [
+      { activityType: 'solution_architect', obligationId: 'chk.retry#2', assessment: 'confirmed' },
+    ];
+    const repeated = structuredClone(review);
+    repeated.activityRecordId = 'dr-2';
+    repeated.key = 'dr-2#1';
+    view.attempts.push(confirmation, repeated);
+    const item = runObligationLedgerExact
+      .run(view)
+      .rows?.find((r) => r['attemptId'] === 'sa-1#1' && r['obligationId'] === 'chk.retry#2');
+    expect(item).toMatchObject({
+      standing: 'disputed',
+      disputes: 2,
+      resolved: false,
+      reopened: false,
+    });
+  });
+
+  it('tracks reopening across revisions only while the obligation version is unchanged', () => {
+    const view = obligationView();
+    const security = view.attempts.find((a) => a.activityRecordId === 'sec');
+    const designer = view.attempts.find((a) => a.activityRecordId === 'sa-2');
+    if (!security?.outputData || !designer?.outputData) throw new Error('missing design or review');
+    security.outputData['attestedLedgers'] = { solution_architect: SA2_DIGEST };
+    security.outputData['upstreamConformance'] = [
+      { activityType: 'solution_architect', obligationId: 'chk.retry#2', assessment: 'disputed' },
+    ];
+    const item = () =>
+      runObligationLedgerExact
+        .run(view)
+        .rows?.find((r) => r['attemptId'] === 'sa-2#1' && r['obligationId'] === 'chk.retry#2');
+    expect(item()).toMatchObject({
+      standing: 'disputed',
+      disputes: 2,
+      resolved: false,
+      reopened: true,
+    });
+    const list = designer.outputData['obligationLedger'] as {
+      obligations: Record<string, unknown>[];
+    };
+    Object.assign(list.obligations[1] ?? {}, { digest: 'changed!' });
+    expect(item()).toMatchObject({
+      standing: 'disputed',
+      disputes: 1,
+      resolved: false,
+      reopened: false,
+    });
   });
 });

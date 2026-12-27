@@ -1,4 +1,4 @@
-// `pnpm run-audit:rebuild` under the current set, `audit@14` (the thread checks came in `audit@5`),
+// `pnpm run-audit:rebuild` under the current set, `audit@15` (the thread checks came in `audit@5`),
 // over a fixture record (design-review-convergence 8.9):
 // the review fixture run (`review-threads-view.ts`) written as a sealed record — its attempts and
 // its `review-threads` part, as the recorder writes them — audited again under the current set the
@@ -87,7 +87,7 @@ function services() {
   return { records, store, analysis, rebuild };
 }
 
-describe('run-audit:rebuild under audit@14 over a fixture record', () => {
+describe('run-audit:rebuild under audit@15 over a fixture record', () => {
   it('folds the threads, questions and follow-ups, skips a second time, and sits beside audit@4', async () => {
     const { records, store, analysis, rebuild } = services();
     const { recordId } = await writeFixtureRecord(records, {
@@ -104,14 +104,14 @@ describe('run-audit:rebuild under audit@14 over a fixture record', () => {
       ],
     });
 
-    expect(CURRENT_AUDIT_SET).toBe('audit@14');
+    expect(CURRENT_AUDIT_SET).toBe('audit@15');
     const first = await rebuild(CURRENT_AUDIT_SET);
     expect(first.skipped).toBe(0);
     const [audit] = first.written;
     expect(audit).toMatchObject({
       recordId,
-      checkSet: 'audit@14',
-      setVersion: 14,
+      checkSet: 'audit@15',
+      setVersion: 15,
       rebuild: true,
       complete: true,
       errored: 0,
@@ -171,10 +171,10 @@ describe('run-audit:rebuild under audit@14 over a fixture record', () => {
     // The checks are pure and versioned: the same set again writes nothing.
     expect(await rebuild(CURRENT_AUDIT_SET)).toMatchObject({ written: [], skipped: 1 });
 
-    // An older set rebuilds beside it, with no thread rows; the latest is still audit@14.
+    // An older set rebuilds beside it, with no thread rows; the latest is still audit@15.
     const older = await rebuild('audit@4');
     expect(older.written[0]).toMatchObject({ checkSet: 'audit@4', reviewThreads: [] });
-    expect((await store.latestOf(recordId))?.checkSet).toBe('audit@14');
+    expect((await store.latestOf(recordId))?.checkSet).toBe('audit@15');
   });
 
   it('audits a record made before the threads part, its thread checks not applicable', async () => {

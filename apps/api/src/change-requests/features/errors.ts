@@ -16,6 +16,7 @@ import {
 } from '../../shared/core/domain/errors.js';
 import { HttpError } from '../../shared/features/_shared/httpErrors.js';
 import { StartRefusedError } from '../../work-tracking/core/ports/WorkItemChangeRequests.port.js';
+import { FlowRefusedError } from '../core/doer-flows/shared/refused.js';
 import { ReadRefusedError } from '../core/domain/read-refused.js';
 import { AskTicketRefusedError } from '../core/human-loop/ticket-decision.js';
 import {
@@ -130,6 +131,21 @@ function releaseRefusedHttpError(error: unknown): HttpError | null {
   );
 }
 
+function flowRefusedHttpError(error: unknown): HttpError | null {
+  if (!(error instanceof FlowRefusedError)) return null;
+  return new HttpError(
+    422,
+    'ASSIGNMENT_REFUSED',
+    error.message,
+    { activityType: error.activityType },
+    {
+      retriable: false,
+      remediation: 'change the assignment on the Activities page, then start again',
+      cause: error,
+    },
+  );
+}
+
 export function toHttpError(error: unknown): HttpError {
   // A merge conflict with main, a refused release from the stop point (10), an ask, or a refused
   // restart of a stranded change request: their own shapes.
@@ -137,7 +153,8 @@ export function toHttpError(error: unknown): HttpError {
     baseConflictHttpError(error) ??
     releaseRefusedHttpError(error) ??
     askTicketHttpError(error) ??
-    restartRefusedHttpError(error);
+    restartRefusedHttpError(error) ??
+    flowRefusedHttpError(error);
   if (own !== null) return own;
   // A read of the change request's work refused on its input (`core/domain/read-refused.ts`).
   if (error instanceof ReadRefusedError) {

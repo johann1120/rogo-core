@@ -242,17 +242,6 @@ describe('StepEditor — what Save sends', () => {
 });
 
 describe('StepEditor — the API’s refusal', () => {
-  it('shows the family rule’s sentence on a single L3 reviewer and stays open', async () => {
-    const refusal =
-      "At L3 the reviewer must be of a different model family from the producer: 'claude-headless-opus-5-high' and the producer are both anthropic.";
-    setAssignmentAction.mockResolvedValue({ error: refusal });
-    const { onClose } = renderEditor({ effective: SINGLE, level: 3 });
-    save();
-    expect((await screen.findByRole('alert')).textContent).toBe(refusal);
-    expect(onClose).not.toHaveBeenCalled();
-    expect(button('Save changes').disabled).toBe(false);
-  });
-
   it('shows a panel refusal, and clears nothing when the level was moved', async () => {
     const refusal = 'A panel has at most 4 members; this one has 5.';
     setAssignmentAction.mockResolvedValue({ error: refusal });

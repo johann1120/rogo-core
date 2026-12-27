@@ -54,7 +54,6 @@ each link in order is passed over, named on the step, when:
 | `disabled` / `needs_login` | the subscription is off on the Subscriptions page, or its harness has no login on this box |
 | `cooldown` | it is cooling down (below), for the whole plan or this model |
 | `low_usage` | its usage left is at or below `minPercentLeft` (default 10 %) — the last link too |
-| `same_family_as_producer` | an L3 review, and the link is the producer's family (D9): it parks rather than review its own lineage |
 | `not_read_only` | a look-only run on a `checked` harness with no copy of the worktree (below) |
 | `busy` | no free slot: the next usable link runs |
 
@@ -151,7 +150,6 @@ a triage, the plan) is look-only. The declaration's `readOnly` says how it is ke
 Verified live on local, 2026-10-03:
 - **Main links:** design on Claude, GPT's reviews and plan in copies (0 writes, none left).
 - **`busy`:** three L2 lenses (since removed) on Claude while Codex held its slot.
-- **L3 with Codex off:** parked naming `disabled` and `same_family_as_producer`.
 
 ## Five parts
 

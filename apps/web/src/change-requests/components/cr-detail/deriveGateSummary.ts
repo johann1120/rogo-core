@@ -227,8 +227,7 @@ export function deriveGateSummary(
           nodeId,
         };
         // "no result", not "did not run": a validator with no record may have
-        // started and thrown before its row was written (CR-8's L3 hit
-        // `IndependenceViolationError` there), and the snapshot cannot tell
+        // started and thrown before its row was written, and the snapshot cannot tell
         // that apart from never having been dispatched. The gate's own fact is
         // the one worth stating — it expected a verdict here and has none.
         // Left out on purpose: the round's check failed, so the gate never

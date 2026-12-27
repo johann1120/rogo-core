@@ -406,14 +406,6 @@ export function reconcile(source: Source, a: Attempt) {
     if (canonicalJson(recorded.get(key)) !== canonicalJson(Reflect.get(scheduled, key)))
       gaps.add(key);
   }
-  if (scheduled['independence'] !== undefined || recorded.has('independence')) {
-    const id = upstreamRefSchema.safeParse(scheduled['reviewed']).data?.recordId;
-    const row = id ? matchingPrior(source, a, id) : undefined;
-    const demand = z
-      .object({ producerActivityType: z.string() })
-      .safeParse(scheduled['independence']).data;
-    if (!demand || row?.step !== demand.producerActivityType) gaps.add('independence');
-  }
   return [...gaps];
 }
 

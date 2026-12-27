@@ -298,12 +298,11 @@ export class DeveloperFlowWorld {
     return [...this.harness.store.worktrees.values()][0]?.headSha ?? null;
   }
 
-  private seat(turn: number, author?: string) {
+  private seat(turn: number) {
     const made = this.flow.reviewer({
       turn,
       producer: DEVELOPER,
       reviewers: [CODE_REVIEW],
-      author,
     });
     if (made === null) throw new Error('the flow seats a reviewer');
     return made;
@@ -321,8 +320,8 @@ export class DeveloperFlowWorld {
     };
   }
 
-  review(turn: number, recordId: string, author?: string): ExecuteActivityInput {
-    const flowTurn: FlowTurn = { ...this.seat(turn, author), role: 'review' };
+  review(turn: number, recordId: string): ExecuteActivityInput {
+    const flowTurn: FlowTurn = { ...this.seat(turn), role: 'review' };
     return {
       ...this.input(CODE_REVIEW, turn),
       reviewed: { level: DEVELOPER, recordId },
@@ -330,10 +329,10 @@ export class DeveloperFlowWorld {
     };
   }
 
-  publish(turn: number, revisionId: string, author?: string): ExecuteActivityInput {
+  publish(turn: number, revisionId: string): ExecuteActivityInput {
     return {
       ...this.input(DEVELOPER, turn + 1),
-      flowTurn: { ...this.seat(turn, author), role: 'publish', revisionId },
+      flowTurn: { ...this.seat(turn), role: 'publish', revisionId },
     };
   }
 

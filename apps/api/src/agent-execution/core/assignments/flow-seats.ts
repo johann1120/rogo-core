@@ -3,7 +3,7 @@ import type {
   LevelSeats,
   SeatAgent,
 } from '../../../change-requests/core/doer-flows/shared/flow.js';
-import { isCannedNull } from '../../../change-requests/core/domain/independence.js';
+import { isCannedNull } from '../../../change-requests/core/domain/agent-identity.js';
 import type { AssignmentLevel } from '../../../shared/core/domain/types.js';
 import { getAgentService, type IAgentService } from '../ports/AgentService.port.js';
 import {
@@ -42,12 +42,7 @@ async function seatAgent(
   if (agentId == null) return null;
   const agent = await ports.agents.findById(agentId);
   if (agent === null) return null;
-  const canned = isCannedNull(agent);
-  return {
-    agentId: agent.id,
-    headless: canned || agent.mode === 'headless',
-    ...(canned && { canned }),
-  };
+  return { agentId: agent.id, headless: isCannedNull(agent) || agent.mode === 'headless' };
 }
 
 export async function flowSeatsAt(

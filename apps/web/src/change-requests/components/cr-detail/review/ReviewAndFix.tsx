@@ -3,14 +3,12 @@
 import { countOf } from '@rogo/api-schemas/primitives';
 import type { ReactNode } from 'react';
 
-import { Banner } from '@/shared/components/ui/banner';
 import { Button } from '@/shared/components/ui/button';
 import { Disclosure } from '@/shared/components/ui/disclosure';
 import { Pill } from '@/shared/components/ui/pill';
 import { changeChip, reviewTurnChip } from '@/shared/lib/status';
 
 import { contractPayloadOf } from '../../../lib/delivery';
-import { ranAsAgentId } from '../../../lib/panel';
 import type { ActivityRecordRow, CrSnapshot } from '../../../lib/snapshotTypes';
 import { compareDesigns, type PartChange } from './designComparison';
 import { FixFiles } from './FixFiles';
@@ -220,11 +218,6 @@ export function turnViewOf(
   };
 }
 
-function sameAgent(a: ActivityRecordRow, b: ActivityRecordRow): boolean {
-  const left = ranAsAgentId(a);
-  return left !== null && left === ranAsAgentId(b);
-}
-
 function NextReview({
   next,
   ctx,
@@ -321,7 +314,6 @@ export function ReviewAndFixBlock({
     </RecordLink>
   );
   const publication = view.turn?.publication ?? null;
-  const independent = madeBy === null || !sameAgent(madeBy.review, record);
   return (
     <div
       className="min-w-0 space-y-3"
@@ -358,17 +350,17 @@ export function ReviewAndFixBlock({
                   </RecordLink>
                 )}
               </Row>
-              <Row label="Independent review of the revision">
+              <Row label="Review of the revision">
                 <NextReview next={next} ctx={ctx} />
               </Row>
             </>
           )}
           {outcome === 'approved' && (
-            <Row label="Independently approved by">
+            <Row label="Approved by">
               <span data-testid="approved-by">{ctx.agentNameOf(record)}</span>
-              {madeBy !== null && independent && (
+              {madeBy !== null && (
                 <>
-                  , a different agent from {ctx.agentNameOf(madeBy.review)}, who revised it in{' '}
+                  , after {ctx.agentNameOf(madeBy.review)} revised it in{' '}
                   <RecordLink recordId={madeBy.review.id} open={ctx.openRecord}>
                     turn {madeBy.turn}
                   </RecordLink>
@@ -382,12 +374,6 @@ export function ReviewAndFixBlock({
             {countOf(path.sendBacks, `${words.doer} send-back`)}
           </Row>
         </dl>
-        {!independent && (
-          <Banner tone="warning" className="text-xs" data-testid="not-independent">
-            The same agent revised this {words.work} and reviewed it. This approval is not
-            independent.
-          </Banner>
-        )}
       </section>
 
       {outcome === 'revised' && (

@@ -21,7 +21,7 @@ import {
 } from '../../../src/change-requests/core/activities/review-panel.js';
 import { ledgerOutcomeAt } from '../../../src/change-requests/core/decide/gate-ledger/outcomes.js';
 import { memberStepSuffix } from '../../../src/change-requests/core/domain/activity-panel.js';
-import type { AgentIdentity } from '../../../src/change-requests/core/domain/independence.js';
+import type { AgentIdentity } from '../../../src/change-requests/core/domain/agent-identity.js';
 import {
   gateActivityTypes,
   gatePositionOf,

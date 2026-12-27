@@ -131,54 +131,6 @@ export const PREVIEW_MAX_CONCURRENT = defineSetting({
   effect: 'live',
 });
 
-// How far a reviewer must sit from the work's author, per assurance level
-// (_plans/review-independence-setting.md): the admin's call, not code. `none` — any agent may
-// review, the author's own row included; `agent` — another agent row than the author, and than
-// every seat of the author's panel; `family` — that, and another model family (a reviewer on a
-// subscription chain may run a link of another family). Frozen per change request; read by the
-// executor, the assignment save and the `assignments.independence` status through one policy
-// (`change-requests/core/domain/independence.ts`).
-const INDEPENDENCE_OPTIONS = ['none', 'agent', 'family'];
-
-const independenceDescription = (level: number): string =>
-  `How far a reviewer at assurance level ${String(level)} must sit from the work's author: ` +
-  "none — any agent, the author's own included; agent — another agent row than the author and " +
-  "than every seat of the author's panel; family — that, and another model family. Frozen when " +
-  'a change request starts.';
-
-export const REVIEW_INDEPENDENCE_L1 = defineSetting({
-  key: 'review-and-ship.independence.l1',
-  owner: 'review-and-ship',
-  kind: 'enum',
-  description: independenceDescription(1),
-  default: 'none',
-  options: INDEPENDENCE_OPTIONS,
-  scopes: ['global', 'customer', 'repository'],
-  effect: 'change_request',
-});
-
-export const REVIEW_INDEPENDENCE_L2 = defineSetting({
-  key: 'review-and-ship.independence.l2',
-  owner: 'review-and-ship',
-  kind: 'enum',
-  description: independenceDescription(2),
-  default: 'none',
-  options: INDEPENDENCE_OPTIONS,
-  scopes: ['global', 'customer', 'repository'],
-  effect: 'change_request',
-});
-
-export const REVIEW_INDEPENDENCE_L3 = defineSetting({
-  key: 'review-and-ship.independence.l3',
-  owner: 'review-and-ship',
-  kind: 'enum',
-  description: independenceDescription(3),
-  default: 'none',
-  options: INDEPENDENCE_OPTIONS,
-  scopes: ['global', 'customer', 'repository'],
-  effect: 'change_request',
-});
-
 const SESSION_OPTIONS = ['fresh', 'resume'];
 
 const sessionDescription = (pair: string, role: 'doer' | 'reviewer'): string =>

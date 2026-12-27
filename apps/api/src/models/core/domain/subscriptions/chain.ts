@@ -2,8 +2,7 @@
 // the row's own profile and effort is the main; up to two `{profile, effort}`
 // links follow it, each a catalog profile on a subscription harness. A run
 // moves along the chain when its subscription is used up, down or cooling off
-// (D5, D6). Families may differ — crossing vendors is the point; independence
-// is decided at run time (D9).
+// (D5, D6). Families may differ — crossing vendors is the point.
 //
 // Each link runs its OWN profile's model and caps: `maxTurns` means model turns
 // on Claude and tool calls over ACP, so a cap copied from the main would mean

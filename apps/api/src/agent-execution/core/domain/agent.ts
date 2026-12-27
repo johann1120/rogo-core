@@ -217,16 +217,6 @@ export interface AgentContext extends Omit<CompletionExecutionFacts, 'completion
   // harness never reads settings itself. Absent for a caller without a change
   // request: the run then uses the code defaults.
   caps?: HeadlessRunCaps;
-  // The model families this run must not review on (subscription-fallback
-  // D9): the producer's, when an L3 check passed only because the agent has
-  // links of another family. Absent: none excluded.
-  excludeFamilies?: readonly string[];
-  // The model family the agent runs on (`Agent.family`, the main link's) —
-  // what the obligation judge must differ from (in-session-doer-validation
-  // 5.3). A run that fails over to another link may run another family;
-  // `model-agent.ts` follows it from here. Absent or null: unknown, and no
-  // judge can be shown independent of it.
-  modelFamily?: string | null;
   // Puts the worktree back as the attempt found it (D6, Q10) — set by the
   // executor for a run that writes the worktree on an agent with a
   // subscription chain. Throws when the branch head moved (park, not restore).

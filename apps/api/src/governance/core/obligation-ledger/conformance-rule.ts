@@ -137,7 +137,6 @@ export interface DocumentConformanceGateContext extends DocumentCheckContext {
 export type OwedObligation = Pick<Obligation, 'id' | 'level' | 'text'>;
 
 export type DocumentConformanceFinding =
-  | { rule: 'doc_unknown_id'; ids: string[]; known: string[] }
   | { rule: 'doc_rows_missing'; entries: { id: string; owed: OwedObligation[] }[] }
   | { rule: 'doc_locator_missing'; documentIds: string[]; evidence: string[] }
   | {
@@ -336,15 +335,6 @@ function contentChecks(input: Judged): CheckedAnswer[] {
     return { id: obligation.id, locator, check };
   });
 }
-
-// Rows must name delivered documents — a row against a document nobody delivered is either a
-// typo or an answer to a different profile.
-const unknownRule: Rule = (input) => {
-  const unknown = input.rows.map((row) => row.documentId).filter((id) => !input.byId.has(id));
-  return unknown.length > 0
-    ? { rule: 'doc_unknown_id', ids: [...new Set(unknown)], known: [...input.byId.keys()] }
-    : null;
-};
 
 // Exhaustive over what is owed: every document with a must or explain obligation has a row.
 const rowsMissingRule: Rule = (input) => {
@@ -567,7 +557,6 @@ const documentCheckRule: Rule = (input) =>
   documentCheckFinding(input.rows, input.byId, input.obligationsOf, input.ctx);
 
 const RULES: readonly Rule[] = [
-  unknownRule,
   rowsMissingRule,
   wholeLocatorRule,
   wholeCitationRule,
@@ -854,9 +843,6 @@ function snapshotTaken(ctx: Pick<StampContext, 'listing' | 'pathExists'>): boole
 // denial reads the same everywhere.
 export function renderDocumentConformanceFinding(finding: DocumentConformanceFinding): string {
   switch (finding.rule) {
-    case 'doc_unknown_id': {
-      return `documentConformance names document(s) that were not delivered to this activity: ${finding.ids.join(', ')}. Delivered ids: ${finding.known.join(', ') || '(none)'}. Fix the ids, then re-submit.`;
-    }
     case 'doc_rows_missing': {
       const lines = finding.entries
         .map((entry) => `- ${entry.id}:\n${obligationLines(entry.owed)}`)

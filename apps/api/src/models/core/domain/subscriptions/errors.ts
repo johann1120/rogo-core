@@ -9,7 +9,6 @@ export type SkipReason =
   | 'needs_login'
   | 'cooldown'
   | 'low_usage'
-  | 'same_family_as_producer'
   | 'not_read_only'
   | 'unknown_profile'
   | 'busy';

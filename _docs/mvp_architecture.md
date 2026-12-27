@@ -75,7 +75,7 @@ Perform the actual work. All extend a base `Agent` abstraction.
 - Receive context (CR data, file paths, prior outputs) — context is assembled by the gatherer from the activity row's `context_requirements` JSONB, so what each activity reads is data-driven, not hard-coded per activity type.
 - Execute work in one of three modes — `headless` (Rogo runs the model unattended), `auto_session` (Rogo hosts a session the person answers in the UI), `user_session` (the person works it in their own editor and delivers with `/rogo-verdict`) — on whichever harness the execution profile names (Claude Code, dsh, Codex, Grok — `harnessIdSchema`); or wait for a human verdict; or auto-approve
 - Return structured output with clear status (`success` / `failed`)
-- Reviewers sit away from the author by level: L2 a different agent row, L3 a different model family; where the subscription table applies, each review's one agent is of the other vendor from the doer (the design and plan reviewed on Sol, code on Anthropic). The family rule is checked when an assignment is saved and in the system status; a run that breaks it goes ahead with a warning on its record.
+- Any agent may do any step, a review of its own work included; who reviews is the assignment alone. Where the subscription table applies, each review's one agent is by default of the other vendor from the doer (the design and plan reviewed on Sol, code on Anthropic).
 - System prompts are markdown files in the repo (`_docs/prompts/<activity_type>.md`) resolved by scope — not TypeScript constants.
 - Base handles: logging, session tracking, error capture, retries.
 

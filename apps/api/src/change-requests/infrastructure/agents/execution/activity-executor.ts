@@ -40,8 +40,6 @@ import { type EvidenceAssignment, reviewExperiment } from './review-experiment.j
 
 import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
-import type { SubscriptionLink } from '@rogo/api-schemas';
-import { subscriptionLinkFamilies } from '../../../../agent-execution/core/assignments/family-rule.js';
 import {
   agentForRun,
   checksMergeableBase,
@@ -53,7 +51,6 @@ import {
   panelTagOf,
   runStepId,
 } from '../../../../agent-execution/core/assignments/panel-run.js';
-import { resolveAssignmentForChangeRequest } from '../../../../agent-execution/core/assignments/resolve-for-change-request.js';
 import type {
   AgentConfig,
   AgentContext,
@@ -79,7 +76,6 @@ import {
   seatOf,
 } from '../../../../agent-execution/core/domain/session-anchor.js';
 import { getAgentFactory } from '../../../../agent-execution/core/ports/AgentFactory.port.js';
-import { getAgentService } from '../../../../agent-execution/core/ports/AgentService.port.js';
 import { takeSessionSaveFailure } from '../../../../agent-execution/core/ports/session-save-failures.js';
 import type { RecordAgentTraceSummary } from '../../../../agent-execution/infrastructure/agents/trace/recordAgentTrace.js';
 import { recordAgentTrace } from '../../../../agent-execution/infrastructure/agents/trace/recordAgentTrace.js';
@@ -103,7 +99,6 @@ import { withRunContext } from '../../../../run-context.js';
 import type { CaptureStart } from '../../../../run-insights/core/activity-replay/attempt-start.js';
 import {
   ChangeRequestNotFoundError,
-  IndependenceViolationError,
   UnknownActivityError,
 } from '../../../../shared/core/domain/errors.js';
 import type { IEventPublisher } from '../../../../shared/core/ports/EventPublisher.port.js';
@@ -117,24 +112,9 @@ import {
 } from '../../../core/deliverables/index.js';
 import { commitKeptRecords } from '../../../core/deliverables/kept-records.js';
 import { amendDelivery, inDeliveryLayout } from '../../../core/doer-reviewer/delivery.js';
-import { panelIndependence } from '../../../core/domain/activity-panel.js';
-import { toldAssuranceLevel } from '../../../core/domain/assurance-level.js';
 import { ActivityCancelledError } from '../../../core/domain/cancellation.js';
 import { gitLimitsForCr } from '../../../core/domain/git-limits.js';
-import type {
-  AgentIdentity,
-  IndependenceRequirement,
-  IndependenceVerdict,
-} from '../../../core/domain/independence.js';
-import {
-  checkIndependence,
-  describeIndependenceFailure,
-  isCannedNull,
-  requirementAt,
-} from '../../../core/domain/independence.js';
-import { independencePolicyFromFrozen } from '../../../core/domain/independence-policy.js';
 import type { ExecuteActivityInput } from '../../../core/domain/inputs.js';
-import { producerPanelSeats } from '../../../core/domain/producer-panel.js';
 import {
   draftRejectionsOf,
   rejectionLine,
@@ -188,11 +168,7 @@ import {
   withDesignChangeBlocked,
 } from './final-fix-commit.js';
 import { FixedTree } from './fixed-tree.js';
-import {
-  latestProducerAttempt,
-  latestProducerRecord,
-  producerRecords,
-} from './latest-producer-record.js';
+import { latestProducerAttempt } from './latest-producer-record.js';
 import { withDisagreedClaimVerdicts } from './panel-claim-verification.js';
 import { beginPersonAskAttempt } from './person-ask-attempt.js';
 import { placeRecord, type RecordPlace } from './place-record.js';
@@ -205,203 +181,6 @@ interface SubmitFacts {
   submitAttempts: number | null;
   lastRejection: string | null;
   sessionPath: string | null;
-}
-
-type ChainedAgent = AgentIdentity & { subscriptionFallbacks?: readonly SubscriptionLink[] };
-
-// A run that goes ahead although the L3 family rule is not met (review-panels
-// Decisions, R1): the rule is a configuration check, never a run gate, so the
-// verdict is kept on the record (`inputData.independence`) instead.
-interface IndependenceWarning {
-  requirement: 'family';
-  verdict: 'same_family';
-  producer: { agentId: string; family: string | null };
-}
-
-interface IndependenceOutcome {
-  // The families the validator must not run on (subscription-fallback D9).
-  excludeFamilies: readonly string[];
-  warning: IndependenceWarning | null;
-}
-
-const INDEPENDENT: IndependenceOutcome = { excludeFamilies: [], warning: null };
-
-// What this run is held to: the change request's frozen policy
-// (`review-and-ship.independence.*`) at the level the gate stated — a
-// consolidator's bound level, else `stepParameters.assuranceLevel`, else the L2 floor. `none`
-// for a run the gate made no demand of (a producer, the inert merge producer).
-async function requirementOf(input: ExecuteActivityInput): Promise<IndependenceRequirement> {
-  if (input.independence === undefined) return 'none';
-  const bound = input.panel?.role === 'consolidator' ? input.panel.level : null;
-  const level = bound ?? toldAssuranceLevel(input.parameters ?? {}) ?? 2;
-  const frozen = await getFrozenSettings().read(input.changeRequestId);
-  const policy = await independencePolicyFromFrozen(frozen);
-  return requirementAt(policy, level, input.panel?.role ?? 'single');
-}
-
-// Resolves the producer the step must be independent of, then applies the pure
-// rule under the run's requirement (`requirementOf`). A producer we cannot
-// resolve is a violation, never a pass — see `checkIndependence`. Returns the
-// families the validator must not run on: an agent with a subscription chain
-// passes on a link of another family, and its run keeps away from the
-// producer's (subscription-fallback D9).
-//
-// A panel member is held to `agent` at most (`requirementAt`), so no family is
-// ever excluded from it; the consolidator's run judges the whole panel
-// (`panelIndependence`). A `same_family` verdict — a single reviewer, or a
-// panel with no member of another family — is a warning the run goes ahead
-// under (R1); `same_agent` and `unknown_family` fail the run.
-async function assertIndependence(
-  input: ExecuteActivityInput,
-  repositoryId: string,
-  validator: ChainedAgent,
-  members: readonly LoadedPanelMember[] | null,
-): Promise<IndependenceOutcome> {
-  const demand = input.independence;
-  const requirement = await requirementOf(input);
-  if (demand === undefined || requirement === 'none') return INDEPENDENT;
-  const producer =
-    (await producerFromRecord(input, demand.producerActivityType)) ??
-    (await producerFromAssignment(input, repositoryId, demand.producerActivityType));
-  if (input.panel?.role === 'consolidator') {
-    const panelMembers = (members ?? []).map(({ agent }) => agent);
-    const verdict = panelIndependence(
-      requirement,
-      producer,
-      panelMembers.map((agent) => ({
-        agent,
-        linkFamilies: subscriptionLinkFamilies(agent.subscriptionFallbacks ?? []),
-      })),
-      validator,
-    );
-    if (verdict.ok) return INDEPENDENT;
-    if (verdict.reason === 'same_family' && producer !== null) {
-      return { excludeFamilies: [], warning: familyWarning(producer) };
-    }
-    const culprit = panelCulprit(verdict, producer, panelMembers, validator);
-    // `same_agent` is the per-seat `agent` rule; anything else is named by the
-    // level's own word, which the panel-wide family rule answers to.
-    throw new IndependenceViolationError(
-      input.activityType,
-      verdict.reason === 'same_agent' ? 'agent' : requirement,
-      `panel: ${describeIndependenceFailure(verdict, culprit, producer)}`,
-    );
-  }
-  await assertNotOnProducerPanel(input, demand.producerActivityType, validator);
-  const verdict = checkIndependence(
-    requirement,
-    validator,
-    producer,
-    subscriptionLinkFamilies(validator.subscriptionFallbacks ?? []),
-  );
-  if (verdict.ok) return { excludeFamilies: verdict.excludeFamilies ?? [], warning: null };
-  if (verdict.reason === 'same_family' && producer !== null) {
-    return { excludeFamilies: [], warning: familyWarning(producer) };
-  }
-  throw new IndependenceViolationError(
-    input.activityType,
-    requirement,
-    describeIndependenceFailure(verdict, validator, producer),
-  );
-}
-
-// A single reviewer held to `agent` or `family` must not be any agent that sat on its
-// producer's panel (_plans/mvp-rework/09-design-panel.md, "Independence", D4): the `agent` rule
-// against every seat since the step's latest redo — the cycle-1 members a revise does not name
-// included. `same_agent` fails the run, naming the seat. The family rule at L3 still judges the
-// producer that ran last (`producerFromRecord`), as before.
-async function assertNotOnProducerPanel(
-  input: ExecuteActivityInput,
-  producerActivityType: string,
-  validator: AgentIdentity,
-): Promise<void> {
-  const seats = producerPanelSeats(
-    await producerRecords(getCrStore().attempts, {
-      changeRequestId: input.changeRequestId,
-      phaseId: input.phaseId ?? null,
-      activityType: producerActivityType,
-    }),
-  );
-  for (const seat of seats) {
-    if (seat.agentId !== validator.id) continue;
-    const row = await getAgentService().findById(seat.agentId);
-    if (row === null) continue;
-    const verdict = checkIndependence('agent', validator, { ...row });
-    if (verdict.ok) continue;
-    throw new IndependenceViolationError(
-      input.activityType,
-      'agent',
-      `${validator.name} sat on the ${producerActivityType} panel as ${seat.seat}`,
-    );
-  }
-}
-
-function familyWarning(producer: AgentIdentity): IndependenceWarning {
-  return {
-    requirement: 'family',
-    verdict: 'same_family',
-    producer: { agentId: producer.id, family: producer.family },
-  };
-}
-
-// The seat a failed panel verdict is about, for its message: the member or
-// consolidator that IS the producer (`same_agent`), else the first member with
-// no declared family, else the consolidator.
-function panelCulprit(
-  verdict: Extract<IndependenceVerdict, { ok: false }>,
-  producer: AgentIdentity | null,
-  members: readonly AgentIdentity[],
-  consolidator: AgentIdentity,
-): AgentIdentity {
-  const seats = [...members, consolidator];
-  if (verdict.reason === 'same_agent') {
-    return seats.find((seat) => seat.id === producer?.id) ?? consolidator;
-  }
-  return members.find((member) => member.family === null) ?? consolidator;
-}
-
-// The producer that RAN (subscription-fallback D9): the agent row and mode of
-// the latest successful recorded execution of the producing activity in this
-// change request and phase. Its family is the ROW's, not the link's
-// (four-subscription-pairs.md): independence is judged between the assigned
-// agents, so a producer that fell back to the reviewer's vendor does not fail
-// the review. The record keeps the link and family that ran. Null for a
-// record written before executions named their family; the assignment is
-// read then, as it always was. A panel member's record is skipped: a panel
-// producer is its consolidator (review-panels 3.6, `latestProducerRecord`).
-async function producerFromRecord(
-  input: ExecuteActivityInput,
-  producerActivityType: string,
-): Promise<AgentIdentity | null> {
-  const inputData = await latestProducerRecord(getCrStore().attempts, {
-    changeRequestId: input.changeRequestId,
-    phaseId: input.phaseId ?? null,
-    activityType: producerActivityType,
-  });
-  const execution = (inputData as { execution?: Partial<RecordedExecution> } | null)?.execution;
-  if (execution?.agentId === undefined || execution.family === undefined) return null;
-  const row = await getAgentService().findById(execution.agentId);
-  if (row === null) return null;
-  return { ...row, mode: execution.mode ?? row.mode };
-}
-
-// The producer the assignment resolves to, the same way the validator's was.
-// The producer's MODE comes from the assignment it actually resolved to — a
-// `user_session` producer is a person's work (see `isModelBacked`).
-async function producerFromAssignment(
-  input: ExecuteActivityInput,
-  repositoryId: string,
-  producerActivityType: string,
-): Promise<AgentIdentity | null> {
-  const resolvedProducer = await resolveAssignmentForChangeRequest({
-    activityType: producerActivityType,
-    repositoryId,
-    changeRequestId: input.changeRequestId,
-  });
-  const producerAgentId = resolvedProducer?.assignment.agentId ?? null;
-  const producerRow =
-    producerAgentId === null ? null : await getAgentService().findById(producerAgentId);
-  return producerRow === null || resolvedProducer === null ? null : { ...producerRow };
 }
 
 // Whether the attempt got past its setup into the run's own try, which logs its failure itself.
@@ -462,16 +241,14 @@ export class ActivityExecutor implements IActivityExecutor {
 
   // What the agent is handed: the gathered context, the run's runtime handles
   // (cancel, deadline — never through the gatherer's serialisable params) and
-  // the subscription chain's (D6, D9): the families to keep away from, the
+  // the subscription chain's (D6): the
   // worktree's restore for a writing run, and a copy of the worktree for a
   // look-only run a `checked` link may take (codex-look-only-steps.md). A
   // panel run is also told its seat (review-panels 3.2, 3.4) and, for a
   // member, where its checks run (3.8). And the headless run caps the change
   // request froze at its start (step-execution-limits 3.1), read here because
   // `model-agent` builds the host and the soft deadline before `contract-run`
-  // runs, and the prose path never reaches `contract-run` at all. And the
-  // agent's model family, which the obligation judge must differ from
-  // (in-session-doer-validation 5.3).
+  // runs, and the prose path never reaches `contract-run` at all.
   private async agentContextFor(
     input: ExecuteActivityInput,
     opts: ExecuteActivityOptions,
@@ -482,7 +259,6 @@ export class ActivityExecutor implements IActivityExecutor {
       agentConfig: AgentConfig;
       family: string | null;
       cr: { id: string; repositoryId: string };
-      excludeFamilies: readonly string[];
       members: readonly LoadedPanelMember[] | null;
       seat: SessionSeat | null;
       fixedTree: FixedTree | null;
@@ -540,8 +316,6 @@ export class ActivityExecutor implements IActivityExecutor {
       ...(opts.signal !== undefined && { signal: opts.signal }),
       ...(opts.deadlineAt !== undefined && { deadlineAt: opts.deadlineAt }),
       caps,
-      modelFamily: run.family,
-      ...(run.excludeFamilies.length > 0 && { excludeFamilies: run.excludeFamilies }),
       ...(restoreWorkspace !== undefined && { restoreWorkspace }),
       ...(lookOnlyCopy !== undefined && { lookOnlyCopy }),
       ...(input.panel !== undefined && { panel: panelRunContextOf(input.panel, run.members) }),
@@ -755,7 +529,7 @@ export class ActivityExecutor implements IActivityExecutor {
     placed: RecordPlace | null;
   }): Promise<ExecuteActivityResult> {
     const { input, opts, progress, cr, agent, agentConfig, record, stepId, stepKey } = attempt;
-    const { inputData, headAtStart, attemptNumber, isRetry, placed } = attempt;
+    const { headAtStart, attemptNumber, isRetry, placed } = attempt;
     const log = getLogger();
     log.info({ agentId: agent.id, isRetry }, 'executor.record.created');
 
@@ -828,26 +602,8 @@ export class ActivityExecutor implements IActivityExecutor {
       // starts (push-failure-and-redo-recovery 3.2); still failing, it waits for the next push.
       await this.pushPendingBeforeStep(cr);
 
-      // Reviewer independence (review-levels Phase 4). Enforced HERE because
-      // this is the only place that knows which agent row a step actually
-      // resolved to — the gate picks the activity type, the resolver picks the
-      // agent. Loud on failure: an L3 that quietly ran as an L2 would stamp the
-      // change with a review it never got.
-      //
-      // Inside the try, AFTER the record exists, so a violation is a `failed`
-      // activity record carrying the reason. Thrown before the insert it left
-      // no row at all: the gate counted a missing verdict and sent the producer
-      // round again, while the UI showed only the validators that did run and
-      // no trace of the one that could not. A step that cannot run is a step
-      // that ran and failed, not a step that never existed.
-      //
-      // A consolidator reads its members' records first: the panel's
-      // independence is judged on their agents, and the agent is handed their
-      // deliveries (review-panels 3.3, 3.4).
-      const revision = await verifyTurn(input, agent.id, isCannedNull(agent));
+      const revision = await verifyTurn(input, agent.id);
       const members = await this.consolidatorMembers(input);
-      const independence = await assertIndependence(input, cr.repositoryId, { ...agent }, members);
-      await this.recordIndependenceWarning(record, inputData, independence.warning, agent);
 
       // The cancellation signal is a runtime handle, threaded onto the context
       // here (never through the gatherer's serialisable params).
@@ -881,7 +637,6 @@ export class ActivityExecutor implements IActivityExecutor {
         agentConfig,
         family: agent.family,
         cr,
-        excludeFamilies: independence.excludeFamilies,
         members,
         seat,
         fixedTree,
@@ -1126,36 +881,6 @@ export class ActivityExecutor implements IActivityExecutor {
     return panelMembersOf(input.panel, records);
   }
 
-  // A run that goes ahead although the L3 family rule is not met (R1): the
-  // verdict on its record, `inputData.independence`, and a warning line. The
-  // record's own `inputData` is the base — a retry's keeps its first attempt's.
-  // Nothing to write when there is no warning.
-  private async recordIndependenceWarning(
-    record: { id: string; inputData?: unknown },
-    written: Prisma.InputJsonValue,
-    warning: IndependenceWarning | null,
-    validator: AgentIdentity,
-  ): Promise<void> {
-    if (warning === null) return;
-    const base =
-      typeof record.inputData === 'object' && record.inputData !== null
-        ? (record.inputData as Prisma.InputJsonObject)
-        : (written as Prisma.InputJsonObject);
-    await getCrStore().attempts.update(record.id, {
-      inputData: { ...base, independence: warning as unknown as Prisma.InputJsonObject },
-    });
-    getLogger().warn(
-      {
-        activityRecordId: record.id,
-        requirement: warning.requirement,
-        verdict: warning.verdict,
-        validator: { agentId: validator.id, name: validator.name, family: validator.family },
-        producer: warning.producer,
-      },
-      'executor.independence.same_family',
-    );
-  }
-
   // ── The wide event ────────────────────────────────────────────────────────
   //
   // ONE structured line per activity, carrying every dimension and every
@@ -1278,8 +1003,6 @@ export class ActivityExecutor implements IActivityExecutor {
         // on the wrong thing half the time.
         cycle: input.cycle ?? 1,
         attemptNumber: record.attemptNumber,
-        // The producer this run sits apart from, absent on a producer.
-        independence: input.independence ?? null,
         // A panel run's seat (review-panels 3.7): member and key, or
         // consolidator; null for a single agent's run.
         panel: input.panel === undefined ? null : panelTagOf(input.panel),
@@ -2271,11 +1994,7 @@ async function keepFixChanges(input: ExecuteActivityInput, result: AgentResult):
   }
 }
 
-async function verifyTurn(
-  input: ExecuteActivityInput,
-  actorId: string,
-  canned: boolean,
-): Promise<unknown> {
+async function verifyTurn(input: ExecuteActivityInput, actorId: string): Promise<unknown> {
   const turn = input.flowTurn;
   if (!turn) return;
   const attempts = getCrStore().attempts;
@@ -2285,7 +2004,7 @@ async function verifyTurn(
     turn.role === 'publish'
       ? await latestProducerAttempt(attempts, { ...scope, activityType: turn.reviewer })
       : null;
-  assertTurnEvidence(input, actorId, base, verdict, canned);
+  assertTurnEvidence(input, actorId, base, verdict);
   return readReviewRevision(verdict?.outputData);
 }
 

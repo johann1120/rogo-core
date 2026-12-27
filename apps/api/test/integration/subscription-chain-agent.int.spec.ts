@@ -75,7 +75,6 @@ function contextOf(stepParameters: Record<string, unknown>): AgentContext {
     history: '',
     phase: null,
     areas: null,
-    excludeFamilies: ['anthropic'],
     agentConfig: CONFIG,
   };
 }
@@ -209,7 +208,6 @@ describe('a chained run, from the agent', () => {
     expect(result.status).toBe('success');
     expect(seen?.subscription).toMatchObject({
       holder: 'rec-1',
-      excludeFamilies: ['anthropic'],
       links: [
         { harness: 'codex', effort: 'high' },
         { harness: 'grok', effort: 'high' },

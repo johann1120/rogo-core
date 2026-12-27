@@ -59,7 +59,6 @@ export class AgentFeatureHeadlessRuns implements FeatureHeadlessRuns {
       holder: `${input.owner.feature}:${input.owner.id}`,
       ...(links.length > 0 && { links }),
       ...(unresolved.length > 0 && { unresolved }),
-      ...(shape.excludeFamilies !== undefined && { excludeFamilies: shape.excludeFamilies }),
       ...(shape.deadlineAt !== undefined && { deadlineAt: shape.deadlineAt }),
       ...(shape.lookOnlyCopy !== undefined && { lookOnlyCopy: shape.lookOnlyCopy }),
       ...(shape.leaseKind !== undefined && { leaseKind: shape.leaseKind }),

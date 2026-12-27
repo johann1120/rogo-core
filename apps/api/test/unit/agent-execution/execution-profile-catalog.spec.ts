@@ -48,7 +48,7 @@ vi.mock('../../../src/agent-execution/core/domain/execution-profile.js', async (
 });
 
 // The name a profile's agent row would compute — the thing two rows must not
-// share, since `assertNoTwin` refuses the second and independence is per row.
+// share, since `assertNoTwin` refuses the second.
 function nameOf(p: ExecutionProfile): string {
   return computeAgentName({
     type: 'model',
@@ -216,8 +216,7 @@ describe('shipped catalog', () => {
   });
 
   // The headless Claude pair lives on one model, so the reviewer's computed
-  // name must differ on effort — otherwise the two seeded rows are twins and
-  // every review throws `IndependenceViolationError` before it runs.
+  // name must differ on effort — otherwise the two seeded rows are twins.
   it('keeps the headless Claude reviewer nameably distinct from its producer', () => {
     const producer = executionProfile('headless-claude-sonnet-5-5');
     const reviewer = executionProfile('headless-claude-sonnet-5-5-review');
@@ -235,17 +234,12 @@ describe('shipped catalog', () => {
   });
 
   // A name IS an agent's identity, so the reviewing profile must compute a
-  // different one from the producing profile. Two rows sharing a name means
-  // validator and producer are the same row, and every review then throws
-  // `IndependenceViolationError` before it runs — observed on the rig as four
-  // reviewers "rejecting" with no comments and the architect rewriting against
-  // nothing until the gate exhausted.
+  // different one from the producing profile.
   //
   // The ml01 pair used to make this work with an effort gap, because the two
   // shared a model. That reviewing profile is deleted (operator directive): it
   // could not get a valid payload past `submit_design_review`. The reviewer is
-  // now a different MODEL, and a different family with it, which is what an L3
-  // review demands anyway — so the names differ on more than effort.
+  // now a different MODEL, so the names differ on more than effort.
   it('keeps the reviewing profile nameably distinct from the producing one', () => {
     const producer = executionProfile('headless-dsh-qwen3-8');
     const reviewer = executionProfile('headless-dsh-openrouter-deepseek-v4-flash-review');

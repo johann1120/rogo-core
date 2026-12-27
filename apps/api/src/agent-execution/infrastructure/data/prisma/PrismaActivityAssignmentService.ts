@@ -80,8 +80,8 @@ export class PrismaActivityAssignmentService implements IActivityAssignmentServi
       }
       return tx.activityAgent.findUniqueOrThrow({ where: { id }, include: WITH_PANEL_MEMBERS });
     });
-    // The readiness checks (`assignments.global`, `assignments.independence`)
-    // read these rows, and their report is cached behind a short TTL.
+    // The readiness check `assignments.global`
+    // reads these rows, and the report is cached behind a short TTL.
     // Invalidating HERE — the one write seam for an assignment — is what makes
     // the banner disappear the moment the operator fixes what it named, rather
     // than seconds later.

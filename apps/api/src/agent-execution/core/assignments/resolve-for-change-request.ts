@@ -2,8 +2,7 @@
 // told assurance level joins the cascade (five-signal-design-triage Phase 3).
 //
 // Every caller that resolves an assignment for a CR goes through here: the
-// executor (for the step it runs AND the producer an independence check
-// compares against), the hosted-session service, the deep links and the VS
+// executor, the hosted-session service, the deep links and the VS
 // Code provisioning route, the dev-assessment harness, the CR snapshot. Two of
 // them disagreeing about which row is in force is exactly the bug a
 // depth-keyed row would otherwise introduce — the executor picking the

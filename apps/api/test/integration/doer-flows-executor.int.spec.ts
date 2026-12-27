@@ -67,7 +67,7 @@ function reviewTurn(reviewer: string, turn: number): Json {
     turn,
     producer: PRODUCER,
     reviewer,
-    assignment: turn % 2 === 1 ? reviewer : PRODUCER,
+    assignment: reviewer,
     role: 'review',
   };
 }
@@ -257,7 +257,7 @@ describe('review and fix through the gate, the executor and the assignments', ()
       },
       {
         activityType: L2,
-        agentId: OPUS,
+        agentId: SOL,
         status: 'success',
         flowTurn: reviewTurn(L2, 2),
         doerFlow: FLOW,
@@ -293,7 +293,7 @@ describe('review and fix through the gate, the executor and the assignments', ()
         rounds: undefined,
       },
       {
-        agentId: OPUS,
+        agentId: SOL,
         activityType: L2,
         session: 'session-2',
         resume: undefined,
@@ -327,7 +327,7 @@ describe('review and fix through the gate, the executor and the assignments', ()
     expect(second.outputData?.['decision']).toBe('approved');
   });
 
-  it('a person as the designer at assurance level 3 never takes a turn: the every-level designer reviews the revision', async () => {
+  it('a person as the designer at assurance level 3 never takes a turn: the reviewer reviews its revision', async () => {
     const awaitVerdict = vi.fn(() => Promise.reject(new Error('unexpected human wait')));
     world = await FlowWorld.open({
       level: 3,
@@ -361,13 +361,13 @@ describe('review and fix through the gate, the executor and the assignments', ()
       },
       {
         activityType: L3,
-        agentId: OPUS,
+        agentId: SOL,
         status: 'success',
         flowTurn: reviewTurn(L3, 2),
         doerFlow: FLOW,
       },
     ]);
-    expect(world.modelCalls.map((model) => model.agentId)).toEqual([SOL, OPUS]);
+    expect(world.modelCalls.map((model) => model.agentId)).toEqual([SOL, SOL]);
     expect(world.designerCalls).toEqual([
       { agentId: PERSON, recordId: world.designId, panel: undefined },
     ]);
@@ -377,7 +377,7 @@ describe('review and fix through the gate, the executor and the assignments', ()
     expect(accepted()).toHaveLength(1);
   });
 
-  describe('no self-approval, through the executor', () => {
+  describe('the evidence of a turn, through the executor', () => {
     it('refuses a publication by an agent other than the correcting reviewer', async () => {
       const review = await revised();
       world.store.agents.set(OTHER, { ...seededAgent(SOL), id: OTHER });
@@ -427,26 +427,15 @@ describe('review and fix through the gate, the executor and the assignments', ()
       expect(accepted()).toEqual([]);
     });
 
-    it('refuses a review by the author of the current revision', async () => {
+    it('runs a review by the author of the current revision', async () => {
       const review = await revised();
-      const published = await world.execute(publishInput(L2, review.activityRecordId));
-      expect(published.result.status).toBe('success');
-      expect(world.record(published.activityRecordId).agentId).toBe(SOL);
+      await world.execute(publishInput(L2, review.activityRecordId));
+      world.scripts.push(approve);
 
-      await expect(world.execute(world.reviewTurn(3, 2))).rejects.toThrow(
-        'An independent reviewer and a delivered candidate are required',
-      );
+      const second = await world.execute(world.reviewTurn(2, 2));
 
-      const last = world.gateAttempts().at(-1);
-      expect(last === undefined ? undefined : facts(last)).toEqual({
-        activityType: L2,
-        agentId: SOL,
-        status: 'failed',
-        flowTurn: reviewTurn(L2, 3),
-        doerFlow: FLOW,
-      });
-      expect(world.modelCalls).toHaveLength(1);
-      expect(accepted().map((row) => row.id)).toEqual([published.activityRecordId]);
+      expect(second.result.status).toBe('success');
+      expect(world.record(second.activityRecordId).agentId).toBe(SOL);
     });
   });
 
@@ -486,11 +475,11 @@ describe('review and fix through the gate, the executor and the assignments', ()
       ).toEqual([
         [L2, SOL, 'success'],
         [PRODUCER, SOL, 'success'],
-        [L2, OPUS, 'success'],
+        [L2, SOL, 'success'],
       ]);
       expect(accepted()).toHaveLength(1);
       expect(reviewedOf(world.gateAttempts().at(-1))).toBe(accepted()[0]?.id);
-      expect(world.modelCalls.map((model) => model.agentId)).toEqual([SOL, OPUS]);
+      expect(world.modelCalls.map((model) => model.agentId)).toEqual([SOL, SOL]);
       expect(world.designerCalls).toHaveLength(1);
     });
 
@@ -515,8 +504,8 @@ describe('review and fix through the gate, the executor and the assignments', ()
       expect(accepted()).toHaveLength(1);
       expect(summaryOf(accepted()[0])).toEqual([CORRECTED]);
       expect(reviewedOf(world.gateAttempts().at(-1))).toBe(recordId);
-      expect(world.gateAttempts().at(-1)?.agentId).toBe(OPUS);
-      expect(world.modelCalls.map((model) => model.agentId)).toEqual([SOL, OPUS]);
+      expect(world.gateAttempts().at(-1)?.agentId).toBe(SOL);
+      expect(world.modelCalls.map((model) => model.agentId)).toEqual([SOL, SOL]);
       expect(world.designerCalls).toHaveLength(1);
     });
 
@@ -544,7 +533,7 @@ describe('review and fix through the gate, the executor and the assignments', ()
       expect(second.status, second.errorMessage).toBe('success');
       expect(accepted()).toHaveLength(1);
       expect(reviewedOf(world.gateAttempts().at(-1))).toBe(accepted()[0]?.id);
-      expect(world.gateAttempts().at(-1)?.agentId).toBe(OPUS);
+      expect(world.gateAttempts().at(-1)?.agentId).toBe(SOL);
       expect(world.designerCalls).toHaveLength(1);
     });
   });
@@ -620,7 +609,7 @@ describe('review and fix through the gate, the executor and the assignments', ()
       },
       {
         activityType: L2,
-        agentId: OPUS,
+        agentId: SOL,
         status: 'success',
         flowTurn: reviewTurn(L2, 2),
         doerFlow: FLOW,
@@ -655,7 +644,7 @@ describe('review and fix through the gate, the executor and the assignments', ()
         rounds: undefined,
       },
       {
-        agentId: OPUS,
+        agentId: SOL,
         activityType: L2,
         session: 'session-2',
         resume: undefined,
@@ -712,7 +701,7 @@ describe('review and fix through the gate, the executor and the assignments', ()
       ]),
     ).toEqual([
       [SOL, L3, 'low', 'low', 'low'],
-      [OPUS, L3, 'high', 'high', 'high'],
+      [SOL, L3, 'low', 'low', 'low'],
     ]);
     expect(
       world.gateAttempts().map((row) => {
@@ -722,7 +711,7 @@ describe('review and fix through the gate, the executor and the assignments', ()
     ).toEqual([
       [L3, SOL, 'low'],
       [PRODUCER, SOL, 'low'],
-      [L3, OPUS, 'high'],
+      [L3, SOL, 'low'],
     ]);
   });
 
@@ -752,36 +741,22 @@ describe('review and fix through the gate, the executor and the assignments', ()
       nothingRan();
       expect(world.scripts).toHaveLength(2);
     });
+  });
 
-    it('the designer and the reviewer as the same single agent are refused before any runner is called', async () => {
-      world = await FlowWorld.open({
-        before: (seeded) => {
-          seeded.assign(PRODUCER, SOL, []);
-        },
-      });
-      expect(world.record(world.designId).agentId).toBe(SOL);
-      world.scripts.push(revise(), approve);
-
-      const refusal = await world.executor
-        .execute(world.reviewTurn(1, 2))
-        .catch((error: unknown) => error);
-
-      expect(refusal).toBeInstanceOf(FlowRefusedError);
-      expect((refusal as Error).message).toContain(
-        "Review and fix needs a second agent, other than its reviewer, on the designer's assignment at assurance level 2",
-      );
-      nothingRan();
-
-      const result = await world.gate();
-
-      expect(result.status).toBe('blocked');
-      expect(result.failure?.type).toBe('FlowRefusedError');
-      expect(world.dispatched.map((input) => [input.activityType, input.flowTurn?.role])).toEqual([
-        [L2, 'review'],
-      ]);
-      nothingRan();
-      expect(world.scripts).toHaveLength(2);
+  it('one agent designs, reviews, fixes and approves', async () => {
+    world = await FlowWorld.open({
+      before: (seeded) => {
+        seeded.assign(PRODUCER, SOL, []);
+      },
     });
+    expect(world.record(world.designId).agentId).toBe(SOL);
+    world.scripts.push(revise(), approve);
+
+    const result = await world.gate();
+
+    expect(result.status, result.errorMessage).toBe('success');
+    expect(world.modelCalls.map((model) => model.agentId)).toEqual([SOL, SOL]);
+    expect(accepted()).toHaveLength(1);
   });
 
   describe('the reviewer’s session', () => {

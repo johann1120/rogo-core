@@ -519,8 +519,7 @@ export function ReviewFlowSummary({
       </ol>
       {path.approval !== null && (
         <p className="text-xs" data-testid="review-flow-approval">
-          Independently approved by {agentNameOf(path.approval.review)} in turn {path.approval.turn}
-          .
+          Approved by {agentNameOf(path.approval.review)} in turn {path.approval.turn}.
         </p>
       )}
     </section>

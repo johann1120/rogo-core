@@ -336,8 +336,8 @@ describe('the fixture level through a two-cycle gate', () => {
     ).toEqual([
       ['review', 1, 'fixture_review_l2', null],
       ['publish', 1, 'fixture_review_l2', 'fixture_review_l2-1'],
-      ['review', 2, 'fixture_doer', null],
-      ['publish', 2, 'fixture_doer', 'fixture_review_l2-2'],
+      ['review', 2, 'fixture_review_l2', null],
+      ['publish', 2, 'fixture_review_l2', 'fixture_review_l2-2'],
       ['review', 3, 'fixture_review_l2', null],
     ]);
   });
@@ -395,7 +395,7 @@ describe('the fixture level through a two-cycle gate', () => {
       ['fixture_review_l2', 2, 'review', 'fixture_review_l2'],
       ['fixture_doer', 3, 'publish', 'fixture_review_l2'],
       [CHECK, 3, null, null],
-      ['fixture_review_l2', 3, 'review', 'fixture_doer'],
+      ['fixture_review_l2', 3, 'review', 'fixture_review_l2'],
     ]);
   });
   it.each([

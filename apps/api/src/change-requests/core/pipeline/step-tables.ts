@@ -104,10 +104,6 @@ export const CR_STEPS: readonly StepTableRow[] = [
     // architect's level declares them (`activities/solution-design/level.ts`).
     // The level raises the evidence bar, not the head count.
     //
-    // L3 is a reviewer of a different model family — a second pass by the
-    // same family is worth nothing, and that is what `independence` on the
-    // validator call enforces.
-    //
     // The concern lenses (security, ops, cost) no longer run here. Rounds
     // that ran them before — a past CR's records, an in-flight CR on its
     // frozen definition — are still read as this gate's

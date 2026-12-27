@@ -420,8 +420,8 @@ describe('document delivery scoped by the files a run is at (pipeline-efficiency
       documentConformanceFindings(
         [{ documentId: 'rule.web', status: 'holds', locator: 'src/a.ts' }],
         gateCtx,
-      )[0],
-    ).toMatchObject({ rule: 'doc_unknown_id', ids: ['rule.web'] });
+      ),
+    ).toEqual(documentConformanceFindings([], gateCtx));
   });
 
   describe('who is told it owes rows (12c)', () => {

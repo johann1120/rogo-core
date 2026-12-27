@@ -339,7 +339,6 @@ describe('runGateCycle — a panel on design_review_l2, single lenses', () => {
     expect(asked?.activityTypes).toEqual(['design_review_l2']);
 
     const gateId = designGate().id;
-    const demand = { producerActivityType: 'solution_architect' };
     const [m1, m2] = [run.ofSeat('design_review_l2~m1'), run.ofSeat('design_review_l2~m2')];
     expect(m1).toHaveLength(1);
     expect(m2).toHaveLength(1);
@@ -351,7 +350,6 @@ describe('runGateCycle — a panel on design_review_l2, single lenses', () => {
         activityType: 'design_review_l2',
         stepId: gateId,
         cycle: 1,
-        independence: demand,
         panel: { role: 'member', key, agentId },
         parameters: { assuranceLevel: 2 },
       });
@@ -362,7 +360,6 @@ describe('runGateCycle — a panel on design_review_l2, single lenses', () => {
       activityType: 'design_review_l2',
       stepId: gateId,
       cycle: 1,
-      independence: demand,
       panel: {
         role: 'consolidator',
         agentId: 'agent-consolidator',
@@ -951,7 +948,6 @@ describe('runActivity — a test-only panel-capable plain step', () => {
     expect(run.seats()).toEqual(['test_step~m1', 'test_step~m2', 'test_step#consolidator']);
     for (const call of run.calls) {
       expect(call).toMatchObject({ stepId: 'step-test', cycle: 1, parameters: { told: true } });
-      expect(Object.keys(call)).not.toContain('independence');
     }
     expect(run.ofSeat('test_step#consolidator')[0]?.panel).toEqual({
       role: 'consolidator',

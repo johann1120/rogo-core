@@ -46,11 +46,11 @@ const approves: CodeReviewScript = async (run) => {
   return {};
 };
 
-async function fixed(turn: number, deliveryId: string, content: string, author?: string) {
+async function fixed(turn: number, deliveryId: string, content: string) {
   world.scripts.push(writes(content));
-  const review = await world.execute(world.review(turn, deliveryId, author));
+  const review = await world.execute(world.review(turn, deliveryId));
   expect(review.result.status, review.result.errorMessage).toBe('success');
-  const published = await world.execute(world.publish(turn, review.activityRecordId, author));
+  const published = await world.execute(world.publish(turn, review.activityRecordId));
   expect(published.result.status, published.result.errorMessage).toBe('success');
   return { review: review.activityRecordId, published: published.activityRecordId };
 }
@@ -77,7 +77,7 @@ describe('what the page is served of a review that fixes the code', () => {
     });
     const fix = await fixed(1, v0, FIRST);
     world.scripts.push(approves);
-    const approval = await world.execute(world.review(2, fix.published, CODE_REVIEW));
+    const approval = await world.execute(world.review(2, fix.published));
 
     const snapshot = await getCrSnapshotService().getSnapshot(world.crId, null);
     const records = [
@@ -121,13 +121,13 @@ describe('what the page is served of a review that fixes the code', () => {
       outcome: 'approved',
       revisionOf: null,
     });
-    expect(recordOf(approval.activityRecordId).agentId).toBe(OPUS);
+    expect(recordOf(approval.activityRecordId).agentId).toBe(SOL);
   });
 
   it('two fixes of the same file are each read by their review, also once the worktree is gone', async () => {
     const v0 = await world.developed();
     const one = await fixed(1, v0, FIRST);
-    const two = await fixed(2, one.published, SECOND, CODE_REVIEW);
+    const two = await fixed(2, one.published, SECOND);
     const phase = await reads({ phaseId: PHASE });
     world.harness.store.worktrees.delete(worktreeKey(TEST_IDS.repositoryId, world.crId));
 
@@ -181,7 +181,7 @@ describe('what the page is served of a review that fixes the code', () => {
     const v0 = await world.developed();
     const one = await fixed(1, v0, FIRST);
     world.scripts.push(approves);
-    const approval = await world.execute(world.review(2, one.published, CODE_REVIEW));
+    const approval = await world.execute(world.review(2, one.published));
     const other = await getPhaseService().create({
       changeRequestId: world.crId,
       phaseNumber: 2,

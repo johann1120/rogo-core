@@ -1,10 +1,8 @@
-// The executor's side of a subscription chain (_plans/subscription-fallback/design.md, D6, D9): an
-// L3 validator with a chain is checked against the producer that RAN — its latest successful
-// recorded execution's agent, judged by that agent's own family (four-subscription-pairs.md) —
-// and, when its own main is that family, runs with it excluded; a writing step on an agent with a chain
-// gets the worktree's restore, a read-only one never does; and a read-only step whose agent has a
-// link that cannot hold one (`checked`, Codex) gets a copy of the worktree to run it in
-// (codex-look-only-steps.md) — a writing step, or an agent with no such link, never does.
+// The executor's side of a subscription chain (_plans/subscription-fallback/design.md, D6): a
+// writing step on an agent with a chain gets the worktree's restore, a read-only one never does;
+// and a read-only step whose agent has a link that cannot hold one (`checked`, Codex) gets a copy
+// of the worktree to run it in (codex-look-only-steps.md) — a writing step, or an agent with no
+// such link, never does.
 
 import type { PrismaClient } from '@prisma/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -22,10 +20,7 @@ import { FakeEventPublisher } from '../../src/shared/core/ports/__fakes__/FakeEv
 import { fakeUuid } from '../../src/shared/core/ports/__fakes__/store.js';
 import { createCrWithBranch } from '../_helpers/change-requests.js';
 import { executorOver } from '../_helpers/executor-over.js';
-import { freezeIndependence } from '../_helpers/independence-policy.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
-
-const PRODUCER_ID = '00000000-0000-4000-8000-0000000000c1';
 
 const CHAINED: Partial<Agent> = {
   type: 'model',
@@ -54,26 +49,19 @@ class Seeing extends BaseAgent {
   }
 }
 
-// The executor's own writes, and the producer's recorded execution.
+// The executor's own writes.
 function row(id: string) {
   return { id, attemptNumber: 1 };
 }
 
-function stubPrisma(producerExecution: Record<string, unknown> | null): PrismaClient {
+function stubPrisma(): PrismaClient {
   return {
     activityRecord: {
       create: (args: { data: { id: string } }) => Promise.resolve(row(args.data.id)),
       upsert: ({ where }: { where: { id: string } }) => Promise.resolve(row(where.id)),
       update: ({ where }: { where: { id: string } }) => Promise.resolve(row(where.id)),
       findUnique: () => Promise.resolve({ outputData: null }),
-      // The producer's records the panel-seat check reads (mvp-rework 09): no panel ran here;
-      // its latest record (the store's `find` with `limit: 1`), with the execution it ran.
-      findMany: (args: { take?: number }) =>
-        Promise.resolve(
-          args.take !== 1 || producerExecution === null
-            ? []
-            : [{ inputData: { execution: producerExecution } }],
-        ),
+      findMany: () => Promise.resolve([]),
     },
   } as unknown as PrismaClient;
 }
@@ -83,27 +71,6 @@ describe('the executor, for an agent with a subscription chain', () => {
   beforeEach(() => {
     harness = buildTestApp();
     seen.context = undefined;
-    const now = new Date('2026-10-03T00:00:00.000Z');
-    harness.store.agents.set(PRODUCER_ID, {
-      id: PRODUCER_ID,
-      name: 'claude-headless-sonnet-5-5-high',
-      description: null,
-      type: 'model',
-      family: 'anthropic',
-      harness: 'claude_code',
-      model: 'claude-sonnet-5-5',
-      mode: 'headless',
-      effort: 'high',
-      maxBudgetUsd: null,
-      taskBudgetTokens: null,
-      permissionMode: 'bypassPermissions',
-      authMode: 'subscription',
-      contextWindow: null,
-      configuration: {},
-      isActive: true,
-      createdAt: now,
-      updatedAt: now,
-    });
     const agent = harness.store.agents.get(TEST_IDS.nullAgentId);
     if (agent === undefined) throw new Error('the harness seeds the Null agent');
     harness.store.agents.set(agent.id, { ...agent, ...CHAINED });
@@ -116,82 +83,24 @@ describe('the executor, for an agent with a subscription chain', () => {
     resetAllPorts();
   });
 
-  // `independence`: what the run is held to, frozen as the change request's policy at every
-  // level, and the producer the gate names (review-independence-setting).
-  async function execute(
-    activityType: string,
-    producerExecution: Record<string, unknown> | null,
-    independence?: { requirement: 'family'; producerActivityType: string },
-  ) {
+  async function execute(activityType: string) {
     const cr = await createCrWithBranch(
       { repositoryId: TEST_IDS.repositoryId, title: 'Chain', requirements: '# r\n' },
       'tester',
     );
-    if (independence !== undefined) {
-      const { requirement } = independence;
-      await freezeIndependence(cr.id, { 1: requirement, 2: requirement, 3: requirement });
-    }
-    await executorOver(
-      new FakeEventPublisher(harness.store),
-      stubPrisma(producerExecution),
-    ).execute({
+    await executorOver(new FakeEventPublisher(harness.store), stubPrisma()).execute({
       correlationId: `corr_${fakeUuid()}`,
       activityType,
       changeRequestId: cr.id,
-      ...(independence !== undefined && {
-        independence: { producerActivityType: independence.producerActivityType },
-      }),
     });
     return seen.context;
   }
 
-  it('checks an L3 validator against the producer that ran, and excludes its family', async () => {
-    const seen = await execute(
-      'design_review_l3',
-      {
-        agentId: PRODUCER_ID,
-        mode: 'headless',
-        harness: 'claude_code',
-        model: 'claude-sonnet-5-5',
-        effort: 'high',
-        family: 'anthropic',
-        link: 0,
-      },
-      { requirement: 'family', producerActivityType: 'solution_architect' },
-    );
-    expect(seen?.excludeFamilies).toEqual(['anthropic']);
-    // A read-only review never gets the worktree's restore.
+  it('a review of the same model’s work runs on its own agent, with nothing left out', async () => {
+    const seen = await execute('design_review_l3');
+    expect(seen).toBeDefined();
     expect(seen?.restoreWorkspace).toBeUndefined();
-    // Its chain (Claude → Grok) holds a read-only run everywhere: no copy.
     expect(seen?.lookOnlyCopy).toBeUndefined();
-  });
-
-  // four-subscription-pairs.md — the producer is judged by its assigned agent: a GPT producer that
-  // fell back to Claude does not make a Claude reviewer the same family.
-  it('judges a producer that ran on a fallback by its own agent, and excludes nothing', async () => {
-    const gptProducer = harness.store.agents.get(PRODUCER_ID);
-    if (gptProducer === undefined) throw new Error('the producer is seeded above');
-    harness.store.agents.set(PRODUCER_ID, {
-      ...gptProducer,
-      family: 'openai',
-      harness: 'codex',
-      model: 'gpt-6.1-sol',
-      subscriptionFallbacks: [{ profile: 'headless-claude-opus-5-5', effort: 'xhigh' }],
-    });
-    const seen = await execute(
-      'design_review_l3',
-      {
-        agentId: PRODUCER_ID,
-        mode: 'headless',
-        harness: 'claude_code',
-        model: 'claude-opus-5-5',
-        effort: 'xhigh',
-        family: 'anthropic',
-        link: 1,
-      },
-      { requirement: 'family', producerActivityType: 'solution_architect' },
-    );
-    expect(seen?.excludeFamilies).toBeUndefined();
   });
 
   it('a read-only step whose agent has a checked link gets a copy of the worktree', async () => {
@@ -209,7 +118,7 @@ describe('the executor, for an agent with a subscription chain', () => {
       subscriptionFallbacks: [{ profile: 'headless-codex-gpt-6-1-sol', effort: 'high' }],
     });
 
-    const seen = await execute('design_review_l1', null);
+    const seen = await execute('design_review_l1');
     const access = seen?.lookOnlyCopy;
     if (access === undefined) throw new Error('a look-only step with a checked link gets a copy');
     const copy = await access.open();
@@ -232,9 +141,8 @@ describe('the executor, for an agent with a subscription chain', () => {
       ...agent,
       subscriptionFallbacks: [{ profile: 'headless-codex-gpt-6-1-sol', effort: 'high' }],
     });
-    const seen = await execute('developer', null);
+    const seen = await execute('developer');
     expect(typeof seen?.restoreWorkspace).toBe('function');
-    expect(seen?.excludeFamilies).toBeUndefined();
     // A writing step runs in the worktree, on every link.
     expect(seen?.lookOnlyCopy).toBeUndefined();
   });

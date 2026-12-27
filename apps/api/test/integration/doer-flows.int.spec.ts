@@ -73,10 +73,12 @@ describe('turn evidence', () => {
       assertTurnEvidence(repairInput(), 'R', { ...candidate, id: 'v1' }, verdict);
     }).toThrow(/stale/);
   });
-  it('rejects self approval, absent, stale and failed candidates', () => {
+  it('lets the author of the candidate review it', () => {
     expect(() => {
       assertTurnEvidence(first, 'P', candidate, null);
-    }).toThrow();
+    }).not.toThrow();
+  });
+  it('rejects absent, stale and failed candidates', () => {
     expect(() => {
       assertTurnEvidence(first, 'R', null, null);
     }).toThrow();

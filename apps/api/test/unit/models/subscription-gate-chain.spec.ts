@@ -408,13 +408,6 @@ describe('a chained run that starts on a later link', () => {
       link: 1,
       skipped: [{ harness: 'claude_code', reason: 'busy' }],
     });
-
-    const family = await rig({});
-    const ranFamily = await family.gate.run(params({}, { excludeFamilies: ['anthropic'] }));
-    expect(ranFamily.subscription).toMatchObject({
-      link: 1,
-      skipped: [{ harness: 'claude_code', reason: 'same_family_as_producer' }],
-    });
   });
 
   it('fails naming every link when none can run', async () => {

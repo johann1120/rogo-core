@@ -4,7 +4,7 @@ import {
   cannedFix,
 } from '../../src/change-requests/core/activities/code-review/null-fix.js';
 import { isReviewRevision } from '../../src/change-requests/core/structured-contract/review-revision.js';
-import { CODE_REVIEW, DeveloperFlowWorld } from '../_helpers/developer-flow-world.js';
+import { DeveloperFlowWorld } from '../_helpers/developer-flow-world.js';
 
 let world: DeveloperFlowWorld;
 
@@ -27,7 +27,7 @@ describe('the canned `fix` scenario of the code review', () => {
 
     const published = await world.execute(world.publish(1, first.activityRecordId));
     expect(published.result.status, published.result.errorMessage).toBe('success');
-    const second = await world.execute(world.review(2, published.activityRecordId, CODE_REVIEW));
+    const second = await world.execute(world.review(2, published.activityRecordId));
     expect(second.result.status, second.result.errorMessage).toBe('success');
     expect(second.result.outputData).toMatchObject({ decision: 'approved' });
     expect(world.calls).toHaveLength(0);

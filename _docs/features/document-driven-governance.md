@@ -281,12 +281,12 @@ apply as soon as the change's files are known (pipeline-efficiency #12):
 - **One filter, every host.** `resolveDocumentsForActivity` reads the files
   (the plan through `IPlanFileStore`, the working tree through `GitService`)
   from the run's position — repository, CR, branch, CR docs dir, phase row —
-  which the headless gatherer and the interactive session pass alike. A
-  producer and its reviewers at the same point are shown the same set, and
-  the conformance gate scores the set the prompt showed (both read
-  `AgentContext.documents`). What a reviewer attests is not its own slice but
-  the producer's stamped obligation list, handed over verbatim (§"The
-  obligation ledger"); a claim of a producer from before the ledger on a
+  which the headless gatherer and the interactive session pass alike.
+  The conformance gate checks the obligations for the documents delivered
+  to the activity. A reviewer may receive additional documents. Answers for
+  those documents neither block a revision nor satisfy a missing obligation.
+  The reviewer attests the producer's stamped obligation list, handed over
+  verbatim (§"The obligation ledger"). A claim from before the ledger on a
   document the reviewer was not shown is owed no attestation
   (`claimsNotDelivered`).
 - **Only answering activities are asked for rows.** A contract that answers its
@@ -774,7 +774,7 @@ the exact delivery it judged (`reviewedDeliveries` on the review's input, read b
 In review and fix (the detailed design's and the developer's gate, [workflow engine
 §6.6](../mvp_design_workflow_engine.md#review-and-fix--how-the-design-and-the-code-are-reviewed)) a
 reviewer that corrects the work submits a revision instead of a list of disputes; the revision is
-published as the producer's next delivery and a different agent attests its list. A
+published as the producer's next delivery and the next review attests its list. A
 blocking finding outside the list is kept as an independent finding there and raises no off-list
 violation.
 
@@ -1082,7 +1082,7 @@ gate code (`gate.decided`'s `codes`, `pnpm cr:timing`'s submits):
 
 | Side | Codes |
 |---|---|
-| doer, per document | `doc_unknown_id` · `doc_rows_missing` · `doc_locator_missing` · `doc_citation_missing` · `doc_not_applicable_unscoped` · `doc_reason_missing` · `doc_waiver_uncited` |
+| doer, per document | `doc_rows_missing` · `doc_locator_missing` · `doc_citation_missing` · `doc_not_applicable_unscoped` · `doc_reason_missing` · `doc_waiver_uncited` |
 | doer, per obligation | `obligation_answer_missing` · `obligation_unknown_item` · `obligation_must_not_followed` · `obligation_evidence_missing` · `obligation_citation_missing` · `obligation_reason_missing` · `citation_line_out_of_range` · `quote_line_malformed` · `quote_line_mismatch` · `obligation_not_cited_in_work` |
 | reviewer, attestation | `attestation_ledger_mismatch` · `attestation_per_obligation` · `attestation_unknown` · `attestation_not_owed` · `attestation_duplicate` · `attestation_missing` · `attestation_reason_missing` · `attestation_confirm_reason_missing` · `attestation_contradicted_confirm_reason_missing` · `attestation_confirm_locator_missing` · `attestation_stale_locator` · `attestation_locator_unresolved` · `attestation_locator_line_out_of_range` · `attestation_locator_quote_malformed` · `attestation_locator_quote_mismatch` · `attestation_disputed_on_approve` |
 | reviewer, verdict | `verdict_must_send_back` · `verdict_needs_condition` · `verdict_without_dispute` · `verdict_non_blocking_only` · `condition_names_no_obligation` · `blocking_finding_off_list` · `blocking_finding_not_disputed` · `dispute_without_blocking_finding` |

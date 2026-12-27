@@ -110,15 +110,13 @@ describe('CR-18: the carried base cannot make the fix impossible', () => {
     });
   }
 
-  it('keeps delivered rows and is idempotent; unknown authored rows are still refused', () => {
+  it('keeps delivered rows and is idempotent; extra answers do not block submission', () => {
     const old = base();
     const clean = reviseForDocuments(old, [{ id: 'rule.log-through-getlogger' }]);
     expect(clean?.droppedDocuments).toEqual(['check.observability-design']);
     expect(reviseForDocuments(clean, [{ id: 'rule.log-through-getlogger' }])).toBe(clean);
     const fullyClean = reviseForDocuments(old, []);
     if (fullyClean === undefined) throw new Error('missing base');
-    expect(judgeGate(developerContract, basePayload, context(fullyClean))?.codes).toContain(
-      'doc_unknown_id',
-    );
+    expect(judgeGate(developerContract, basePayload, context(fullyClean))).toBeNull();
   });
 });

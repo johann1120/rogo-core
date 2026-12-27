@@ -35,46 +35,7 @@ exports[`(a) a single headless review run: its inputData and the record it opens
     "status": "in_progress",
     "taskQueue": "<taskQueue>",
   },
-  "queries": [
-    {
-      "orderBy": [
-        {
-          "completedAt": "desc",
-        },
-      ],
-      "take": 1,
-      "where": {
-        "AND": [
-          {
-            "OR": [
-              {
-                "inputData": {
-                  "not": "member",
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-              {
-                "inputData": {
-                  "equals": {},
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-        "activityType": "developer",
-        "changeRequestId": "<crId>",
-        "phaseId": "<phaseId>",
-        "status": "success",
-      },
-    },
-  ],
+  "queries": [],
   "retryKeys": [
     [
       "agentId",
@@ -127,46 +88,7 @@ exports[`(a) a single headless review run: its inputData and the record it opens
     "status": "in_progress",
     "taskQueue": "<taskQueue>",
   },
-  "queries": [
-    {
-      "orderBy": [
-        {
-          "completedAt": "desc",
-        },
-      ],
-      "take": 1,
-      "where": {
-        "AND": [
-          {
-            "OR": [
-              {
-                "inputData": {
-                  "not": "member",
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-              {
-                "inputData": {
-                  "equals": {},
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-        "activityType": "solution_architect",
-        "changeRequestId": "<crId>",
-        "phaseId": null,
-        "status": "success",
-      },
-    },
-  ],
+  "queries": [],
   "retryKeys": [
     [
       "agentId",
@@ -192,9 +114,6 @@ exports[`(d) the execute inputs runGateCycle passes, every patch marker on > cod
       "changeRequestId": "cr-review-panels",
       "correlationId": "corr_review-panels-baseline",
       "cycle": 1,
-      "independence": {
-        "producerActivityType": "developer",
-      },
       "parameters": {
         "assuranceLevel": 2,
         "gateBudget": {
@@ -214,9 +133,6 @@ exports[`(d) the execute inputs runGateCycle passes, every patch marker on > cod
       "changeRequestId": "cr-review-panels",
       "correlationId": "corr_review-panels-baseline",
       "cycle": 1,
-      "independence": {
-        "producerActivityType": "developer",
-      },
       "parameters": {
         "assuranceLevel": 2,
         "gateBudget": {
@@ -251,9 +167,6 @@ exports[`(d) the execute inputs runGateCycle passes, every patch marker on > des
       "changeRequestId": "cr-review-panels",
       "correlationId": "corr_review-panels-baseline",
       "cycle": 1,
-      "independence": {
-        "producerActivityType": "solution_architect",
-      },
       "parameters": {
         "assuranceLevel": 2,
         "gateBudget": {
@@ -292,9 +205,6 @@ exports[`(d) the execute inputs runGateCycle passes, every patch marker on > des
       "changeRequestId": "cr-review-panels",
       "correlationId": "corr_review-panels-baseline",
       "cycle": 2,
-      "independence": {
-        "producerActivityType": "solution_architect",
-      },
       "parameters": {
         "assuranceLevel": 2,
         "gateBudget": {
@@ -329,9 +239,6 @@ exports[`(d) the execute inputs runGateCycle passes, every patch marker on > des
       "changeRequestId": "cr-review-panels",
       "correlationId": "corr_review-panels-baseline",
       "cycle": 1,
-      "independence": {
-        "producerActivityType": "solution_architect",
-      },
       "parameters": {
         "assuranceLevel": 3,
         "gateBudget": {
@@ -364,9 +271,6 @@ exports[`(d) the execute inputs runGateCycle passes, every patch marker on > fin
       "changeRequestId": "cr-review-panels",
       "correlationId": "corr_review-panels-baseline",
       "cycle": 1,
-      "independence": {
-        "producerActivityType": "developer",
-      },
       "parameters": {
         "assuranceLevel": 2,
         "gateBudget": {
@@ -385,9 +289,6 @@ exports[`(d) the execute inputs runGateCycle passes, every patch marker on > fin
       "changeRequestId": "cr-review-panels",
       "correlationId": "corr_review-panels-baseline",
       "cycle": 1,
-      "independence": {
-        "producerActivityType": "developer",
-      },
       "parameters": {
         "assuranceLevel": 2,
         "gateBudget": {
@@ -426,9 +327,6 @@ exports[`(d) the execute inputs runGateCycle passes, every patch marker on > fin
       "changeRequestId": "cr-review-panels",
       "correlationId": "corr_review-panels-baseline",
       "cycle": 2,
-      "independence": {
-        "producerActivityType": "developer",
-      },
       "parameters": {
         "assuranceLevel": 2,
         "gateBudget": {
@@ -447,9 +345,6 @@ exports[`(d) the execute inputs runGateCycle passes, every patch marker on > fin
       "changeRequestId": "cr-review-panels",
       "correlationId": "corr_review-panels-baseline",
       "cycle": 2,
-      "independence": {
-        "producerActivityType": "developer",
-      },
       "parameters": {
         "assuranceLevel": 2,
         "gateBudget": {
@@ -518,9 +413,6 @@ exports[`(d) the execute inputs runGateCycle passes, every patch marker on > pla
       "changeRequestId": "cr-review-panels",
       "correlationId": "corr_review-panels-baseline",
       "cycle": 1,
-      "independence": {
-        "producerActivityType": "release_planner",
-      },
       "parameters": {
         "assuranceLevel": 2,
         "gateBudget": {
@@ -559,9 +451,6 @@ exports[`(d) the execute inputs runGateCycle passes, every patch marker on > pla
       "changeRequestId": "cr-review-panels",
       "correlationId": "corr_review-panels-baseline",
       "cycle": 2,
-      "independence": {
-        "producerActivityType": "release_planner",
-      },
       "parameters": {
         "assuranceLevel": 2,
         "gateBudget": {
@@ -585,566 +474,5 @@ exports[`(d) the execute inputs runGateCycle passes, every patch marker on > pla
     "outputData": null,
     "status": "success",
   },
-}
-`;
-
-exports[`(e) producerFromRecord, through the executor > a producer that ran on a fallback link is judged by its own row 1`] = `
-{
-  "independence": [
-    {
-      "producer": {
-        "family": "openai",
-        "id": "00000000-0000-4000-8000-000000000049",
-        "mode": "headless",
-        "name": "codex-headless-gpt-6-3-astra-medium+claude-opus-5-6-medium",
-        "type": "model",
-      },
-      "requirement": "family",
-      "validator": "00000000-0000-4000-8000-0000000000f2",
-      "verdict": {
-        "ok": true,
-      },
-    },
-  ],
-  "outcome": "ran",
-  "query": [
-    {
-      "orderBy": [
-        {
-          "completedAt": "desc",
-        },
-      ],
-      "take": 1,
-      "where": {
-        "AND": [
-          {
-            "OR": [
-              {
-                "inputData": {
-                  "not": "member",
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-              {
-                "inputData": {
-                  "equals": {},
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-        "activityType": "solution_architect",
-        "changeRequestId": "<crId>",
-        "phaseId": null,
-        "status": "success",
-      },
-    },
-  ],
-}
-`;
-
-exports[`(e) producerFromRecord, through the executor > a record from before executions named their family: the assignment is read 1`] = `
-{
-  "independence": [
-    {
-      "producer": {
-        "family": null,
-        "id": "00000000-0000-4000-8000-000000000006",
-        "mode": null,
-        "name": "null",
-        "type": "null",
-      },
-      "requirement": "family",
-      "validator": "00000000-0000-4000-8000-0000000000f2",
-      "verdict": {
-        "ok": true,
-      },
-    },
-  ],
-  "outcome": "ran",
-  "query": [
-    {
-      "orderBy": [
-        {
-          "completedAt": "desc",
-        },
-      ],
-      "take": 1,
-      "where": {
-        "AND": [
-          {
-            "OR": [
-              {
-                "inputData": {
-                  "not": "member",
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-              {
-                "inputData": {
-                  "equals": {},
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-        "activityType": "solution_architect",
-        "changeRequestId": "<crId>",
-        "phaseId": null,
-        "status": "success",
-      },
-    },
-  ],
-}
-`;
-
-exports[`(e) producerFromRecord, through the executor > a record naming an agent that is gone: the assignment is read 1`] = `
-{
-  "independence": [
-    {
-      "producer": {
-        "family": null,
-        "id": "00000000-0000-4000-8000-000000000006",
-        "mode": null,
-        "name": "null",
-        "type": "null",
-      },
-      "requirement": "agent",
-      "validator": "00000000-0000-4000-8000-0000000000f2",
-      "verdict": {
-        "ok": true,
-      },
-    },
-  ],
-  "outcome": "ran",
-  "query": [
-    {
-      "orderBy": [
-        {
-          "completedAt": "desc",
-        },
-      ],
-      "take": 1,
-      "where": {
-        "AND": [
-          {
-            "OR": [
-              {
-                "inputData": {
-                  "not": "member",
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-              {
-                "inputData": {
-                  "equals": {},
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-        "activityType": "solution_architect",
-        "changeRequestId": "<crId>",
-        "phaseId": null,
-        "status": "success",
-      },
-    },
-  ],
-}
-`;
-
-exports[`(e) producerFromRecord, through the executor > a record naming its agent and family: that agent, at L2 1`] = `
-{
-  "independence": [
-    {
-      "producer": {
-        "family": "anthropic",
-        "id": "00000000-0000-4000-8000-000000000048",
-        "mode": "headless",
-        "name": "claude-headless-opus-5-6-medium+codex-gpt-6-3-astra-medium",
-        "type": "model",
-      },
-      "requirement": "agent",
-      "validator": "00000000-0000-4000-8000-0000000000f2",
-      "verdict": {
-        "ok": true,
-      },
-    },
-  ],
-  "outcome": "ran",
-  "query": [
-    {
-      "orderBy": [
-        {
-          "completedAt": "desc",
-        },
-      ],
-      "take": 1,
-      "where": {
-        "AND": [
-          {
-            "OR": [
-              {
-                "inputData": {
-                  "not": "member",
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-              {
-                "inputData": {
-                  "equals": {},
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-        "activityType": "solution_architect",
-        "changeRequestId": "<crId>",
-        "phaseId": null,
-        "status": "success",
-      },
-    },
-  ],
-}
-`;
-
-exports[`(e) producerFromRecord, through the executor > a record naming its agent and family: that agent, at L3 1`] = `
-{
-  "independence": [
-    {
-      "producer": {
-        "family": "anthropic",
-        "id": "00000000-0000-4000-8000-000000000048",
-        "mode": "headless",
-        "name": "claude-headless-opus-5-6-medium+codex-gpt-6-3-astra-medium",
-        "type": "model",
-      },
-      "requirement": "family",
-      "validator": "00000000-0000-4000-8000-0000000000f2",
-      "verdict": {
-        "excludeFamilies": [
-          "anthropic",
-        ],
-        "ok": true,
-      },
-    },
-  ],
-  "outcome": "ran",
-  "query": [
-    {
-      "orderBy": [
-        {
-          "completedAt": "desc",
-        },
-      ],
-      "take": 1,
-      "where": {
-        "AND": [
-          {
-            "OR": [
-              {
-                "inputData": {
-                  "not": "member",
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-              {
-                "inputData": {
-                  "equals": {},
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-        "activityType": "solution_architect",
-        "changeRequestId": "<crId>",
-        "phaseId": null,
-        "status": "success",
-      },
-    },
-  ],
-}
-`;
-
-exports[`(e) producerFromRecord, through the executor > a record with no inputData: the assignment is read 1`] = `
-{
-  "independence": [
-    {
-      "producer": {
-        "family": null,
-        "id": "00000000-0000-4000-8000-000000000006",
-        "mode": null,
-        "name": "null",
-        "type": "null",
-      },
-      "requirement": "agent",
-      "validator": "00000000-0000-4000-8000-0000000000f2",
-      "verdict": {
-        "ok": true,
-      },
-    },
-  ],
-  "outcome": "ran",
-  "query": [
-    {
-      "orderBy": [
-        {
-          "completedAt": "desc",
-        },
-      ],
-      "take": 1,
-      "where": {
-        "AND": [
-          {
-            "OR": [
-              {
-                "inputData": {
-                  "not": "member",
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-              {
-                "inputData": {
-                  "equals": {},
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-        "activityType": "solution_architect",
-        "changeRequestId": "<crId>",
-        "phaseId": null,
-        "status": "success",
-      },
-    },
-  ],
-}
-`;
-
-exports[`(e) producerFromRecord, through the executor > in a phase: the query names the phase 1`] = `
-{
-  "independence": [
-    {
-      "producer": {
-        "family": "anthropic",
-        "id": "00000000-0000-4000-8000-000000000048",
-        "mode": "headless",
-        "name": "claude-headless-opus-5-6-medium+codex-gpt-6-3-astra-medium",
-        "type": "model",
-      },
-      "requirement": "agent",
-      "validator": "00000000-0000-4000-8000-0000000000f2",
-      "verdict": {
-        "ok": true,
-      },
-    },
-  ],
-  "outcome": "ran",
-  "query": [
-    {
-      "orderBy": [
-        {
-          "completedAt": "desc",
-        },
-      ],
-      "take": 1,
-      "where": {
-        "AND": [
-          {
-            "OR": [
-              {
-                "inputData": {
-                  "not": "member",
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-              {
-                "inputData": {
-                  "equals": {},
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-        "activityType": "developer",
-        "changeRequestId": "<crId>",
-        "phaseId": "<phaseId>",
-        "status": "success",
-      },
-    },
-  ],
-}
-`;
-
-exports[`(e) producerFromRecord, through the executor > no record: the assignment is read 1`] = `
-{
-  "independence": [
-    {
-      "producer": {
-        "family": null,
-        "id": "00000000-0000-4000-8000-000000000006",
-        "mode": null,
-        "name": "null",
-        "type": "null",
-      },
-      "requirement": "agent",
-      "validator": "00000000-0000-4000-8000-0000000000f2",
-      "verdict": {
-        "ok": true,
-      },
-    },
-  ],
-  "outcome": "ran",
-  "query": [
-    {
-      "orderBy": [
-        {
-          "completedAt": "desc",
-        },
-      ],
-      "take": 1,
-      "where": {
-        "AND": [
-          {
-            "OR": [
-              {
-                "inputData": {
-                  "not": "member",
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-              {
-                "inputData": {
-                  "equals": {},
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-        "activityType": "solution_architect",
-        "changeRequestId": "<crId>",
-        "phaseId": null,
-        "status": "success",
-      },
-    },
-  ],
-}
-`;
-
-exports[`(e) producerFromRecord, through the executor > the record's mode wins over the row's 1`] = `
-{
-  "independence": [
-    {
-      "producer": {
-        "family": "anthropic",
-        "id": "00000000-0000-4000-8000-000000000048",
-        "mode": "user_session",
-        "name": "claude-headless-opus-5-6-medium+codex-gpt-6-3-astra-medium",
-        "type": "model",
-      },
-      "requirement": "family",
-      "validator": "00000000-0000-4000-8000-0000000000f2",
-      "verdict": {
-        "ok": true,
-      },
-    },
-  ],
-  "outcome": "ran",
-  "query": [
-    {
-      "orderBy": [
-        {
-          "completedAt": "desc",
-        },
-      ],
-      "take": 1,
-      "where": {
-        "AND": [
-          {
-            "OR": [
-              {
-                "inputData": {
-                  "not": "member",
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-              {
-                "inputData": {
-                  "equals": {},
-                  "path": [
-                    "panel",
-                    "role",
-                  ],
-                },
-              },
-            ],
-          },
-        ],
-        "activityType": "solution_architect",
-        "changeRequestId": "<crId>",
-        "phaseId": null,
-        "status": "success",
-      },
-    },
-  ],
 }
 `;

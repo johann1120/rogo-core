@@ -508,9 +508,6 @@ export class SubscriptionGate implements IHeadlessAgentRunner {
       links: candidates,
       stateOf: (harness) => states.get(harness) ?? { subscription: null, loggedIn: false },
       now: this.now(),
-      ...(params.subscription?.excludeFamilies !== undefined && {
-        excludeFamilies: params.subscription.excludeFamilies,
-      }),
       readOnly: isReadOnly(params) && !isDataOnly(params),
       lookOnlyCopy: params.subscription?.lookOnlyCopy !== undefined,
     });

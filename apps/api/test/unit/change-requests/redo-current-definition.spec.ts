@@ -240,10 +240,6 @@ describe('a redo on today’s definition', () => {
     await expect(
       currentDefinitionFor(CR, frozenWith(oldFinalReview), 'cr/default-cr-1'),
     ).rejects.toThrow(FlowRefusedError);
-    assign('detailed_design_review_l3', { id: 'designer', type: 'model', mode: 'headless' });
-    await expect(
-      currentDefinitionFor(CR, frozenWith(oldFinalReview), 'cr/default-cr-1'),
-    ).rejects.toThrow(/second agent.*assurance level 3/);
   });
 
   it('refuses when a step before it changed', async () => {

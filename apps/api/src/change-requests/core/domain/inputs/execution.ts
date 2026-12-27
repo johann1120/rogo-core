@@ -17,7 +17,6 @@ import type { FailedEntry } from '../../review-protocol/failed-list.js';
 import type { PanelExecution } from '../activity-panel.js';
 import type { CompletionExecutionFacts } from '../completion-input.js';
 import type { CorrectionDelivery, DesignCorrectionExecution } from '../design-correction.js';
-import type { IndependenceDemand } from '../independence.js';
 import type { FeatureRunOwner } from '../run-owner.js';
 import type { RoundOpenedBy, RoundPathLevel } from './placement.js';
 
@@ -75,12 +74,6 @@ export interface ExecuteActivityInput extends CompletionExecutionFacts {
   // e.g. planning triage's `designWasSkipped`). Reaches a structured
   // contract's gate context as `stepParameters`; `{}` when unset.
   parameters?: Record<string, unknown>;
-  // How far this validator must sit from the work's author (review-levels
-  // Phase 4). Set by the gate on a validator call whenever the assurance
-  // level demands independence; absent at L1 and on every producer call.
-  // Enforced in the executor, which is the only place that knows which agent
-  // row a step actually resolved to.
-  independence?: IndependenceDemand;
   // This run's seat on a panel (_plans/review-panels.md 3.1). Only the
   // workflow sets it. A member runs the agent it names under its own step id
   // (`…~m<k>`); the consolidator runs the agent the panel was bound with for

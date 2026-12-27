@@ -325,7 +325,6 @@ describe('choosing a link (D5)', () => {
     subscription: SubscriptionRecord | null,
     extra: {
       loggedIn?: boolean;
-      excludeFamilies?: string[];
       readOnly?: boolean;
       lookOnlyCopy?: boolean;
     } = {},
@@ -337,7 +336,6 @@ describe('choosing a link (D5)', () => {
           ? { subscription, loggedIn: extra.loggedIn ?? true }
           : { subscription: row({ harness: 'dsh' }), loggedIn: true },
       now: NOW,
-      ...(extra.excludeFamilies !== undefined && { excludeFamilies: extra.excludeFamilies }),
       ...(extra.readOnly !== undefined && { readOnly: extra.readOnly }),
       ...(extra.lookOnlyCopy !== undefined && { lookOnlyCopy: extra.lookOnlyCopy }),
     });
@@ -364,16 +362,8 @@ describe('choosing a link (D5)', () => {
           ]),
         }),
       ),
-      choose(row(), { excludeFamilies: ['anthropic'] }),
     ].map((c) => c.skipped[0]?.reason);
-    expect(reasons).toEqual([
-      'disabled',
-      'disabled',
-      'needs_login',
-      'cooldown',
-      'low_usage',
-      'same_family_as_producer',
-    ]);
+    expect(reasons).toEqual(['disabled', 'disabled', 'needs_login', 'cooldown', 'low_usage']);
     expect(choose(row(), { readOnly: true }).skipped).toEqual([
       {
         harness: 'dsh',

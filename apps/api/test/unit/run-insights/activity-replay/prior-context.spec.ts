@@ -166,7 +166,6 @@ function fixture() {
     run: 2,
     cycle: 1,
     placement: [placement],
-    independence: { producerActivityType: 'developer' },
   };
   const source = sourceSchema.parse({
     cr,
@@ -284,7 +283,6 @@ it('checks the scheduled attempt against stored parameters, workflow placement a
     phaseDeliveries: null,
     priorComments: ['extra'],
     parameters: { other: 1 },
-    independence: { producerActivityType: 'other' },
     placement: [{ ...placement, round: 2 }],
   })) {
     expect(check({ [key]: value })).toContain(key);

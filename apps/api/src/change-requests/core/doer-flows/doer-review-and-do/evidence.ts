@@ -13,18 +13,11 @@ export function assertTurnEvidence(
   actorId: string,
   base: Evidence | null,
   verdict: Evidence | null,
-  canned = false,
 ): void {
   const turn = input.flowTurn;
   if (!turn) return;
-  if (
-    !base?.agentId ||
-    base.status !== 'success' ||
-    base.deliveryError ||
-    base.activityType !== turn.producer ||
-    (base.agentId === actorId && !canned)
-  )
-    throw new Error('An independent reviewer and a delivered candidate are required');
+  if (base?.status !== 'success' || base.deliveryError || base.activityType !== turn.producer)
+    throw new Error('A delivered candidate is required');
   if (turn.role === 'review') {
     if (
       input.activityType !== turn.reviewer ||

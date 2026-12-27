@@ -47,20 +47,6 @@ export class AgentCannotWorkActivityError extends DomainError {
   }
 }
 
-// A review level demanded an independence the assignment cannot provide
-// (review-levels Phase 4). Loud on purpose: degrading to a weaker reviewer
-// would label the change with a review it never got.
-export class IndependenceViolationError extends DomainError {
-  constructor(
-    public readonly activityType: string,
-    public readonly requirement: 'agent' | 'family',
-    detail: string,
-  ) {
-    super(`Independence (${requirement}) not satisfied for '${activityType}': ${detail}`);
-    this.name = 'IndependenceViolationError';
-  }
-}
-
 export class ChangeRequestNotFoundError extends DomainError {
   constructor(id: string) {
     super(`ChangeRequest ${id} not found`);

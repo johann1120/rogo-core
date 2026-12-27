@@ -1,7 +1,6 @@
 // Which links of a subscription chain may run a step (_plans/subscription-fallback/design.md,
 // D5). Pure: the gate hands in each link's subscription as it stands, whether
-// its harness has a login, the producer families to keep away from, whether
-// the run is read-only, and the clock. Rule 6 — a free slot — is the gate's:
+// its harness has a login, whether the run is read-only, and the clock. Rule 6 — a free slot — is the gate's:
 // it tries the usable links in order and moves on from a busy one (Q1).
 //
 // Each link, in order:
@@ -9,8 +8,7 @@
 //      its harness has no login                            → `needs_login`
 //   2. it is cooling down (the whole plan, or this model)  → `cooldown`
 //   3. its usage left is at or below the threshold         → `low_usage` (the last link too, Q3)
-//   4. its family must not review this producer            → `same_family_as_producer`
-//   5. the run is look-only, its harness cannot hold it (`checked`) and the
+//   4. the run is look-only, its harness cannot hold it (`checked`) and the
 //      run carries no copy of the worktree to run it in   → `not_read_only`
 //      (Q11, narrowed by codex-look-only-steps.md: only the executor hands a
 //      copy in, so the feature headless runs and the headless intake keep a
@@ -46,7 +44,6 @@ export interface ChoiceInput {
   readonly links: readonly ChainLink[];
   readonly stateOf: (harness: HarnessId) => LinkSubscription;
   readonly now: Date;
-  readonly excludeFamilies?: readonly string[];
   readonly readOnly?: boolean;
   // The run carries a copy of the worktree for a `checked` link to work in
   // (`SubscriptionRunContext.lookOnlyCopy`).
@@ -92,9 +89,6 @@ export function skipOf(link: ChainLink, input: ChoiceInput): SkippedLink | null 
     const fullest = fullestWindow(subscription.usage, link.model, input.now);
     const resets = fullest?.resetsAt == null ? '' : `, resets ${iso(fullest.resetsAt)}`;
     return skip('low_usage', `low usage: ${String(Math.round(left))}% left${resets}`);
-  }
-  if (link.family !== null && (input.excludeFamilies ?? []).includes(link.family)) {
-    return skip('same_family_as_producer', `same family as the producer (${link.family})`);
   }
   if (input.readOnly === true && link.readOnly === 'checked' && input.lookOnlyCopy !== true) {
     return skip('not_read_only', 'cannot hold a read-only run in the container');

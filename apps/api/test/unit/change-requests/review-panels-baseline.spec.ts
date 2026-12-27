@@ -16,12 +16,6 @@ import { runGateWithAccounting as runGateCycle } from '../../_helpers/gate-accou
 //       then the producer's revise turn), design at L3, plan at
 //       L2 over two cycles, code at L2 in a phase, and the merge gate's `cr_reviewer` — every
 //       patch marker on, as a CR started today runs them
-//   (e) `producerFromRecord` — private to the executor and reachable through no port, so it is
-//       pinned here through the real executor with a stub prisma: the query it issues and the
-//       producer it makes of the record that query returns (the identity `checkIndependence` is
-//       handed, and its verdict). Which record Postgres returns for that kind of query is pinned
-//       by the PriorOutputReader port contract's Prisma twin
-//       (test/e2e/change-requests/prior-output-reader.contract.e2e.spec.ts), for `latestOutput`.
 //
 // Held elsewhere and part of this baseline: review-panels-contract-baseline.spec.ts (each review
 // contract's submit tool and output-schema section), review-panels-prompt-baseline.spec.ts (the
@@ -30,15 +24,11 @@ import { runGateWithAccounting as runGateCycle } from '../../_helpers/gate-accou
 
 import type { PrismaClient } from '@prisma/client';
 import { errorMessage } from '@rogo/api-schemas/primitives';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SEED_AGENTS, SEED_MODEL_ENTRIES, seedAgentFields } from '../../../prisma/seed-agents.js';
 import type { AgentResult } from '../../../src/agent-execution/core/domain/agent.js';
 import { getAgentFactory } from '../../../src/agent-execution/core/ports/AgentFactory.port.js';
 import { BaseAgent } from '../../../src/agent-execution/infrastructure/agents/base-agent.js';
-import {
-  type AgentIdentity,
-  checkIndependence,
-} from '../../../src/change-requests/core/domain/independence.js';
 import type { ExecuteActivityInput } from '../../../src/change-requests/core/domain/inputs.js';
 import type {
   StepExecutionResult,
@@ -62,20 +52,12 @@ import { mapAgent } from '../../../src/shared/infrastructure/data/prisma/mappers
 import { createCrWithBranch } from '../../_helpers/change-requests.js';
 import { executorOver } from '../../_helpers/executor-over.js';
 import { finalReviewGate } from '../../_helpers/final-review-gate.js';
-import { freezeIndependence } from '../../_helpers/independence-policy.js';
 import {
   buildTestApp,
   resetAllPorts,
   TEST_IDS,
   type TestHarness,
 } from '../../integration/_setup.js';
-
-// What `checkIndependence` is handed and answers, for (e). It still runs the real rule.
-vi.mock('../../../src/change-requests/core/domain/independence.js', async (original) => {
-  const actual =
-    await original<typeof import('../../../src/change-requests/core/domain/independence.js')>();
-  return { ...actual, checkIndependence: vi.fn(actual.checkIndependence) };
-});
 
 type Json = Record<string, unknown>;
 
@@ -146,7 +128,7 @@ function stepIdOf(kind: 'cr' | 'phase', producer: string): string {
   return gate.id;
 }
 
-// ── (a) and (e): the real executor over a stub prisma ─────────────────────────
+// ── (a): the real executor over a stub prisma ─────────────────────────
 
 class Done extends BaseAgent {
   protected doExecute(): Promise<AgentResult> {
@@ -217,7 +199,6 @@ beforeEach(() => {
     'headless:claude_code',
     (config) => new Done(config),
   );
-  vi.mocked(checkIndependence).mockClear();
 });
 
 afterEach(() => {
@@ -251,7 +232,6 @@ async function run(
 describe('(a) a single headless review run: its inputData and the record it opens', () => {
   it('an L2 design reviewer in the design gate, cycle 2', async () => {
     const cr = await aCr();
-    await freezeIndependence(cr.id);
     const { writes, outcome } = await run(
       {
         correlationId: CORRELATION,
@@ -263,7 +243,6 @@ describe('(a) a single headless review run: its inputData and the record it open
         attempt: 1,
         workflowId: `cr-${cr.id}`,
         parameters: { assuranceLevel: 2 },
-        independence: { producerActivityType: 'solution_architect' },
       },
       null,
     );
@@ -280,7 +259,6 @@ describe('(a) a single headless review run: its inputData and the record it open
 
   it('an L2 code reviewer in phase 1, cycle 1', async () => {
     const cr = await aCr();
-    await freezeIndependence(cr.id);
     const phase = await getPhaseService().create({
       changeRequestId: cr.id,
       phaseNumber: 1,
@@ -299,7 +277,6 @@ describe('(a) a single headless review run: its inputData and the record it open
         attempt: 1,
         workflowId: `phase-${phase.id}`,
         parameters: { assuranceLevel: 2 },
-        independence: { producerActivityType: 'developer' },
       },
       null,
     );
@@ -314,137 +291,6 @@ describe('(a) a single headless review run: its inputData and the record it open
       normalised({ opened, retryKeys: writes.retryKeys, queries: writes.queries }, labels),
     ).toMatchSnapshot();
   });
-});
-
-describe('(e) producerFromRecord, through the executor', () => {
-  // The identity `checkIndependence` reads, and what it answered.
-  function seenByIndependence(): Json[] {
-    const mock = vi.mocked(checkIndependence).mock;
-    return mock.calls.map(([requirement, validator, producer], i) => ({
-      requirement,
-      validator: validator.id,
-      producer: identityOf(producer),
-      verdict: mock.results.at(i)?.value as unknown,
-    }));
-  }
-
-  function identityOf(agent: AgentIdentity | null): Json | null {
-    if (agent === null) return null;
-    return {
-      id: agent.id,
-      name: agent.name,
-      type: agent.type,
-      family: agent.family,
-      mode: agent.mode,
-    };
-  }
-
-  function execution(over: Json): Json {
-    return {
-      inputData: {
-        execution: {
-          agentId: CLAUDE_PRODUCER,
-          mode: 'headless',
-          harness: 'claude_code',
-          model: 'claude-sonnet-5-5',
-          effort: 'high',
-          family: 'anthropic',
-          link: 0,
-          ...over,
-        },
-      },
-    };
-  }
-
-  const CASES: {
-    name: string;
-    requirement: 'agent' | 'family';
-    record: Json | null;
-    inPhase?: true;
-  }[] = [
-    { name: 'no record: the assignment is read', requirement: 'agent', record: null },
-    {
-      name: 'a record naming its agent and family: that agent, at L2',
-      requirement: 'agent',
-      record: execution({}),
-    },
-    {
-      name: 'a record naming its agent and family: that agent, at L3',
-      requirement: 'family',
-      record: execution({}),
-    },
-    {
-      name: "the record's mode wins over the row's",
-      requirement: 'family',
-      record: execution({ mode: 'user_session' }),
-    },
-    {
-      name: 'a producer that ran on a fallback link is judged by its own row',
-      requirement: 'family',
-      record: execution({
-        agentId: GPT_PRODUCER,
-        harness: 'claude_code',
-        model: 'claude-opus-5-6',
-        family: 'anthropic',
-        link: 1,
-      }),
-    },
-    {
-      name: 'a record from before executions named their family: the assignment is read',
-      requirement: 'family',
-      record: execution({ family: undefined }),
-    },
-    {
-      name: 'a record naming an agent that is gone: the assignment is read',
-      requirement: 'agent',
-      record: execution({ agentId: 'a0000000-0000-4000-8000-0000000000ff' }),
-    },
-    {
-      name: 'a record with no inputData: the assignment is read',
-      requirement: 'agent',
-      record: { inputData: null },
-    },
-    {
-      name: 'in a phase: the query names the phase',
-      requirement: 'agent',
-      record: execution({}),
-      inPhase: true,
-    },
-  ];
-
-  for (const c of CASES) {
-    it(c.name, async () => {
-      const cr = await aCr();
-      await freezeIndependence(cr.id, { 2: c.requirement, 3: c.requirement });
-      const labels = new Map([[cr.id, '<crId>']]);
-      let phaseId: string | undefined;
-      if (c.inPhase === true) {
-        const phase = await getPhaseService().create({
-          changeRequestId: cr.id,
-          phaseNumber: 1,
-          phaseName: 'the phase',
-          description: 'the phase',
-        });
-        phaseId = phase.id;
-        labels.set(phase.id, '<phaseId>');
-      }
-      const { writes, outcome } = await run(
-        {
-          correlationId: CORRELATION,
-          activityType: c.inPhase === true ? 'code_review_l3' : 'design_review_l3',
-          changeRequestId: cr.id,
-          ...(phaseId !== undefined && { phaseId }),
-          independence: {
-            producerActivityType: c.inPhase === true ? 'developer' : 'solution_architect',
-          },
-        },
-        c.record,
-      );
-      expect(
-        normalised({ query: writes.queries, independence: seenByIndependence(), outcome }, labels),
-      ).toMatchSnapshot();
-    });
-  }
 });
 
 // ── (d) what runGateCycle hands its execute function ──────────────────────────

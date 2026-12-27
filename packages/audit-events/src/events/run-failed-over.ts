@@ -8,7 +8,7 @@ import { auditEnvelopeSchema } from '../envelope.js';
 export const skippedLinkSchema = z.object({
   harness: z.string().min(1),
   model: z.string().min(1),
-  // `disabled`, `needs_login`, `cooldown`, `low_usage`, `same_family_as_producer`,
+  // `disabled`, `needs_login`, `cooldown`, `low_usage`,
   // `not_read_only`, `unknown_profile`, `busy` — a string, so a new one never quarantines.
   reason: z.string().min(1),
 });

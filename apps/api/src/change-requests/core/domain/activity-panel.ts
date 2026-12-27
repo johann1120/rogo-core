@@ -8,13 +8,8 @@
 
 import type { ClaimEvidenceSpan, ClaimVerdictMethod, ClaimVerdictValue } from '@rogo/api-schemas';
 
+import type { AgentIdentity } from './agent-identity.js';
 import type { AssuranceLevel } from './assurance-level.js';
-import {
-  type AgentIdentity,
-  checkIndependence,
-  type IndependenceRequirement,
-  type IndependenceVerdict,
-} from './independence.js';
 
 // The activity types whose structured contract declares a consolidate mode.
 // A literal, because the contracts import zod and cannot be bundled into a
@@ -53,8 +48,7 @@ export function memberStepSuffix(key: string): string {
 }
 
 // One member of a resolved panel, in its row's order: its key (`m1`, …), its
-// agent row and that row's model family. The family is the ROW's, the one
-// independence is judged on — not the link a run may fall back to.
+// agent row and that row's model family — not the link a run may fall back to.
 export interface PanelMember {
   key: string;
   agentId: string;
@@ -74,14 +68,6 @@ export interface Panel {
   consolidatorAgentId: string;
   members: PanelMember[];
   reviseBy: 'panel' | 'consolidator';
-}
-
-// An agent and the families of its subscription fallback links, in order
-// (subscription-fallback D9) — what an independence check reads about one
-// agent on an assignment row. Empty links: the row alone.
-export interface AgentWithLinkFamilies {
-  agent: AgentIdentity;
-  linkFamilies: readonly (string | null)[];
 }
 
 const PEOPLE_AND_SESSIONS_LATER =
@@ -139,59 +125,6 @@ export function panelRefusal(
   return seatRefusal('consolidator', consolidator);
 }
 
-/**
- * Pure. Does this panel sit far enough from the producer under `requirement`
- * (`requirementAt`, the consolidator's)? Never throws.
- *
- *   none    — anything goes.
- *   agent   — every member and the consolidator is a different agent row from
- *             the producer: `checkIndependence('agent', …)`, one by one, the first
- *             failure returned (members first, in order).
- *   family  — additionally, the panel as a whole meets the `family` rule when at
- *             least one member's own family differs from the producer's:
- *             `checkIndependence('family', member, producer)` with NO link
- *             families. A member's fallback onto another family does not count —
- *             the panel's spread is what its members are, not where they may land
- *             when a plan is down — and a member is never steered off its family
- *             (no `excludeFamilies`, review-panels Decisions). When no member
- *             passes the verdict is `same_family`, or `unknown_family` when every
- *             member failed only for want of a declared family.
- *
- * `checkIndependence`'s exemptions hold member by member: the canned Null
- * agent on either side and an agent that is not model-backed pass, and a
- * null family on a model-backed agent is `unknown_family`, never a pass. A
- * null producer is `unknown_family` whenever something is demanded, as for a
- * single reviewer.
- *
- * Each member's `linkFamilies` rides along so a caller hands a single row and
- * a panel the same shape; the `agent` rule does not read them, and the
- * panel-wide family rule deliberately does not either.
- */
-export function panelIndependence(
-  requirement: IndependenceRequirement,
-  producer: AgentIdentity | null,
-  members: readonly AgentWithLinkFamilies[],
-  consolidator: AgentIdentity,
-): IndependenceVerdict {
-  if (requirement === 'none') return { ok: true };
-  for (const member of members) {
-    const verdict = checkIndependence('agent', member.agent, producer, member.linkFamilies);
-    if (!verdict.ok) return verdict;
-  }
-  const consolidatorVerdict = checkIndependence('agent', consolidator, producer);
-  if (!consolidatorVerdict.ok) return consolidatorVerdict;
-  if (requirement === 'agent') return { ok: true };
-  let allUnknown = true;
-  for (const member of members) {
-    const verdict = checkIndependence('family', member.agent, producer);
-    if (verdict.ok) return { ok: true };
-    if (verdict.reason !== 'unknown_family') allUnknown = false;
-  }
-  // No member of another family. An empty member list (which `panelRefusal`
-  // never lets through) has nothing to tell, so it is `unknown_family`.
-  return { ok: false, reason: allUnknown ? 'unknown_family' : 'same_family' };
-}
-
 // What the workflow tells the executor about a panel run (review-panels 3.1).
 // Only the workflow sets it. A member names its agent; the consolidator names
 // the agent, row and level the panel was bound at for this attempt, and the
@@ -237,7 +170,7 @@ export interface PanelMemberDelivery {
   key: string;
   agentId: string;
   agentName: string;
-  // The agent row's family — the one independence is judged on.
+  // The agent row's family.
   family: string | null;
   // The family the run actually ran on; null when the record names none.
   ranOnFamily: string | null;

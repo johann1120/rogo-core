@@ -130,7 +130,6 @@ describe('ledgerFindingObligationIds', () => {
       ['rule.a#7'],
     ],
     // About documents, findings, or an item the list does not have: none.
-    ['doc_unknown_id', { rule: 'doc_unknown_id', ids: ['rule.zz'], known: ['rule.a'] }, []],
     ['doc_reason_missing', { rule: 'doc_reason_missing', documentIds: ['rule.a'] }, []],
     ['obligation_unknown_item', { rule: 'obligation_unknown_item', ids: ['rule.a#99'] }, []],
     [

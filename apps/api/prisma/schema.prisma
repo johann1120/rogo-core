@@ -222,12 +222,7 @@ model Agent {
   description           String?  @db.Text
   type                  String   @db.VarChar(100) // model | human | system | null — WHO the agent is; how it runs is its execution profile (harness-session-modes D2)
   // review-levels Phase 4 — the model LINEAGE behind this agent (`anthropic`,
-  // `openai`, …), which is what an L3 independence check compares. Two agents
-  // of the same family reviewing each other is a second pass, not an
-  // independent one, and the research this plan rests on says a same-model
-  // second pass is worth zero. NULL means the lineage is unknown — including
-  // for the agents that are not model-backed at all — and unknown lineage can
-  // never satisfy an L3 independence requirement.
+  // `openai`, …). NULL means the lineage is unknown or no model runs.
   family                String?  @db.VarChar(64)
   // How the agent runs (admin-ui-execution-and-defaults Phase 10 — was a
   // separate code-owned "execution profile" the agent referenced by id in
@@ -336,8 +331,7 @@ model ModelEntry {
   // What the provider serves the model as, exactly.
   servedName        String    @map("served_name") @db.VarChar(255)
   label             String    @db.VarChar(255)
-  // The model's lineage, never the provider's — what an L3 independence check
-  // compares (same meaning as `Agent.family`).
+  // The model's lineage, never the provider's (same meaning as `Agent.family`).
   family            String?   @db.VarChar(64)
   // The window the provider serves, in tokens.
   contextWindow     Int?      @map("context_window")

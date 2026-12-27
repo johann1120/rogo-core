@@ -104,13 +104,16 @@ describe('documentConformanceReason', () => {
     expect(reason).not.toContain('rule.draft');
   });
 
-  it('rejects a row naming a document that was not delivered', () => {
+  it('accepts extra answers from a reviewer with a wider document list', () => {
     const reason = documentConformanceReason(
-      [HOLDS, { documentId: 'rule.ghost', status: 'holds', locator: 'x' }],
+      [
+        HOLDS,
+        { documentId: 'rule.extra', status: 'holds', locator: 'x' },
+        { documentId: 'rule.check', status: 'not_applicable', reason: 'Implementation only.' },
+      ],
       ctx(),
     );
-    expect(reason).toContain('rule.ghost');
-    expect(reason).toContain('not delivered');
+    expect(reason).toBeNull();
   });
 
   it('rejects holds without a locator when the document demands evidence', () => {

@@ -132,7 +132,7 @@ function allPatched() {
 describe('runGateCycle — a gate that does not converge goes to a person (8.5)', () => {
   // A final review frozen before final-review-sends-fixes-to-developer: `cr_reviewer` its own
   // inert producer. Today's step 9 is produced by `developer`; an in-flight CR keeps this row.
-  it('gives a review-only gate its configured rounds without author retries or self-independence', async () => {
+  it('gives a review-only gate its configured rounds without author retries', async () => {
     const step10 = buildDefaultDefinition('cr').steps.find((step) => step.stepIndex === 10);
     if (step10?.kind !== 'gate_cycle') throw new Error('missing final gate');
     const gate = {
@@ -156,7 +156,6 @@ describe('runGateCycle — a gate that does not converge goes to a person (8.5)'
     );
     expect(out.status).toBe('success');
     expect(calls.map((call) => call.cycle)).toEqual([1, 2, 3]);
-    expect(calls.every((call) => !('independence' in call))).toBe(true);
   });
 
   it('on its max_cycles: the plan gate blocks on exhaustion, and its block notifies a person', async () => {

@@ -37,8 +37,7 @@ export const CATALOG_AGENT_IDS = {
   userSession: '00000000-0000-4000-8000-000000000040',
   userSessionReview: '00000000-0000-4000-8000-000000000041',
   intake: '00000000-0000-4000-8000-000000000042',
-  // The headless reviewing default — today DeepSeek V4 Flash on OpenRouter,
-  // a different family from the producer, as an L3 review needs.
+  // The headless reviewing default — today DeepSeek V4 Flash on OpenRouter.
   headlessReviewer: '00000000-0000-4000-8000-000000000044',
   // The Claude ⇄ GPT pairs on the operator's subscriptions, each agent the
   // other's fallback (claude-gpt-assignments-everywhere.md,

@@ -65,7 +65,6 @@ export interface GateMemory {
   findingAnswers?: NonNullable<CrProgressGate['findingDecision']>[];
   verificationRefresh?: VerificationRefresh;
   correction?: Extract<FlowTurn, { role: 'publish' }>;
-  deliveryAuthor?: string;
   accumulated: string[];
   recordIds: string[];
   // What the last round that failed failed on — the producer's revise turn is handed it.

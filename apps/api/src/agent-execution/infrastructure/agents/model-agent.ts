@@ -61,9 +61,7 @@ import type {
   RunDecisionContext,
   RunParams,
   RunResult,
-  SubscriptionAttempt,
   SubscriptionRunContext,
-  SubscriptionRunLink,
 } from '../../core/ports/HeadlessAgentRunner.port.js';
 import { findHostedSessionStore } from '../../core/ports/HostedSessionStore.port.js';
 import { getSessionLeaseStore } from '../../core/ports/SessionLease.port.js';
@@ -182,32 +180,25 @@ export class ClaudeCodeHeadlessAgent extends BaseAgent {
   }
 
   // The run's subscription context (subscription-fallback D4–D9): the lease
-  // holder, the agent's fallback links resolved for this run, the families an
-  // L3 review must keep away from, the attempt's deadline, the worktree's
+  // holder, the agent's fallback links resolved for this run, the attempt's deadline, the worktree's
   // restore for a writing run, the worktree's copy for a look-only run on a
   // `checked` link (codex-look-only-steps.md), and where a failed-over attempt
   // is filed.
-  //
-  // `family` follows the run onto the link a failover moves it to — what the
-  // obligation judge must differ from at the next turn end.
-  private subscriptionContext(context: AgentContext, family?: RunFamily): SubscriptionRunContext {
+  private subscriptionContext(context: AgentContext): SubscriptionRunContext {
     const { links, unresolved } = resolveLinks(
       this.config.subscriptionFallbacks ?? [],
       context.caps ?? defaultHeadlessRunCaps(),
     );
-    const excluded = context.excludeFamilies ?? [];
     return {
       holder: context.activityRecordId,
       ...(links.length > 0 && { links }),
       ...(unresolved.length > 0 && { unresolved }),
-      ...(excluded.length > 0 && { excludeFamilies: excluded }),
       ...(context.deadlineAt !== undefined && { deadlineAt: context.deadlineAt }),
       ...(context.restoreWorkspace !== undefined && {
         restoreWorkspace: context.restoreWorkspace,
       }),
       ...(context.lookOnlyCopy !== undefined && { lookOnlyCopy: context.lookOnlyCopy }),
       onAttemptEnded: (attempt) => {
-        family?.failedOver(attempt, links);
         return recordFailedAttempt(this.config, context, attempt);
       },
       // The open session row names the subscription the chosen link's spend counts against
@@ -355,7 +346,6 @@ export class ClaudeCodeHeadlessAgent extends BaseAgent {
     const runner = this.drivenRunner(context);
 
     const markProgress = this.progress.forRecord(context.activityRecordId);
-    const family = runFamilyOf(context.modelFamily ?? null);
     const baseParams = {
       prompt,
       cwd: context.worktreePath,
@@ -393,7 +383,7 @@ export class ClaudeCodeHeadlessAgent extends BaseAgent {
         context.caps?.maxUpstreamRetries ?? defaultHeadlessRunCaps().maxUpstreamRetries,
       // What the subscription gate needs (subscription-fallback D4–D9); every
       // other runner ignores it.
-      subscription: this.subscriptionContext(context, family),
+      subscription: this.subscriptionContext(context),
       // What the run's shadow decisions are about (jev pilots 6.1): the guard
       // on its tool calls, the provider-error check at a turn end.
       decisionContext: decisionContextOf(context),
@@ -707,26 +697,6 @@ function warnOversizedSections(context: AgentContext, promptBytes: PromptBytes):
     },
     'agent.prompt.section_over_budget',
   );
-}
-
-// The model family the doer runs on as its run goes (in-session-doer-validation 5.3): the
-// agent's own, then — after a failover — the family of the link the chain moves to next. The best
-// known at a turn end: which link actually ran is known only once the run returns
-// (`recordLinkRan`), and the subscription gate may still pass over the next link (a cooldown).
-// Null once the chain names a link whose family it cannot say — no judge is then independent.
-interface RunFamily {
-  current(): string | null;
-  failedOver(attempt: SubscriptionAttempt, links: readonly SubscriptionRunLink[]): void;
-}
-
-function runFamilyOf(main: string | null): RunFamily {
-  let family = main;
-  return {
-    current: () => family,
-    failedOver: (attempt, links) => {
-      family = links.find((link) => link.index > attempt.link)?.family ?? null;
-    },
-  };
 }
 
 function sessionInfo(

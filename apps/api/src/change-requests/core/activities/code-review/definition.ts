@@ -2,9 +2,7 @@
 // 2026-09-01) — see `activity-types.ts` for the registry contract.
 //
 // THREE activity types, ONE contract (`code_review@1`) and one prompt each.
-// What the level changes is the reviewer's DISTANCE and its evidence bar —
-// L2 demands a different agent row and refuses an unverified minor, L3
-// demands a different model family — and the gate tells each run its level
+// What the level changes is the evidence bar, and the gate tells each run its level
 // rather than any of them reading it off their own type string.
 
 import type { ActivityTypeDefinition } from '../definition.js';

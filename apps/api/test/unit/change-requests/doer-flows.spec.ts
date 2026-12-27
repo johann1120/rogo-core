@@ -140,19 +140,29 @@ describe('the flow a level names', () => {
   it.each([
     ['no reviewer assigned', seatsAt(2, null, [agent('D')])],
     ['a person as the reviewer', seatsAt(3, agent('R', false), [agent('D')])],
-    ['the reviewer’s own agent as the only designer', seatsAt(1, agent('R'), [agent('R'), null])],
-    ['a person designer with no agent below', seatsAt(3, agent('R'), [agent('P', false), null])],
   ])('refuses %s before any work starts', (_, seats) => {
     const start = () => gatesOf(null, { flowOf, seatsOf: () => [seats] });
     expect(start).toThrow(FlowRefusedError);
     expect(start).toThrow(`assurance level ${String(seats.level)}`);
   });
 
-  it('keeps the handoff at the developer level when its developer is a person, and refuses that at the design level', () => {
+  it('keeps the handoff at the developer level when its developer is a person', () => {
     const person = [seatsAt(1, agent('R'), [agent('P', false)])];
     expect(phaseFlows(person)).toEqual([]);
     expect(phaseFlows([seatsAt(1, agent('R'), [agent('D')])])).toEqual([REVIEW_AND_FIX]);
-    expect(() => gatesOf(null, { flowOf, seatsOf: () => person })).toThrow(FlowRefusedError);
+  });
+
+  it('one agent designs and reviews at every level', () => {
+    const levels = ([1, 2, 3] as const).map((level) => seatsAt(level, agent('A'), [agent('A')]));
+    expect(() => gatesOf(null, { flowOf, seatsOf: () => levels })).not.toThrow();
+  });
+
+  it('gives every turn to the review step’s own assignment', () => {
+    const flow = doerFlowOf({ name: REVIEW_AND_FIX });
+    const turns = [1, 2, 3, 4].map((turn) =>
+      flow.reviewer({ producer: 'design', reviewers: ['review'], turn }),
+    );
+    expect(turns.map((turn) => turn?.assignment)).toEqual(['review', 'review', 'review', 'review']);
   });
 
   it('runs with one agent, a panel’s consolidator and a person as the designer', () => {
@@ -163,16 +173,8 @@ describe('the flow a level names', () => {
     ];
     expect(() => gatesOf(null, { flowOf, seatsOf: () => levels })).not.toThrow();
     const flow = doerFlowOf({ name: REVIEW_AND_FIX });
-    const [single, panel, person] = levels;
-    if (!single || !panel || !person) throw new Error('three levels');
-    const byReviewer = { reviewer: 'review', assignment: 'review' };
-    const byDesigner = { reviewer: 'review', assignment: 'design' };
-    expect(
-      [byReviewer, byDesigner, byReviewer].map((turn) => flow.actor(turn, single)?.agentId),
-    ).toEqual(['R', 'D', 'R']);
-    expect(flow.actor(byDesigner, panel)?.agentId).toBe('consolidator');
-    expect(flow.actor(byDesigner, person)).toEqual(agent('D'));
-    expect(doerFlowOf().actor(byReviewer, single)).toBeNull();
+    expect(levels.map((seats) => flow.actor(seats)?.agentId)).toEqual(['R', 'R', 'R']);
+    expect(doerFlowOf().actor(levels[0] ?? seatsAt(1, null, []))).toBeNull();
   });
 });
 

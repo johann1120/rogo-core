@@ -78,8 +78,7 @@ export interface ModelEntryRecord {
   // The model word of every agent on the entry (D12). Seeded labels reproduce
   // the names agents had before entries existed, so no agent is renamed (R27).
   readonly label: string;
-  // The model's lineage, never the provider's (R18). Null when unknown, which
-  // never satisfies an L3 independence check.
+  // The model's lineage, never the provider's (R18). Null when unknown.
   readonly family: string | null;
   // The window the provider serves, in tokens (R17).
   readonly contextWindow: number | null;

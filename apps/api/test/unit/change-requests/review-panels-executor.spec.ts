@@ -39,7 +39,6 @@ import type {
 import { BaseAgent } from '../../../src/agent-execution/infrastructure/agents/base-agent.js';
 import { serialisedByWorktree } from '../../../src/change-requests/core/deliverables/produce.js';
 import type { PanelExecution } from '../../../src/change-requests/core/domain/activity-panel.js';
-import { checkIndependence } from '../../../src/change-requests/core/domain/independence.js';
 import type { ExecuteActivityInput } from '../../../src/change-requests/core/domain/inputs.js';
 import type { WorkflowEvent } from '../../../src/change-requests/core/domain/workflow.js';
 import { getActivityExecutor } from '../../../src/change-requests/core/ports/ActivityExecutor.port.js';
@@ -55,19 +54,12 @@ import { getGitService, pushPendingRef } from '../../../src/shared/core/ports/Gi
 import { mapAgent } from '../../../src/shared/infrastructure/data/prisma/mappers.js';
 import { createCrWithBranch } from '../../_helpers/change-requests.js';
 import { executorOver } from '../../_helpers/executor-over.js';
-import { freezeIndependence } from '../../_helpers/independence-policy.js';
 import {
   buildTestApp,
   resetAllPorts,
   TEST_IDS,
   type TestHarness,
 } from '../../integration/_setup.js';
-
-vi.mock('../../../src/change-requests/core/domain/independence.js', async (original) => {
-  const actual =
-    await original<typeof import('../../../src/change-requests/core/domain/independence.js')>();
-  return { ...actual, checkIndependence: vi.fn(actual.checkIndependence) };
-});
 
 // What the run logged at warn, and how deep in a worktree's delivery chain the code is.
 const observed = vi.hoisted(() => ({
@@ -216,15 +208,6 @@ function stubPrisma(s: Stub): PrismaClient {
   } as unknown as PrismaClient;
 }
 
-// A producer record naming who ran, as `producerFromRecord` reads it.
-function producerRecord(agentId: string, family: string): Json {
-  return {
-    inputData: {
-      execution: { agentId, mode: 'headless', harness: 'claude_code', family, link: 0 },
-    },
-  };
-}
-
 // A member's sealed record, as the consolidator's run reads it.
 function memberRow(id: string, key: string, agentId: string, ranOnFamily: string): Json {
   return {
@@ -257,43 +240,6 @@ function consolidator(
   };
 }
 
-// A design panel (mvp-rework 09): the design's records as `producerRecords` reads them — the
-// cycle-1 consolidator naming its members, then the revise, a consolidator with no members.
-function designRecord(id: string, minutes: number, inputData: Json): Json {
-  return {
-    id,
-    status: 'success',
-    createdAt: new Date(CREATED.getTime() + minutes * 60_000),
-    trigger: { trigger: 'first' },
-    inputData,
-  };
-}
-
-function designExecution(agentId: string): Json {
-  return { agentId, mode: 'headless', family: 'anthropic' };
-}
-
-function designPanelRecords(m2Agent: string): Json[] {
-  return [
-    designRecord('d-m1', 1, {
-      panel: { role: 'member', key: 'm1' },
-      execution: designExecution(OPUS),
-    }),
-    designRecord('d-m2', 2, {
-      panel: { role: 'member', key: 'm2' },
-      execution: designExecution(m2Agent),
-    }),
-    designRecord('d-c1', 3, {
-      panel: { role: 'consolidator', memberRecordIds: ['d-m1', 'd-m2'], keys: ['m1', 'm2'] },
-      execution: designExecution(OPUS),
-    }),
-    designRecord('d-c2', 4, {
-      panel: { role: 'consolidator', memberRecordIds: [], keys: [] },
-      execution: designExecution(OPUS),
-    }),
-  ];
-}
-
 let harness: TestHarness;
 
 beforeEach(() => {
@@ -316,7 +262,6 @@ beforeEach(() => {
   const factory = getAgentFactory() as FakeAgentFactory;
   factory.registerCreator('headless:claude_code', (config) => new Seeing(config));
   factory.registerCreator('headless:codex', (config) => new Seeing(config));
-  vi.mocked(checkIndependence).mockClear();
   vi.mocked(serialisedByWorktree).mockClear();
   observed.warnings = [];
   observed.chainDepth = 0;
@@ -356,19 +301,6 @@ function base(crId: string, over: Partial<ExecuteActivityInput> = {}): ExecuteAc
 
 function inputDataOf(s: Stub): Json {
   return (s.opened.at(0)?.['inputData'] ?? {}) as Json;
-}
-
-// The `inputData.independence` the run wrote on its record, if any.
-function independenceWritten(s: Stub): unknown {
-  const write = s.updates.find(
-    (u) => (u.data['inputData'] as Json | undefined)?.['independence'] !== undefined,
-  );
-  return (write?.data['inputData'] as Json | undefined)?.['independence'];
-}
-
-// The warn lines logged with this message.
-function warned(message: string): Json[] {
-  return observed.warnings.filter((w) => w.message === message).map((w) => w.fields as Json);
 }
 
 function eventData(type: string): Json[] {
@@ -597,290 +529,6 @@ describe('a consolidator run (3.1, 3.2)', () => {
     expect(outcome).toBe(`panel: member m2's record ${M2_RECORD} not found`);
     expect(s.updates.some((u) => u.data['status'] === 'failed')).toBe(true);
     expect(seen.contexts).toEqual([]);
-  });
-});
-
-describe('independence (3.3)', () => {
-  const L3 = { producerActivityType: 'solution_architect' } as const;
-  // The rule as it stood before it was a setting: these cases run under `family`, or `agent` where
-  // they say so, at every level the run may read.
-  const FAMILY = { 1: 'family', 2: 'family', 3: 'family' } as const;
-  const AGENT = { 1: 'agent', 2: 'agent', 3: 'agent' } as const;
-
-  it('a member at L3 under a producer of its own family runs, held to `agent`, nothing excluded', async () => {
-    const cr = await aCr();
-    await freezeIndependence(cr.id, FAMILY);
-    const s = stub({ producer: producerRecord(SONNET, 'anthropic') });
-    const outcome = await run(
-      s,
-      base(cr.id, {
-        activityType: 'design_review_l3',
-        independence: L3,
-        // Opus has a Sol link: a `family` demand would have steered it off its own family.
-        panel: { role: 'member', key: 'm1', agentId: OPUS },
-      }),
-    );
-    expect(outcome).toBe('ran');
-    expect(vi.mocked(checkIndependence).mock.calls.map(([requirement]) => requirement)).toEqual([
-      'agent',
-    ]);
-    expect(seen.contexts.at(0)?.excludeFamilies).toBeUndefined();
-    expect(independenceWritten(s)).toBeUndefined();
-  });
-
-  it('an L3 panel whose members are all the producer’s family runs, and its record carries the warning', async () => {
-    const cr = await aCr();
-    await freezeIndependence(cr.id, FAMILY);
-    const s = stub({
-      producer: producerRecord(SONNET, 'anthropic'),
-      memberRows: [
-        memberRow(M1_RECORD, 'm1', REVIEWER, 'anthropic'),
-        memberRow(M2_RECORD, 'm2', OPUS, 'anthropic'),
-      ],
-    });
-    const outcome = await run(
-      s,
-      base(cr.id, {
-        activityType: 'design_review_l3',
-        independence: L3,
-        panel: consolidator(OPUS, 3),
-      }),
-    );
-    expect(outcome).toBe('ran');
-    expect(independenceWritten(s)).toEqual({
-      requirement: 'family',
-      verdict: 'same_family',
-      producer: { agentId: SONNET, family: 'anthropic' },
-    });
-    // Merged onto what the record holds: its seat and execution stay.
-    const written = s.updates.find((u) => u.data['inputData'] !== undefined)?.data['inputData'];
-    expect(written).toMatchObject({
-      panel: { role: 'consolidator', level: 3 },
-      execution: { agentId: OPUS },
-    });
-    // Every seat held to `agent` against the producer, no family excluded from the consolidator.
-    expect(seen.contexts.at(0)?.excludeFamilies).toBeUndefined();
-    // And said in the log, naming the consolidator's run and the producer.
-    const record = s.opened.at(0)?.['id'];
-    expect(warned('executor.independence.same_family')).toEqual([
-      {
-        activityRecordId: record,
-        requirement: 'family',
-        verdict: 'same_family',
-        validator: expect.objectContaining({ agentId: OPUS, family: 'anthropic' }) as unknown,
-        producer: { agentId: SONNET, family: 'anthropic' },
-      },
-    ]);
-  });
-
-  it('an L3 panel with a member of another family runs with no warning', async () => {
-    const cr = await aCr();
-    await freezeIndependence(cr.id, FAMILY);
-    const s = stub({
-      producer: producerRecord(SONNET, 'anthropic'),
-      memberRows: [
-        memberRow(M1_RECORD, 'm1', REVIEWER, 'anthropic'),
-        memberRow(M2_RECORD, 'm2', SOL, 'anthropic'),
-      ],
-    });
-    const outcome = await run(
-      s,
-      base(cr.id, {
-        activityType: 'design_review_l3',
-        independence: L3,
-        panel: consolidator(OPUS, 3),
-      }),
-    );
-    expect(outcome).toBe('ran');
-    expect(independenceWritten(s)).toBeUndefined();
-  });
-
-  it('a single L3 reviewer of the producer’s family runs, and its record carries the warning', async () => {
-    const cr = await aCr();
-    await freezeIndependence(cr.id, FAMILY);
-    const s = stub({ producer: producerRecord(SONNET, 'anthropic') });
-    const outcome = await run(
-      s,
-      base(cr.id, { activityType: 'design_review_l3', independence: L3 }),
-    );
-    expect(outcome).toBe('ran');
-    expect(s.opened.at(0)?.['agentId']).toBe(REVIEWER);
-    expect(independenceWritten(s)).toEqual({
-      requirement: 'family',
-      verdict: 'same_family',
-      producer: { agentId: SONNET, family: 'anthropic' },
-    });
-    expect(s.updates.some((u) => u.data['status'] === 'failed')).toBe(false);
-    expect(warned('executor.independence.same_family')).toEqual([
-      {
-        activityRecordId: s.opened.at(0)?.['id'],
-        requirement: 'family',
-        verdict: 'same_family',
-        validator: expect.objectContaining({ agentId: REVIEWER, family: 'anthropic' }) as unknown,
-        producer: { agentId: SONNET, family: 'anthropic' },
-      },
-    ]);
-  });
-
-  it('an L3 reviewer of another family logs no family warning', async () => {
-    const cr = await aCr();
-    await freezeIndependence(cr.id, FAMILY);
-    const s = stub({ producer: producerRecord(SOL, 'openai') });
-    const outcome = await run(
-      s,
-      base(cr.id, { activityType: 'design_review_l3', independence: L3 }),
-    );
-    expect(outcome).toBe('ran');
-    expect(independenceWritten(s)).toBeUndefined();
-    expect(warned('executor.independence.same_family')).toEqual([]);
-  });
-
-  it('`unknown_family` still fails a single L3 reviewer', async () => {
-    const cr = await aCr();
-    await freezeIndependence(cr.id, FAMILY);
-    const reviewer = harness.store.agents.get(REVIEWER);
-    if (reviewer === undefined) throw new Error('seeded above');
-    // The assigned reviewer declares no family: the L3 rule cannot be judged.
-    harness.store.agents.set(REVIEWER, { ...reviewer, family: null });
-    const s = stub({ producer: producerRecord(SONNET, 'anthropic') });
-    const outcome = await run(
-      s,
-      base(cr.id, { activityType: 'design_review_l3', independence: L3 }),
-    );
-    expect(outcome).toContain("Independence (family) not satisfied for 'design_review_l3'");
-    expect(outcome).toContain('model family is not declared on one or both agents');
-    expect(outcome).not.toContain('panel:');
-    expect(s.updates.some((u) => u.data['status'] === 'failed')).toBe(true);
-    expect(seen.contexts).toEqual([]);
-    // A failure, not the family warning.
-    expect(independenceWritten(s)).toBeUndefined();
-    expect(warned('executor.independence.same_family')).toEqual([]);
-  });
-
-  it('`same_agent` still fails a single run', async () => {
-    const cr = await aCr();
-    await freezeIndependence(cr.id, AGENT);
-    const s = stub({ producer: producerRecord(REVIEWER, 'anthropic') });
-    const outcome = await run(
-      s,
-      base(cr.id, {
-        independence: { producerActivityType: 'solution_architect' },
-      }),
-    );
-    expect(outcome).toContain("Independence (agent) not satisfied for 'design_review_l2'");
-    expect(outcome).toContain('the same agent row cannot review its own work');
-    expect(s.updates.some((u) => u.data['status'] === 'failed')).toBe(true);
-    expect(seen.contexts).toEqual([]);
-  });
-
-  it('a single L2 reviewer that sat on the design panel in cycle 1 fails `same_agent` (09)', async () => {
-    const cr = await aCr();
-    await freezeIndependence(cr.id, AGENT);
-    // The design that ran last is the revise (OPUS, no members); the reviewer was its m2.
-    const s = stub({
-      producer: producerRecord(OPUS, 'anthropic'),
-      earlier: designPanelRecords(REVIEWER),
-    });
-    const outcome = await run(
-      s,
-      base(cr.id, {
-        independence: { producerActivityType: 'solution_architect' },
-      }),
-    );
-    expect(outcome).toContain("Independence (agent) not satisfied for 'design_review_l2'");
-    expect(outcome).toContain('sat on the solution_architect panel as m2');
-    expect(seen.contexts).toEqual([]);
-  });
-
-  it('a single L2 reviewer no panel seat names runs (09)', async () => {
-    const cr = await aCr();
-    await freezeIndependence(cr.id, AGENT);
-    const s = stub({
-      producer: producerRecord(OPUS, 'anthropic'),
-      earlier: designPanelRecords(SOL),
-    });
-    await run(
-      s,
-      base(cr.id, {
-        independence: { producerActivityType: 'solution_architect' },
-      }),
-    );
-    expect(seen.contexts).toHaveLength(1);
-  });
-
-  it('`same_agent` fails a member that is the producer, at L3 as at L2', async () => {
-    const cr = await aCr();
-    await freezeIndependence(cr.id, FAMILY);
-    const s = stub({ producer: producerRecord(SONNET, 'anthropic') });
-    const outcome = await run(
-      s,
-      base(cr.id, {
-        activityType: 'design_review_l3',
-        independence: L3,
-        panel: { role: 'member', key: 'm2', agentId: SONNET },
-      }),
-    );
-    expect(outcome).toContain("Independence (agent) not satisfied for 'design_review_l3'");
-    expect(outcome).toContain('the same agent row cannot review its own work');
-    expect(s.updates.some((u) => u.data['status'] === 'failed')).toBe(true);
-  });
-
-  it('`unknown_family` still fails an L3 panel whose members declare no family', async () => {
-    const cr = await aCr();
-    await freezeIndependence(cr.id, FAMILY);
-    const reviewer = harness.store.agents.get(REVIEWER);
-    if (reviewer === undefined) throw new Error('seeded above');
-    const NO_FAMILY_1 = 'd0000000-0000-4000-8000-0000000000d1';
-    const NO_FAMILY_2 = 'd0000000-0000-4000-8000-0000000000d2';
-    for (const id of [NO_FAMILY_1, NO_FAMILY_2]) {
-      harness.store.agents.set(id, { ...reviewer, id, family: null });
-    }
-    const s = stub({
-      producer: producerRecord(SONNET, 'anthropic'),
-      memberRows: [
-        memberRow(M1_RECORD, 'm1', NO_FAMILY_1, 'anthropic'),
-        memberRow(M2_RECORD, 'm2', NO_FAMILY_2, 'anthropic'),
-      ],
-    });
-    const outcome = await run(
-      s,
-      base(cr.id, {
-        activityType: 'design_review_l3',
-        independence: L3,
-        panel: consolidator(OPUS, 3),
-      }),
-    );
-    expect(outcome).toContain("Independence (family) not satisfied for 'design_review_l3': panel:");
-    // Named by a member with no family, not the consolidator (whose family is declared).
-    expect(outcome).toContain(
-      "model family is not declared on one or both agents (validator 'unset', producer 'anthropic')",
-    );
-    expect(s.updates.some((u) => u.data['status'] === 'failed')).toBe(true);
-  });
-
-  it('`same_agent` fails the consolidator of a panel with the producer on it', async () => {
-    const cr = await aCr();
-    await freezeIndependence(cr.id, FAMILY);
-    const sonnet = harness.store.agents.get(SONNET);
-    const s = stub({
-      producer: producerRecord(SONNET, 'anthropic'),
-      memberRows: [
-        memberRow(M1_RECORD, 'm1', SOL, 'openai'),
-        memberRow(M2_RECORD, 'm2', SONNET, 'anthropic'),
-      ],
-    });
-    const outcome = await run(
-      s,
-      base(cr.id, {
-        activityType: 'design_review_l3',
-        independence: L3,
-        panel: consolidator(OPUS, 3),
-      }),
-    );
-    expect(outcome).toContain("Independence (agent) not satisfied for 'design_review_l3': panel:");
-    expect(outcome).toContain(`validator '${String(sonnet?.name)}'`);
-    expect(s.updates.some((u) => u.data['status'] === 'failed')).toBe(true);
-    expect(independenceWritten(s)).toBeUndefined();
   });
 });
 

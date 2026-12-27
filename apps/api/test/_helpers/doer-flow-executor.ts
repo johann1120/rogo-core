@@ -668,7 +668,7 @@ export class FlowWorld {
       turn,
       producer: PRODUCER,
       reviewer,
-      assignment: turn % 2 === 1 ? reviewer : PRODUCER,
+      assignment: reviewer,
       role: 'review',
     };
     return this.prepared({

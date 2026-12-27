@@ -171,9 +171,6 @@ export function obligationGateFindings<TPayload, TGateCtx>(
 // obligation id. Missing rows have no carried item and therefore cannot trigger a defect stop.
 function documentIdsOfFinding(finding: ObligationLedgerFinding): string[] {
   switch (finding.rule) {
-    case 'doc_unknown_id': {
-      return finding.ids;
-    }
     case 'doc_locator_missing':
     case 'doc_not_applicable_unscoped':
     case 'doc_reason_missing': {
@@ -247,7 +244,6 @@ function idsNamedBy(finding: ObligationLedgerFinding): string[] {
     case 'dispute_without_blocking_finding': {
       return finding.disputes.map((dispute) => dispute.obligationId);
     }
-    case 'doc_unknown_id':
     case 'doc_locator_missing':
     case 'doc_citation_missing':
     case 'doc_not_applicable_unscoped':

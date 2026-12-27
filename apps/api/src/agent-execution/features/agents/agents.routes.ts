@@ -205,8 +205,7 @@ async function modelFields(
   return {
     model: profile.model,
     // A harness that owns its model access names its lineage in its
-    // declaration (subscription-fallback D2): a Claude, Codex or Grok agent
-    // made here passes an L3 independence check like a seeded one.
+    // declaration (subscription-fallback D2).
     family: harnessCapabilities(profile.harness).family,
     contextWindow: profile.contextWindow,
     authMode: profile.authMode,
@@ -311,7 +310,7 @@ async function assertSettingsCarried(
 // `{profile, effort}` links on subscription harnesses, each running the row's
 // mode at an effort its harness takes, none repeating the main or another, on
 // a headless agent with no model-entry chain. Families may differ: crossing
-// vendors is the point, and independence is decided at run time (D9).
+// vendors is the point.
 function subscriptionChain(main: ChainMain, raw: unknown): SubscriptionLink[] {
   if (raw === undefined || raw === null) return [];
   const parsed = subscriptionFallbacksSchema.safeParse(raw);

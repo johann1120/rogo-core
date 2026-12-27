@@ -45,7 +45,6 @@ import {
   type ValidatorOutcome,
 } from '../../../core/domain/false-success-guard.js';
 import { validatorRoleOf } from '../../../core/domain/gate-validator-role.js';
-import type { IndependenceDemand } from '../../../core/domain/independence.js';
 import {
   type InterruptedCall,
   interruptionMessage,
@@ -240,7 +239,7 @@ export interface HumanStepResolver {
 
 // The same activity called again — for a run that asked the person, with `answerTo` the ask it
 // answers. Built by each call site from its own input, so a validator's re-run keeps its step id,
-// cycle, independence and carried comments.
+// cycle and carried comments.
 type Again = (extra: { answerTo: string }) => Promise<ExecuteActivityFnResult>;
 
 // A run that asked the person (05): the step waits on its slot for the answer, then the activity
@@ -815,7 +814,6 @@ async function callOne(
   activityType: string,
   carried: Carried | undefined,
   human: HumanStepResolver,
-  independence?: IndependenceDemand,
   parameters?: Record<string, unknown>,
   seat?: PanelSeat,
 ): Promise<RawExecuteResult> {
@@ -823,7 +821,6 @@ async function callOne(
     correlationId: state.correlationId,
     activityType,
     changeRequestId: state.changeRequestId,
-    ...(independence !== undefined && { independence }),
     ...(parameters !== undefined && { parameters }),
     ...(state.findingAnswers !== undefined && {
       parameters: { ...parameters, findingAnswers: state.findingAnswers },
@@ -1007,7 +1004,6 @@ interface StepCallSpec {
   activityType: string;
   priorComments?: string[] | undefined;
   failedList?: readonly FailedEntry[] | undefined;
-  independence?: IndependenceDemand | undefined;
   parameters?: Record<string, unknown> | undefined;
 }
 
@@ -1068,7 +1064,6 @@ async function callStep(
       call.activityType,
       call,
       human,
-      call.independence,
       call.parameters,
     );
     return { result, members: NO_MEMBERS, kept: [] };
@@ -1153,7 +1148,6 @@ async function runPanel(
     call.activityType,
     call,
     human,
-    call.independence,
     call.parameters,
     {
       stepId: site.stepId,
@@ -1248,7 +1242,6 @@ async function runMembers(
           call.activityType,
           call,
           human,
-          call.independence,
           call.parameters,
           {
             stepId: site.stepId,
@@ -1608,22 +1601,6 @@ async function runValidators(
     refresh?: GateMemory['verificationRefresh'];
   },
 ): Promise<ValidatorRound> {
-  // Which author each reviewer sits apart from. How far is the change request's
-  // frozen policy (`review-and-ship.independence.*`), read by the executor at the
-  // level the gate states in `parameters` — never decided here.
-  //
-  // Review-only gates explicitly skip author retries. Their nominal producer
-  // is inert even with several review rounds, so a matching reviewer has no
-  // author to be independent of. Old one-cycle definitions retain that same
-  // exemption. Other validators always keep their independence demand. Only a
-  // frozen definition still has one: the final review before it sent fixes to
-  // the developer (`cr_reviewer` producing itself, `retryProducer: false`).
-  // Today's step 9 is produced by `developer`, so `cr_reviewer` sits apart from it.
-  const producerInert = cfg.retryProducer === false;
-  const demandFor = (validatorType: string): IndependenceDemand | undefined =>
-    producerInert && validatorType === cfg.producerActivityType
-      ? undefined
-      : { producerActivityType: cfg.producerActivityType };
   // Told, never sniffed: a review contract must not infer its own level from
   // its activity type. The gate resolved it, so the gate states it, and it
   // reaches the contract's gate context as `stepParameters.assuranceLevel`.
@@ -1711,7 +1688,6 @@ async function runValidators(
         human,
         {
           activityType: vt,
-          independence: demandFor(vt),
           parameters:
             role === 'local_check' && round.refresh !== undefined
               ? { ...parameters, forceFreshVerification: true, verificationRefresh: round.refresh }
@@ -1983,7 +1959,6 @@ async function reviewRound(
     turn: cycle,
     producer: cfg.producerActivityType,
     reviewers,
-    author: memory.deliveryAuthor,
   });
   const round = await runValidators(
     state,
@@ -2520,26 +2495,17 @@ async function reviseTurn(
   const resolution = resolutions.get(producerActivityType);
   if (resolution?.kind === 'panel' && resolution.panel.reviseBy === 'consolidator') {
     const { panel } = resolution;
-    return await callOne(
-      state,
-      executeActivityFn,
-      producerActivityType,
-      told,
-      human,
-      undefined,
-      undefined,
-      {
-        stepId: site.stepId,
-        cycle: site.cycle,
-        panel: {
-          role: 'consolidator',
-          agentId: panel.consolidatorAgentId,
-          assignmentId: panel.assignmentId,
-          level: site.level,
-          ...copyOf(producerPanel.last),
-        },
+    return await callOne(state, executeActivityFn, producerActivityType, told, human, undefined, {
+      stepId: site.stepId,
+      cycle: site.cycle,
+      panel: {
+        role: 'consolidator',
+        agentId: panel.consolidatorAgentId,
+        assignmentId: panel.assignmentId,
+        level: site.level,
+        ...copyOf(producerPanel.last),
       },
-    );
+    });
   }
   const made = await callStep(
     state,
@@ -3085,8 +3051,6 @@ async function gateRevise(
     )
       delete memory.verificationRefresh;
     // Only the latest revision stays whole (`projectReviseOutputs`): every gate write saves memory.
-    if (memory.correction !== undefined) memory.deliveryAuthor = memory.correction.assignment;
-    else if (cfg.doerFlow !== undefined) memory.deliveryAuthor = cfg.producerActivityType;
     delete memory.correction;
     memory.reviseOutputs = projectReviseOutputs([...memory.reviseOutputs, retry.outputData]);
     memory.producerDeliveryRecordId = retry.deliveryRecordId;

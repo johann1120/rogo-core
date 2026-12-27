@@ -106,10 +106,10 @@ describe('classifyFailure', () => {
     });
 
     it('anything else is unknown, named by the error', () => {
-      expect(classifyFailure(thrown({ errorName: 'IndependenceViolationError' }))).toEqual({
+      expect(classifyFailure(thrown({ errorName: 'AgentCannotWorkActivityError' }))).toEqual({
         kind: 'unknown',
         source: 'thrown',
-        detail: 'IndependenceViolationError',
+        detail: 'AgentCannotWorkActivityError',
       });
     });
   });

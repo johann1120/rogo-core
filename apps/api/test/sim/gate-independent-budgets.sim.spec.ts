@@ -1268,7 +1268,7 @@ describe('independent canonical gate budgets (natural Temporal)', () => {
     });
   });
 
-  it('authored one-review gates can correct failed checks without losing reviewer independence', async () => {
+  it('authored one-review gates can correct failed checks', async () => {
     await world(plain, {
       config: { maxCycles: 1 },
       execute: (call) =>
@@ -1289,7 +1289,6 @@ describe('independent canonical gate budgets (natural Temporal)', () => {
         });
         expect(calls.find((call) => call.activityType === 'judge')).toMatchObject({
           cycle: 4,
-          independence: { producerActivityType: 'producer' },
         });
       },
     });

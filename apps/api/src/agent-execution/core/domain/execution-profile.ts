@@ -199,8 +199,8 @@ export interface HarnessCapabilities {
   readonly turnCapUnit: TurnCapUnit | null;
   // Supports injected evidence tools while disabling built-ins and project settings.
   readonly restrictedSessionTools: boolean;
-  // The model lineage a harness that owns its model access runs — what an L3
-  // independence check compares (subscription-fallback D2, D9). Null when the
+  // The model lineage a harness that owns its model access runs
+  // (subscription-fallback D2). Null when the
   // model entry says (dsh) or no model runs.
   readonly family: string | null;
   // How a run under a look-only contract is kept from changing the worktree,

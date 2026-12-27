@@ -142,14 +142,8 @@ interface Scenario {
   // `designAssumptionsSchema`); that decision names this as the remedy —
   // "the answer is a better model for that step".
   //
-  // Which row that may be is bounded by independence (`core/domain/
-  // independence.ts`): the design reviews run on `headless.reviewer`, and the
-  // same agent row cannot review its own design. Pinning the architect to the
-  // DeepSeek row that also reviews made every design review fail on the spot
-  // and the architect loop (CR-10 on develop, 2026-09-22). So the architect
-  // takes the OTHER metered row, the OpenRouter Qwen3.8 Flash producer —
-  // a different row and a different family from the reviewer, and not the
-  // local 27B whose `assumptions` flake started this.
+  // The architect takes the OpenRouter Qwen3.8 Flash producer, not the local
+  // 27B whose `assumptions` flake started this.
   agents?: Record<string, string>;
   // The operator's assurance-level pin for the CR this run creates
   // (review-levels). Stated when the rig cannot satisfy the level the triage

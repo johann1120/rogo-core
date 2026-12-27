@@ -117,9 +117,7 @@ describe('a review that corrected the design', () => {
     expect(block.textContent).toContain("the designer's draft by Designer");
     expect(block.textContent).toContain('Revised byFirst reviewer, in this review.');
     expect(block.textContent).toContain('Second reviewer, turn 2: approved it unchanged');
-    expect(screen.getByTestId('flow-verdict').textContent).toBe(
-      'Approved by an independent reviewer',
-    );
+    expect(screen.getByTestId('flow-verdict').textContent).toBe('Approved by the reviewer');
     expect(block.textContent).not.toContain('doer-review-and-do');
 
     const changes = screen.getByTestId('design-changes');
@@ -287,23 +285,21 @@ describe('the independent approval of a reviewer revision', () => {
     const block = screen.getByTestId('review-and-fix');
     expect(block.dataset['outcome']).toBe('approved');
     expect(screen.getByTestId('approved-by').textContent).toBe('Second reviewer');
-    expect(block.textContent).toContain(
-      'a different agent from First reviewer, who revised it in turn 1',
-    );
+    expect(block.textContent).toContain('after First reviewer revised it in turn 1');
     expect(block.textContent).toContain(
       'the reviewer revision from turn 1 by First reviewer, published with no separate designer session',
     );
     expect(block.textContent).toContain('1 reviewer revision · 0 designer send-backs');
-    expect(screen.queryByTestId('not-independent')).toBeNull();
     expect(screen.getByTestId('design-changes').textContent).toContain(
       'What the revision under review changed (turn 1)',
     );
     expect(screen.getByTestId('independent-check').dataset['state']).toBe('none');
   });
 
-  it('warns when the agent that revised the design also approved it', () => {
+  it('says nothing against the agent that revised the design approving it', () => {
     panel(reviewTwo({ agentId: 'agent-reviewer' }), reviewAndFixSnapshot());
-    expect(screen.getByTestId('not-independent').textContent).toContain('not independent');
+    expect(screen.getByTestId('approved-by')).toBeTruthy();
+    expect(screen.queryByTestId('not-independent')).toBeNull();
   });
 
   it('a running review shows its check before any verdict', () => {
@@ -353,9 +349,7 @@ describe('classic and old records', () => {
   it('reads the flow from the snapshot when the card hands none in', () => {
     render(<ReviewPanel record={reviewTwo()} snapshot={reviewAndFixSnapshot()} />);
     expect(screen.getByTestId('approved-by').textContent).toBe('agent agent-se');
-    expect(screen.getByTestId('flow-verdict').textContent).toBe(
-      'Approved by an independent reviewer',
-    );
+    expect(screen.getByTestId('flow-verdict').textContent).toBe('Approved by the reviewer');
     expect(screen.queryByTestId('record-link')).toBeNull();
   });
 });

@@ -94,15 +94,7 @@ const PROFILES: readonly ExecutionProfile[] = Object.freeze<ExecutionProfile[]>(
     authMode: null,
     contextWindow: null,
   }),
-  // The reviewing half of the pair above, for exactly the reason the dsh pair
-  // has two rows: independence is checked per ROW. `solution_architect` at
-  // design depth `full` defaults to a person in their own editor; the L3
-  // reviews run headless (panels where the subscription table applies), but a
-  // scope can still put a person on one. One row for both would make the L3
-  // review of an escalated design structurally impossible — it throws
-  // `IndependenceViolationError` before it runs, the gate counts a missing
-  // verdict, and the producer is sent round again to hit the same wall until
-  // the cycles exhaust.
+  // The reviewing half of the pair above.
   //
   // `medium` is what makes the computed name differ (a name reads
   // harness/mode/model/effort); at equal effort the second row is refused as a
@@ -375,8 +367,8 @@ const PROFILES: readonly ExecutionProfile[] = Object.freeze<ExecutionProfile[]>(
   // ── Grok Build over ACP, on the operator's SuperGrok plan ─────────────────
   //
   // subscription-fallback D2. A producing and a reviewing half — Grok holds a
-  // read-only run by its tool allowlist, so it can review — two rows because
-  // independence is checked per row, told apart by effort. Counted in tool
+  // read-only run by its tool allowlist, so it can review — two rows,
+  // told apart by effort. Counted in tool
   // calls over ACP; a quota, not dollars.
   Object.freeze({
     id: 'headless-grok-4-6',
@@ -432,8 +424,7 @@ const PROFILES: readonly ExecutionProfile[] = Object.freeze<ExecutionProfile[]>(
   }),
   Object.freeze({
     id: 'headless-dsh-qwen3-coder-review',
-    description:
-      'DeepSeek Harness, headless, Qwen3 Coder 30B — reviewing half, tighter budget, a different family.',
+    description: 'DeepSeek Harness, headless, Qwen3 Coder 30B — reviewing half, tighter budget.',
     mode: 'headless',
     harness: 'dsh',
     model: DEFAULT_DSH_MODEL,
@@ -576,9 +567,7 @@ const PROFILES: readonly ExecutionProfile[] = Object.freeze<ExecutionProfile[]>(
   // ── The OpenRouter headless pair (operator trial) ─────────────────────────
   //
   // `developer` produces on the Qwen, `code_review_l3` reviews on the DeepSeek.
-  // Two families because that is what an L3 review costs: the check demands a
-  // different model lineage, and the same model on both halves throws before
-  // the reviewer runs. Metered, so both budgets are tighter than the ml01 pair
+  // Metered, so both budgets are tighter than the ml01 pair
   // — a local GPU bills nothing for a long run and OpenRouter bills every
   // token of it.
   //
@@ -614,8 +603,7 @@ const PROFILES: readonly ExecutionProfile[] = Object.freeze<ExecutionProfile[]>(
   }),
   Object.freeze({
     id: 'headless-dsh-openrouter-deepseek-v4-flash-review',
-    description:
-      'DeepSeek Harness, headless, DeepSeek V4 Flash via OpenRouter — reviewing half, a different family.',
+    description: 'DeepSeek Harness, headless, DeepSeek V4 Flash via OpenRouter — reviewing half.',
     mode: 'headless',
     harness: 'dsh',
     model: 'openrouter/@preset/rogo-deepseek-v4-flash',

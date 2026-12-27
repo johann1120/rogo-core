@@ -225,7 +225,7 @@ describe('deriveGateSummary', () => {
   });
 
   // CR-8: at level 3 the gate wants four reviewers. Three recorded verdicts;
-  // `design_review_l3` threw `IndependenceViolationError` before its record
+  // `design_review_l3` threw before its record
   // was written. Dropping the row it never wrote showed three approvals and
   // no sign a fourth was owed — the page read "approved" while the gate had
   // not passed and the producer was going round again.

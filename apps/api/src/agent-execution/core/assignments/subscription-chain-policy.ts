@@ -8,10 +8,7 @@
 // other step, every review included, is Sol. A review runs one agent, and a
 // panel is a producer's only.
 //
-// The same agent reviews work it sat on: the table needs the independence
-// policy at `none` (`review-and-ship.independence.*`, the default;
-// _plans/review-independence-setting.md). Raised to `agent` or `family`, the
-// design and plan reviews break it, and the system status says so.
+// Any agent may do any step, a review of its own work included.
 //
 // The design consolidators may ask the person (`workflow.askPerson.activities`,
 // `seed-assignments.ts`).

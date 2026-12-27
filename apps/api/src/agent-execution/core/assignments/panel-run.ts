@@ -121,7 +121,7 @@ async function flowActor(
     changeRequestId: input.changeRequestId,
   });
   const refusal = flow.refusal(gate, [seats]);
-  const actor = flow.actor(turn, seats);
+  const actor = flow.actor(seats);
   if (refusal !== null || actor === null)
     throw new FlowRefusedError(
       input.activityType,
@@ -196,8 +196,7 @@ export interface PanelMemberRecord {
   outputData: unknown;
 }
 
-// One member as the consolidator's run is handed it, with its agent row for
-// the panel's independence check.
+// One member as the consolidator's run is handed it, with its agent row.
 export interface LoadedPanelMember {
   delivery: PanelMemberDelivery;
   agent: Agent;
@@ -206,7 +205,7 @@ export interface LoadedPanelMember {
 /**
  * The members' deliveries, in the panel's order: `memberRecordIds[i]` is the
  * record of `panelKeys[i]`. Each names its agent row and that row's family
- * (the one independence is judged on), the family it actually ran on
+ * the family it actually ran on
  * (`inputData.execution.family` — a subscription fallback can move it), its
  * step key and its sealed output. A record that is missing, has no output, or
  * names an agent that is gone fails the run: a consolidator handed fewer

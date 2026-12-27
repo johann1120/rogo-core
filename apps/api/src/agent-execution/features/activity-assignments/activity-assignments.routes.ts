@@ -12,17 +12,13 @@ import { newPanelRefusal } from '../../../change-requests/core/activities/review
 import {
   type AgentIdentity,
   agentIdentityOf,
-} from '../../../change-requests/core/domain/independence.js';
+} from '../../../change-requests/core/domain/agent-identity.js';
 import { env } from '../../../env.js';
 import { getRepositoryService } from '../../../organization/core/ports/RepositoryService.port.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
 import type { ScopeLevel } from '../../../shared/core/domain/types.js';
 import { HttpError, notFound } from '../../../shared/features/_shared/httpErrors.js';
 import { serialiseActivityAgent } from '../../../shared/features/_shared/serialise.js';
-import {
-  familyRuleSourceFromPorts,
-  independenceBreak,
-} from '../../core/assignments/family-rule-check.js';
 import { unassignedGlobalActivityTypes } from '../../core/assignments/global-coverage.js';
 import {
   globalDefaultPolicy,
@@ -81,30 +77,6 @@ async function existingAgentIdentity(id: string): Promise<AgentIdentity> {
   const agent = await getAgentService().findById(id);
   if (agent === null) throw notFound('Agent', id);
   return agentIdentityOf(agent);
-}
-
-// The independence policy on save (_plans/review-independence-setting.md): a reviewer row that
-// breaks what the policy at its scope demands — the family rule under `family`, a seat on its
-// producer's panel under `agent` or `family` — is refused with the reason the UI shows
-// (`FAMILY_RULE`, `PANEL_SEAT`). A row the policy does not judge, or cannot (no producer, no
-// agent), goes through — and so does a change-request pin: it is not a configured row.
-// `same_agent` and `unknown_family` stay run-time matters.
-async function refuseIndependenceBreak(
-  body: UpsertActivityAssignmentBody,
-  memberIds: readonly string[],
-): Promise<void> {
-  const found = await independenceBreak(
-    {
-      activityType: body.activityType,
-      scopeLevel: body.scopeLevel,
-      scopeId: body.scopeId,
-      assuranceLevel: body.assuranceLevel ?? null,
-      agentId: body.agentId,
-      panelMemberIds: memberIds,
-    },
-    familyRuleSourceFromPorts(),
-  );
-  if (found !== null) throw new HttpError(422, found.code, found.reason);
 }
 
 activityAssignmentsRouter.get('/by-repository/:repositoryId', async (req, res) => {
@@ -194,7 +166,6 @@ export async function setActivityAssignment(body: UpsertActivityAssignmentBody) 
   const panelMemberIds = body.panelMemberIds ?? [];
   await refuseEditorForHostedOnly(body.activityType, body.agentId);
   await refuseBadPanel(body.activityType, body.agentId, panelMemberIds);
-  await refuseIndependenceBreak(body, panelMemberIds);
   const row = await getActivityAssignmentService().upsert({ ...body, panelMemberIds });
   return serialiseActivityAgent(row);
 }

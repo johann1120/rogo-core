@@ -6,7 +6,6 @@ import { ATTACHMENT_MAX_PER_OWNER, productIdeaSchema } from '@rogo/api-schemas';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import { Client, Connection } from '@temporalio/client';
 import { Redis } from 'ioredis';
-import { independencePolicyAt } from '../agent-execution/core/assignments/family-rule-check.js';
 import { globalAgentFor } from '../agent-execution/core/assignments/global-agent.js';
 import {
   chainForScope,
@@ -202,7 +201,6 @@ import {
 } from '../agent-execution/infrastructure/agents/system-agent.js';
 import { CheckoutImageFiles } from '../agent-execution/infrastructure/data/disk/CheckoutImageFiles.js';
 import { FsHarnessTranscripts } from '../agent-execution/infrastructure/data/disk/FsHarnessTranscripts.js';
-import { assignmentSnapshot } from '../agent-execution/infrastructure/data/prisma/assignment-snapshot.js';
 import { PrismaActivityAssignmentService } from '../agent-execution/infrastructure/data/prisma/PrismaActivityAssignmentService.js';
 import { PrismaAgentService } from '../agent-execution/infrastructure/data/prisma/PrismaAgentService.js';
 import { PrismaAgentSessionLog } from '../agent-execution/infrastructure/data/prisma/PrismaAgentSessionLog.js';
@@ -1044,7 +1042,6 @@ import {
 import { DispatchHeartbeatReadinessCheck } from '../platform/core/health/DispatchHeartbeatReadinessCheck.js';
 import { DispatchHeldReadinessCheck } from '../platform/core/health/DispatchHeldReadinessCheck.js';
 import { DispatchProgressReadinessCheck } from '../platform/core/health/DispatchProgressReadinessCheck.js';
-import { IndependenceReadinessCheck } from '../platform/core/health/IndependenceReadinessCheck.js';
 import { ModelUsesReadinessCheck } from '../platform/core/health/ModelUsesReadinessCheck.js';
 import { PingReadinessCheck } from '../platform/core/health/PingReadinessCheck.js';
 import { ProvidersReadinessCheck } from '../platform/core/health/ProvidersReadinessCheck.js';
@@ -3390,15 +3387,6 @@ export async function wireSharedPorts(
       store: getSubscriptionStore(),
       hasLogin: hasSubscriptionLogin,
       inUse: () => subscriptionHarnessesInUse(prisma),
-    }),
-  );
-  // Non-blocking (review-panels 2.7, Decisions R1): an L3 reviewer in its
-  // producer's model family is a warning naming the row, never a refusal —
-  // the family rule refuses a save, and never stops a run.
-  registerReadinessCheck(
-    new IndependenceReadinessCheck({
-      snapshot: () => assignmentSnapshot(prisma),
-      policyAt: independencePolicyAt,
     }),
   );
   // Non-blocking (settings-registry 2.7): an override that resolves for nothing — undeclared,

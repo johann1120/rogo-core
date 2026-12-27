@@ -35,7 +35,6 @@ describe('withActivity', () => {
       'AgentCannotWorkActivityError',
       'ChangeRequestNotFoundError',
       'EventLogOrphanError',
-      'IndependenceViolationError',
       'InvalidPhaseTransitionError',
       'InvalidStateTransitionError',
       'NoAgentAssignedError',

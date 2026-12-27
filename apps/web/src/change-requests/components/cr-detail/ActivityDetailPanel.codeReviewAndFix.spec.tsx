@@ -161,20 +161,19 @@ describe('the independent approval of a code fix', () => {
     expect(within(panel).getByTestId('verdict').textContent).toContain('Approved');
     const block = within(panel).getByTestId('review-and-fix');
     expect(within(block).getByTestId('approved-by').textContent).toBe('Developer');
-    expect(block.textContent).toContain('a different agent from Code reviewer');
+    expect(block.textContent).toContain('after Code reviewer revised it');
     expect(block.textContent).toContain('published with no separate developer session');
-    expect(within(block).getByTestId('flow-verdict').textContent).toBe(
-      'Approved by an independent reviewer',
-    );
+    expect(within(block).getByTestId('flow-verdict').textContent).toBe('Approved by the reviewer');
     expect(await within(block).findByTestId('fix-files-list')).toBeTruthy();
     expect(api.callsTo(EVIDENCE)).toHaveLength(0);
   });
 
-  it('warns when the agent that fixed the code also approved it', () => {
+  it('says nothing against the agent that fixed the code approving it', () => {
     const second = independentApproval({ agentId: 'agent-reviewer' });
     render(card(codeFixSnapshot({ second }), CODE_REVIEW, GATE_NODE));
     open('detail');
-    expect(screen.getByTestId('not-independent').textContent).toContain('revised this code');
+    expect(screen.getByTestId('approved-by')).toBeTruthy();
+    expect(screen.queryByTestId('not-independent')).toBeNull();
   });
 
   it('shows the path on the summary and the round tabs', () => {

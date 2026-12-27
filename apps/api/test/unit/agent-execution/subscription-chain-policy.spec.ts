@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { SEED_AGENTS, SEED_MODEL_ENTRIES, seedAgentFields } from '../../../prisma/seed-agents.js';
-import { subscriptionLinkFamilies } from '../../../src/agent-execution/core/assignments/family-rule.js';
 import {
   CATALOG_AGENT_IDS,
   HEADLESS_ACTIVITIES,
@@ -15,18 +14,7 @@ import {
 } from '../../../src/agent-execution/core/assignments/subscription-chain-policy.js';
 import { computeAgentName } from '../../../src/agent-execution/core/domain/agent-name.js';
 import { activityTypeDefinition } from '../../../src/change-requests/core/activities/activity-types.js';
-import type { AgentWithLinkFamilies } from '../../../src/change-requests/core/domain/activity-panel.js';
-import {
-  type AgentIdentity,
-  checkIndependence,
-  type IndependencePolicy,
-  requirementAt,
-} from '../../../src/change-requests/core/domain/independence.js';
 import { chainRefusal } from '../../../src/models/core/domain/subscriptions/chain.js';
-
-// The policy the table is written for: none at every level, the default
-// (review-independence-setting) — the same agent reviews work it sat on.
-const NONE: IndependencePolicy = { 1: 'none', 2: 'none', 3: 'none' };
 
 function seedOf(id: string) {
   const seed = SEED_AGENTS.find((s) => s.id === id);
@@ -48,25 +36,6 @@ function seedName(seed: (typeof SEED_AGENTS)[number]): string {
 
 function nameOf(id: string): string {
   return seedName(seedOf(id));
-}
-
-// The seeded agent as an independence check reads it.
-function identityOf(id: string): AgentIdentity {
-  const seed = seedOf(id);
-  return {
-    id,
-    name: nameOf(id),
-    type: seed.type,
-    family: seed.family,
-    mode: seedAgentFields(seed).mode,
-  };
-}
-
-function withLinks(id: string): AgentWithLinkFamilies {
-  return {
-    agent: identityOf(id),
-    linkFamilies: subscriptionLinkFamilies(seedAgentFields(seedOf(id)).subscriptionFallbacks ?? []),
-  };
 }
 
 const OPUS = CATALOG_AGENT_IDS.claudeChain;
@@ -116,12 +85,6 @@ const ON_OPUS: ReadonlySet<string> = new Set([
 const NOT_A_STEP: ReadonlySet<string> = new Set(['merge_resolution']);
 
 const RETIRED_LENSES = ['design_review_security', 'design_review_ops', 'design_review_cost'];
-
-function producerOf(review: string): string {
-  const producer = REVIEWS.find(([type]) => type === review)?.[1];
-  if (producer === undefined) throw new Error(`no producer for ${review}`);
-  return producer;
-}
 
 function expectedOf(type: string): string {
   if (ON_OPUS.has(type)) return OPUS;
@@ -220,32 +183,9 @@ describe('the subscription assignment table', () => {
     }
   });
 
-  it('seats Sol on the design panels it reviews, and reviews the plan Sol wrote: the policy is none', () => {
+  it('seats Sol on the design panels it reviews, and reviews the plan Sol wrote', () => {
     expect(rowOf('solution_architect').members).toContain(rowOf('design_review_l2').agentId);
     expect(rowOf('plan_review_l3').agentId).toBe(rowOf('release_planner').agentId);
-    for (const [type] of REVIEWS) {
-      const producer = identityOf(rowOf(producerOf(type)).agentId);
-      const reviewer = withLinks(rowOf(type).agentId);
-      for (const level of [1, 2, 3] as const) {
-        expect(requirementAt(NONE, level), `${type} at L${String(level)}`).toBe('none');
-      }
-      // What `agent` would say, had an admin raised it: only a reviewer of another row passes.
-      const underAgent = checkIndependence(
-        'agent',
-        reviewer.agent,
-        producer,
-        reviewer.linkFamilies,
-      );
-      expect(underAgent.ok, type).toBe(reviewer.agent.id !== producer.id);
-      // And `family`: the pair are of two vendors, so a reviewer of the other row passes that too.
-      const underFamily = checkIndependence(
-        'family',
-        reviewer.agent,
-        producer,
-        reviewer.linkFamilies,
-      );
-      expect(underFamily.ok, `${type} under family`).toBe(reviewer.agent.id !== producer.id);
-    }
   });
 });
 

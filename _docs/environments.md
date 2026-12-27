@@ -688,12 +688,6 @@ in every environment); the
 infrastructure ones — `probe.db`, `probe.redis`, `probe.temporal`,
 `schema.migrations`, `temporal.worker_queue`, `providers`, `workflows.replay` — report `degraded` and never
 refuse work, because a one-second probe budget must not stop a pipeline.
-`assignments.independence` reports `degraded` too: a configured reviewer that breaks what the
-independence policy (`review-and-ship.independence.l1|l2|l3`, default `none`) asks at its scope —
-in its producer's model family under `family`, or on its producer's panel under `agent` or
-`family`. A save that would do that is refused, so it names a row that got there another way (the
-producer's agent changed, a family edited, the seed, the policy raised); the run goes ahead with a
-warning on its record (`_docs/mvp_design_agent_system.md` §7, Reviewer independence).
 
 `repos.env` is one aggregate, nonblocking check for every governed repository. It compares the
 canonical `<product>/_local/<repo>/.env` with required key names from the repository's tracked
@@ -948,18 +942,15 @@ and L3 reviews panels (design 3 + 2 → 3, plan 1 + 2 → 1, code 1 + 4 → 1); 
 Phase 5), and past CRs' records show them. Repository rows beat the global ones, so where the switch is on,
 the design runs headless as the Opus + Sol-low panel even at assurance level 3 — no design
 session in the operator's editor there. 4 sits on the design panels and reviews the designs at
-L1; the L2 and L3 reviewer, 2, sits on no design panel (where the independence policy asks
-`agent` or `family`, a reviewer on its producer's panel is refused on save, 422 `PANEL_SEAT`,
-and warned by `assignments.independence`). A design panel's members take no in-session obligation judge, so
+L1; the L2 and L3 reviewer, 2, sits on no design panel. A design panel's members take no in-session obligation judge, so
 per design round the consolidator's judge is the one extra Codex run; Codex holds one slot by
 default, and an Opus member that fails over to Codex waits behind the Sol-low member.
 
 Every design, plan and code review's agent is of the other vendor from its producer's — Sol for
 the design and plan, Anthropic for the code — and none is its producer's row. Other vendor is a default, not a rule:
-independence is judged between those assigned agents, so when a reviewer's plan is down its
+any agent may review any work, its own included, and when a reviewer's plan is down its
 fallback — the producer's vendor — still runs the review; the activity record's `execution.link`
-and `execution.family` show that it did. How much independence each level enforces is the
-`review-and-ship.independence.*` policy (default `none`). A past
+and `execution.family` show that it did. A past
 CR's panel whose members all ended up on one family says so on the CR page's Panel section, and
 the run audit counts it (`panels.one_family`).
 

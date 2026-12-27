@@ -368,8 +368,6 @@ export interface SubscriptionRunContext {
   // Links the agent could not resolve (a profile gone from the catalog), named
   // as skipped (D5).
   readonly unresolved?: readonly SkippedLink[];
-  // The model families an L3 review must not run on (D9): the producer's.
-  readonly excludeFamilies?: readonly string[];
   // Epoch ms when the hosting attempt times out: a failover restarts only with
   // `MIN_RESTART_MS` still ahead (D6).
   readonly deadlineAt?: number;

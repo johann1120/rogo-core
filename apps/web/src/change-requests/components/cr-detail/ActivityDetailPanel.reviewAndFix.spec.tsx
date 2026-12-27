@@ -113,7 +113,7 @@ describe('the review card of a review-and-fix gate', () => {
     expect(within(flow).getByTestId('review-flow-revisions').textContent).toBe('1');
     expect(within(flow).getByTestId('review-flow-send-backs').textContent).toBe('0');
     expect(within(flow).getByTestId('review-flow-verdict').textContent).toBe(
-      'Approved by an independent reviewer',
+      'Approved by the reviewer',
     );
 
     open('round-1');
@@ -130,7 +130,7 @@ describe('the review card of a review-and-fix gate', () => {
     ]);
     expect(within(first).getByTestId('review-flow-draft').textContent).toBe('Designer');
     expect(within(first).getByTestId('review-flow-approval').textContent).toBe(
-      'Independently approved by Second reviewer in turn 2.',
+      'Approved by Second reviewer in turn 2.',
     );
     open('round-2');
     expect(screen.getByTestId('summary-outcome').textContent).toContain('Round 2 of 2: Approved');

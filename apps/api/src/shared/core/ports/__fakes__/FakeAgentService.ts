@@ -83,8 +83,7 @@ export class FakeAgentService implements IAgentService {
       type: input.type,
       // An agent created through the service declares no lineage unless the
       // write states one (its model entry's, D4): `family` is never inferred
-      // from the type, so a row born without one starts as unknown lineage and
-      // cannot pass an L3 independence check.
+      // from the type, so a row born without one starts as unknown lineage.
       family: null,
       // 'none'/null is the honest "not wired up yet" state, matching the Null
       // agent's own values, when the caller names no execution profile field.

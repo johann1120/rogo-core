@@ -44,7 +44,6 @@ export interface FeatureHeadlessRunInput {
 export interface FeatureRunSubscription {
   leaseKind?: LeaseKind;
   slotWaitMs?: number;
-  excludeFamilies?: readonly string[];
   deadlineAt?: number;
   lookOnlyCopy?: LookOnlyCopyAccess;
 }

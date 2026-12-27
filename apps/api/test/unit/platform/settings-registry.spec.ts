@@ -772,9 +772,6 @@ describe('snapshotValues (1.3)', () => {
       'harnesses.headless.softDeadlineMarginMs': 300_000,
       'planning.step.maxDoesEntries': 4,
       'review-and-ship.detailedDesignReview.independentEvidence': false,
-      'review-and-ship.independence.l1': 'none',
-      'review-and-ship.independence.l2': 'none',
-      'review-and-ship.independence.l3': 'none',
       // verified-review-cycle 5.6: unchanged parts carry their verdicts, so a re-check is scoped.
       'review-and-ship.recheckScope': 'failed',
       'review-and-ship.sessions.architect.doer': 'fresh',

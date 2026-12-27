@@ -13,7 +13,7 @@ export const architectLevel: LevelDefinition = {
   id: 'architect',
   doer: 'solution_architect',
   // WHO reviews is the assurance level's answer (review-levels Phase 3/5): one reviewer per level,
-  // strictly on the architect's obligation list. L3 is a reviewer of a different model family.
+  // strictly on the architect's obligation list.
   reviewers: {
     1: ['design_review_l1'],
     2: ['design_review_l2'],

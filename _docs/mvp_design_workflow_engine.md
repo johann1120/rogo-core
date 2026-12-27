@@ -1553,16 +1553,13 @@ One turn of review and fix:
    wrote it — one plain call through the producer's normal completion, with no model session and
    no panel. Only that reviewer, for its current revision of the current delivery, may publish; a
    repeated call after a lost result returns the delivery already accepted.
-3. **A fresh review.** A different agent reviews the published delivery in a new session. The flow
-   names each turn's reviewer from who wrote the delivery under review: the level's reviewer
-   assignment reviews the producer's work, the producer's assignment reviews the reviewer's fix
-   (a panel's consolidator; where the designer is a person, the every-level designer). No agent
-   reviews a revision it wrote. Only an approval of the exact delivery under review advances the
+3. **A fresh review.** The published delivery is reviewed in a new session. Every
+   turn runs the agent configured on the level's review activity, whoever wrote the delivery: the
+   reviewer's own fix included. Only an approval of the exact delivery under review advances the
    gate.
 
 Every review turn is an agent's. A person reviews afterwards on the CR page and answers questions.
-Assignments the flow cannot run with — a person as the reviewer, or one single agent as both
-producer and reviewer — are refused when the change request starts, at a redo and at dispatch
+Assignments the flow cannot run with — no reviewer, or a person as the reviewer — are refused when the change request starts, at a redo and at dispatch
 (`422 ASSIGNMENT_REFUSED`), before any work. Each turn runs at the model and effort its agent is
 configured with, at assurance level 3 too.
 

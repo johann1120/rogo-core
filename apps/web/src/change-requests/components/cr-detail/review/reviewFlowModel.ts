@@ -115,10 +115,10 @@ export function correctedVerdictWords(record: ActivityRecordRow | null | undefin
 export function flowVerdictWords(verdict: ReviewFlowVerdict, words: LevelWords): string {
   switch (verdict) {
     case 'approved': {
-      return 'Approved by an independent reviewer';
+      return 'Approved by the reviewer';
     }
     case 'awaiting_review': {
-      return 'Revised by the reviewer, waiting for an independent review';
+      return 'Revised by the reviewer, waiting for a fresh review';
     }
     case 'in_review': {
       return 'In review';

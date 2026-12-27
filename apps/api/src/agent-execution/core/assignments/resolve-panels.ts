@@ -26,11 +26,11 @@ import {
   panelMemberKey,
   panelRefusal,
 } from '../../../change-requests/core/domain/activity-panel.js';
+import { agentIdentityOf } from '../../../change-requests/core/domain/agent-identity.js';
 import {
   type AssuranceLevel,
   isAssuranceLevel,
 } from '../../../change-requests/core/domain/assurance-level.js';
-import { agentIdentityOf } from '../../../change-requests/core/domain/independence.js';
 import type { IChangeRequestService } from '../../../change-requests/core/ports/ChangeRequestService.port.js';
 import { getStructuredContract } from '../../../change-requests/core/structured-contract/registry.js';
 import { getLogger } from '../../../logger.js';

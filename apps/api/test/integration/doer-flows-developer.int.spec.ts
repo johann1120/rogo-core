@@ -34,7 +34,7 @@ import {
   SUBMIT_CODE_REVIEW,
 } from '../_helpers/developer-flow-world.js';
 import { CHECK_OUTPUT, DeveloperGate } from '../_helpers/developer-gate.js';
-import { heartbeatTimeout, OPUS, PERSON, SOL } from '../_helpers/doer-flow-executor.js';
+import { heartbeatTimeout, PERSON, SOL } from '../_helpers/doer-flow-executor.js';
 import { TestRunInterventions } from '../_helpers/store-interventions.js';
 import { TestStepIns } from '../_helpers/store-records.js';
 
@@ -137,7 +137,7 @@ const developedAt = (cycle: number) => `developer handoff @${String(cycle)} by $
 const opened = async () => new DeveloperGate(world, await world.developed());
 
 describe('review and fix at the developer gate, through the executor', () => {
-  it('a reviewer’s fix is a revision, published as the developer’s next delivery with no model, and reviewed by the developer’s agent', async () => {
+  it('a reviewer’s fix is a revision, published as the developer’s next delivery with no model, and reviewed by the review step’s agent', async () => {
     const v0 = await world.developed();
     world.scripts.push(fix);
     const first = await world.execute(world.review(1, v0));
@@ -159,10 +159,10 @@ describe('review and fix at the developer gate, through the executor', () => {
       await callTool(run, SUBMIT_CODE_REVIEW, { approval: { summary: ['The work is sound.'] } });
       return {};
     });
-    const second = await world.execute(world.review(2, v1, CODE_REVIEW));
+    const second = await world.execute(world.review(2, v1));
     expect(second.result.status, second.result.errorMessage).toBe('success');
     expect(isReviewRevision(second.result.outputData)).toBe(false);
-    expect(world.calls.map((made) => made.agentId)).toEqual([SOL, OPUS]);
+    expect(world.calls.map((made) => made.agentId)).toEqual([SOL, SOL]);
   });
 
   it('a reviewer that changed the tree cannot approve it, and the tree is put back', async () => {
@@ -209,7 +209,7 @@ describe('the developer gate, through the real gate and executor', () => {
     expect(await world.fixedFile()).toBeNull();
   });
 
-  it('a fix is published with no model, checked, and reviewed fresh by the developer’s agent', async () => {
+  it('a fix is published with no model, checked, and reviewed fresh by the review step’s agent', async () => {
     const gate = await opened();
     world.scripts.push(fix, approve);
 
@@ -221,11 +221,11 @@ describe('the developer gate, through the real gate and executor', () => {
       reviewedAt(1),
       publishedAt(2),
       checkedAt(2),
-      reviewedAt(2, DEVELOPERS),
+      reviewedAt(2),
     ]);
     expect(world.calls.map((made) => [made.agentId, made.params.resume])).toEqual([
       [SOL, undefined],
-      [OPUS, undefined],
+      [SOL, undefined],
     ]);
     expect(world.calls[1]?.context.reviewed?.recordId).toBe(gate.delivered);
     expect(world.payloadOf(gate.delivered)['summary']).toEqual(['Fixed the related route too.']);
@@ -261,7 +261,7 @@ describe('the developer gate, through the real gate and executor', () => {
       reviewedAt(1),
       publishedAt(2),
       checkedAt(2),
-      reviewedAt(2, DEVELOPERS),
+      reviewedAt(2),
     ]);
     expect(await world.fixedFile()).toBe('export const lint = "clean";\n');
   });
@@ -319,7 +319,7 @@ describe('the developer gate, through the real gate and executor', () => {
       reviewedAt(1),
       publishedAt(2),
       checkedAt(2),
-      reviewedAt(2, DEVELOPERS),
+      reviewedAt(2),
     ]);
     expect(await world.fixedFile()).toBe('export const fixed = 2;\n');
   });
@@ -359,7 +359,7 @@ describe('the developer gate, through the real gate and executor', () => {
       reviewedAt(1),
       publishedAt(2),
       checkedAt(2),
-      reviewedAt(2, DEVELOPERS),
+      reviewedAt(2),
     ]);
     expect(world.calls).toHaveLength(0);
   });
@@ -371,7 +371,7 @@ describe('a fixing session that stops half way, through the real gate', () => {
     expect(world.calls[1]?.params.resume).toBe('session-1');
     expect(world.calls[1]?.fixedAtStart).toBe(HALF);
     expect(world.calls[2]?.params.resume).toBeUndefined();
-    expect(world.calls[2]?.agentId).toBe(OPUS);
+    expect(world.calls[2]?.agentId).toBe(SOL);
   };
 
   function stopsHalfWay(shutdown: AbortController): CodeReviewScript {
@@ -450,7 +450,7 @@ describe('a fixing session that stops half way, through the real gate', () => {
     expect(world.calls.map((made) => [made.agentId, made.params.resume])).toEqual([
       [SOL, undefined],
       [SOL, undefined],
-      [OPUS, undefined],
+      [SOL, undefined],
     ]);
     expect(world.calls[1]?.fixedAtStart).toBeNull();
   });

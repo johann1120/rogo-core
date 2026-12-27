@@ -1,5 +1,4 @@
-// Saving a panel, and the L3 family rule on save (_plans/review-panels.md, 2.4;
-// Decisions R1), over the integration harness's in-memory store.
+// Saving a panel (_plans/review-panels.md, 2.4), over the integration harness's in-memory store.
 //
 //   - A review takes no new panel (obligation-list-review-and-scoped-revision 1.4): a PUT with
 //     members on a type whose contract reviews is a 422 `PANEL_REFUSED`, nothing written; one
@@ -14,11 +13,7 @@
 //     them (or with []) replaces the row as one agent and clears the panel.
 //   - A panel `panelRefusal` refuses is a 422 `PANEL_REFUSED` naming the rule, and nothing is
 //     written; a member that does not exist is a 404.
-//   - An L3 reviewer row — one agent or a panel — in its producer's model family, against the
-//     producer in force at the row's own scope at level 3, is a 422 `FAMILY_RULE`, single and
-//     panel alike; the same save on a level-2 row, or a panel with one member of another family,
-//     goes through. A change-request pin is not configuration: it goes through, its violation
-//     the run's warning (3.3); the panel rules still hold there.
+//   - Any agent may be saved on any step, the reviewer of its own work included.
 
 import { activityAgentSchema, effectiveAssignmentRowSchema } from '@rogo/api-schemas';
 import request from 'supertest';
@@ -26,8 +21,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { Mode } from '../../src/agent-execution/core/domain/execution-profile.js';
 import type { ActivityAgent, Agent, ScopeLevel } from '../../src/shared/core/domain/types.js';
-import { createCrWithBranch } from '../_helpers/change-requests.js';
-import { setIndependencePolicy } from '../_helpers/independence-policy.js';
 import { registerReviewsAsNonReviews } from '../_helpers/reviews-as-non-reviews.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
@@ -160,15 +153,6 @@ describe('saving a panel (2.4), on the review types as if they were no reviews',
     request(harness.app).put('/api/activity-assignments').set(auth).send(body);
   const rowsOf = (activityType: string): ActivityAgent[] =>
     [...harness.store.activityAgents.values()].filter((r) => r.activityType === activityType);
-  // A save the L3 family rule refuses: a 422 naming it, and the activity's rows untouched.
-  const refusedForFamily = async (body: Record<string, unknown>, message: RegExp) => {
-    const shot = structuredClone(rowsOf(body['activityType'] as string));
-    const res = await put(body);
-    expect(res.status).toBe(422);
-    expect(res.body.error.code).toBe('FAMILY_RULE');
-    expect(res.body.error.message).toMatch(message);
-    expect(rowsOf(body['activityType'] as string)).toEqual(shot);
-  };
   const effectiveAt = async (activityType: string, scopeLevel: ScopeLevel, scopeId?: string) => {
     const res = await request(harness.app)
       .get('/api/activity-assignments/effective')
@@ -181,7 +165,7 @@ describe('saving a panel (2.4), on the review types as if they were no reviews',
     return effectiveAssignmentRowSchema.parse(row).effective;
   };
 
-  beforeEach(async () => {
+  beforeEach(() => {
     harness = buildTestApp();
     registerReviewsAsNonReviews();
     seatModelAgent(harness, AGENTS.claudeA, 'alpha', 'anthropic');
@@ -190,11 +174,28 @@ describe('saving a panel (2.4), on the review types as if they were no reviews',
     seatModelAgent(harness, AGENTS.gptA, 'delta', 'openai');
     seatModelAgent(harness, AGENTS.gptB, 'echo', 'openai');
     seatModelAgent(harness, AGENTS.editor, 'foxtrot', 'anthropic', 'user_session');
-    // The rule as it stood before it was a setting (review-independence-setting).
-    await setIndependencePolicy();
   });
   afterEach(() => {
     resetAllPorts();
+  });
+
+  it('saves one agent on a step and on every review of it', async () => {
+    for (const activityType of [
+      'developer',
+      'code_review_l1',
+      'code_review_l2',
+      'code_review_l3',
+      'solution_architect',
+      'design_review_l3',
+    ]) {
+      const res = await put({
+        activityType,
+        agentId: AGENTS.claudeA,
+        scopeLevel: 'repository',
+        scopeId: REPO,
+      });
+      expect(res.status, activityType).toBe(200);
+    }
   });
 
   describe('members', () => {
@@ -347,171 +348,6 @@ describe('saving a panel (2.4), on the review types as if they were no reviews',
       expect(res.body.error.code).toBe('NOT_FOUND');
       expect(res.body.error.message).toContain(UNKNOWN_AGENT);
       expect(rowsOf('design_review_l2')).toEqual(before);
-    });
-  });
-
-  describe('the L3 family rule on save (Decisions R1)', () => {
-    const reviewer = { activityType: 'code_review_l3', scopeLevel: 'repository', scopeId: REPO };
-
-    // The developer — `code_review_l3`'s producer — runs on Claude at the repository.
-    beforeEach(async () => {
-      const producer = await put({
-        activityType: 'developer',
-        agentId: AGENTS.claudeA,
-        scopeLevel: 'repository',
-        scopeId: REPO,
-      });
-      expect(producer.status).toBe(200);
-    });
-
-    it('refuses a single reviewer of the producer’s family, on every-level and level-3 rows', async () => {
-      const sameFamily =
-        /validator 'claude-headless-bravo' vs producer 'claude-headless-alpha': both are model family 'anthropic'\. A second pass by the same family is not an independent review/;
-      await refusedForFamily({ ...reviewer, agentId: AGENTS.claudeB }, sameFamily);
-      await refusedForFamily(
-        { ...reviewer, agentId: AGENTS.claudeB, assuranceLevel: 3 },
-        sameFamily,
-      );
-      // The design gate's L3 reviewer, of the architect.
-      await put({
-        activityType: 'solution_architect',
-        agentId: AGENTS.gptA,
-        scopeLevel: 'repository',
-        scopeId: REPO,
-      });
-      await refusedForFamily(
-        {
-          activityType: 'design_review_l3',
-          agentId: AGENTS.gptB,
-          scopeLevel: 'repository',
-          scopeId: REPO,
-        },
-        /validator 'codex-headless-echo' vs producer 'codex-headless-delta': both are model family 'openai'/,
-      );
-      // A retired design lens reviews at no level any more: the rule does not apply to it.
-      const lens = await put({
-        activityType: 'design_review_security',
-        agentId: AGENTS.gptB,
-        scopeLevel: 'repository',
-        scopeId: REPO,
-      });
-      expect(lens.status).toBe(200);
-    });
-
-    it('refuses a panel with no member of another family', async () => {
-      await refusedForFamily(
-        { ...reviewer, agentId: AGENTS.claudeB, panelMemberIds: [AGENTS.claudeB, AGENTS.claudeC] },
-        /No panel member \('claude-headless-bravo', 'claude-headless-charlie'\) is of a model family other than that of the producer 'claude-headless-alpha' \(anthropic\)\./,
-      );
-    });
-
-    it('accepts a panel with one member of another family', async () => {
-      const res = await put({
-        ...reviewer,
-        agentId: AGENTS.claudeB,
-        panelMemberIds: [AGENTS.claudeB, AGENTS.gptA],
-      });
-      expect(res.status).toBe(200);
-      expect(res.body.data.panelMemberIds).toEqual([AGENTS.claudeB, AGENTS.gptA]);
-    });
-
-    it('accepts the same save on a level-2 row, and on a reviewer that is not L3’s', async () => {
-      const l2 = await put({ ...reviewer, agentId: AGENTS.claudeB, assuranceLevel: 2 });
-      expect(l2.status).toBe(200);
-      const notL3 = await put({
-        ...reviewer,
-        activityType: 'code_review_l2',
-        agentId: AGENTS.claudeB,
-      });
-      expect(notL3.status).toBe(200);
-    });
-
-    it('accepts a reviewer of another family, and one nobody runs', async () => {
-      expect((await put({ ...reviewer, agentId: AGENTS.gptA })).status).toBe(200);
-      expect((await put({ ...reviewer, agentId: null })).status).toBe(200);
-    });
-
-    it('judges against the producer in force at the row’s scope, walking up the cascade', async () => {
-      // The repository's developer row goes; the customer's Claude developer is inherited.
-      const repoDeveloper = rowsOf('developer').find((r) => r.scopeLevel === 'repository');
-      if (repoDeveloper === undefined) throw new Error('no repository developer row');
-      await request(harness.app).delete(`/api/activity-assignments/${repoDeveloper.id}`).set(auth);
-      await put({
-        activityType: 'developer',
-        agentId: AGENTS.claudeC,
-        scopeLevel: 'customer',
-        scopeId: TEST_IDS.customerId,
-      });
-      await refusedForFamily(
-        { ...reviewer, agentId: AGENTS.claudeB },
-        /vs producer 'claude-headless-charlie': both are model family 'anthropic'/,
-      );
-      // At global the developer is still the canned Null agent: nothing to be independent of.
-      const atGlobal = await put({
-        activityType: 'code_review_l3',
-        agentId: AGENTS.claudeB,
-        scopeLevel: 'global',
-        scopeId: null,
-      });
-      expect(atGlobal.status).toBe(200);
-    });
-
-    it('judges against the producer at level 3', async () => {
-      // A level-3 developer row of another family beats the every-level Claude one at L3.
-      await put({
-        activityType: 'developer',
-        agentId: AGENTS.gptA,
-        scopeLevel: 'repository',
-        scopeId: REPO,
-        assuranceLevel: 3,
-      });
-      expect((await put({ ...reviewer, agentId: AGENTS.claudeB })).status).toBe(200);
-      await refusedForFamily(
-        { ...reviewer, agentId: AGENTS.gptB },
-        /validator 'codex-headless-echo' vs producer 'codex-headless-delta'/,
-      );
-    });
-
-    it('does not refuse when the producer resolves to nobody', async () => {
-      await put({
-        activityType: 'developer',
-        agentId: null,
-        scopeLevel: 'repository',
-        scopeId: REPO,
-      });
-      expect((await put({ ...reviewer, agentId: AGENTS.claudeB })).status).toBe(200);
-    });
-
-    // A change-request pin is not configuration (2.7): the save goes through, and a violation it
-    // brings is that run's warning (3.3). The panel rules still hold at that scope.
-    it('accepts a change-request pin of the producer’s family; still refuses a bad panel there', async () => {
-      const cr = await createCrWithBranch(
-        { repositoryId: REPO, title: 'Pinned reviewers', requirements: 'x' },
-        'tester',
-      );
-      const pin = { activityType: 'code_review_l3', scopeLevel: 'change_request', scopeId: cr.id };
-      // The CR inherits the repository's Claude developer, so the same pin at the repository is
-      // refused.
-      await refusedForFamily({ ...reviewer, agentId: AGENTS.claudeB }, /both are model family/);
-
-      const single = await put({ ...pin, agentId: AGENTS.claudeB });
-      expect(single.status).toBe(200);
-      expect(single.body.data).toMatchObject({ scopeLevel: 'change_request', scopeId: cr.id });
-      const panel = await put({
-        ...pin,
-        agentId: AGENTS.claudeB,
-        panelMemberIds: [AGENTS.claudeB, AGENTS.claudeC],
-      });
-      expect(panel.status).toBe(200);
-      expect(panel.body.data.panelMemberIds).toEqual([AGENTS.claudeB, AGENTS.claudeC]);
-
-      const onePinned = await put({
-        ...pin,
-        agentId: AGENTS.claudeB,
-        panelMemberIds: [AGENTS.gptA],
-      });
-      expect(onePinned.status).toBe(422);
-      expect(onePinned.body.error.code).toBe('PANEL_REFUSED');
     });
   });
 });

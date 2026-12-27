@@ -10,7 +10,7 @@
 // Reads the contract registry, so it is never imported by a workflow.
 
 import { isPanelCapable, panelRefusal } from '../domain/activity-panel.js';
-import type { AgentIdentity } from '../domain/independence.js';
+import type { AgentIdentity } from '../domain/agent-identity.js';
 import { contractReviews } from '../structured-contract/registry.js';
 
 import { activityTypeDefinition } from './activity-types.js';

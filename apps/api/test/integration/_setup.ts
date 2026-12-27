@@ -2394,8 +2394,7 @@ function seed(store: InMemoryStore): void {
     name: 'Null Agent',
     description: 'Auto-approve / passthrough agent',
     type: 'null',
-    // Not model-backed, so it has no lineage to declare — and an unknown
-    // lineage can never satisfy an L3 independence requirement.
+    // Not model-backed, so it has no lineage to declare.
     family: null,
     harness: 'none',
     model: null,

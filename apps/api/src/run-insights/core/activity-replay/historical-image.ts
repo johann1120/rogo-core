@@ -144,7 +144,6 @@ function callOf(
   ]);
   const fields = Object.entries(a.input ?? {}).filter(([k]) => retained.has(k));
   if (a.input?.['panel']) gaps.add('scheduled panel seat');
-  if (a.input?.['reviewed']) gaps.add('scheduled independence demand');
   gaps.add('workflow correlation and dispatch-only fields');
   const stepId = recordedStep(level, a);
   if (!stepId) gaps.add('workflow step id');

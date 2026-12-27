@@ -216,8 +216,7 @@ export interface SeedAgent {
   // pointing at the same row.
   readonly id: string;
   readonly type: 'model' | 'null' | 'system' | 'human';
-  // The model's lineage. Null when no model runs: an unknown lineage never
-  // satisfies an L3 independence requirement, which is the honest answer.
+  // The model's lineage. Null when no model runs.
   readonly family: string | null;
   readonly description: string;
   // The catalog profile the row's harness/model/mode/effort/caps are copied

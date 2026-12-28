@@ -29,7 +29,11 @@ import type {
   PreviewWait,
   WorkflowStepRow,
 } from '../../lib/snapshotTypes';
-import { correctedVerdictWords, turnHeadline } from '../cr-detail/review/reviewFlowModel';
+import {
+  correctedVerdictWords,
+  flowLabel,
+  turnHeadline,
+} from '../cr-detail/review/reviewFlowModel';
 import { deriveRecordState, type NodeState } from '../WorkflowDiagram/deriveStepStatus';
 
 // Which of a gate's several validator activity types actually ran, for
@@ -68,6 +72,12 @@ export function stepTitle(step: WorkflowStepRow, labels: ActivityLabels = EMPTY_
     return step.config.workflowKind === 'request_intake' ? 'request intake' : 'phases';
   }
   return activityLabel(labels, step.activityType);
+}
+
+export function stepSubtitle(step: WorkflowStepRow): string {
+  if (step.kind !== 'gate_cycle') return step.kind.replace('_', ' ');
+  const flow = step.config.doerFlow;
+  return flow === undefined ? 'gate cycle' : flowLabel(flow.name).toLowerCase();
 }
 
 // `ran` is which validator(s) actually have a record for THIS run (from

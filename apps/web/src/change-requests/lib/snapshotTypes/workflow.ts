@@ -23,6 +23,7 @@ export interface GateCycleStepConfig {
   // is the one for the resolved assurance level — without it a reader cannot
   // tell "this reviewer was not wanted here" from "this reviewer never ran".
   validatorsByLevel?: Record<string, string[]>;
+  doerFlow?: { name: string; evidence?: boolean };
   maxCycles: number;
   approvalPolicy: 'all' | 'majority';
   onBlock: 'notify_human' | 'fail';

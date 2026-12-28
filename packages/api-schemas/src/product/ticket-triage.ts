@@ -21,7 +21,7 @@ export const ticketBoardColumnsSchema = z.strictObject({
   ticketDevelopment: boardColumnId,
   ticketModules: boardColumnId,
   ticketType: boardColumnId.optional(),
-  ticketParent: boardColumnId,
+  ticketParent: boardColumnId.optional(),
   ticketDetail: boardColumnId,
   ticketProduct: boardColumnId,
   ticketSeverity: boardColumnId,

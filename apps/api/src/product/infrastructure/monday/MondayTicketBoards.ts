@@ -204,7 +204,7 @@ const QUERIES = {
   asset: 'query RogoAsset($ids: [ID!]!) { assets(ids: $ids) { id public_url } }',
   me: 'query RogoMe { me { id } }',
   boards:
-    'query RogoBoards($ids: [ID!]) { boards(ids: $ids) { id name groups { id title } columns { id title type settings } } users(limit: 1000) { id name enabled } }',
+    'query RogoBoards($ids: [ID!]) { boards(ids: $ids) { id name groups { id title } columns(capabilities: [null, CALCULATED]) { id title type settings } } users(limit: 1000) { id name enabled } }',
   candidates: `query RogoCandidates($board: [ID!], $limit: Int!, $cols: [String!]) { boards(ids: $board) { items_page(limit: $limit, hierarchy_scope_config:"allItems", query_params: { order_by: [{ column_id: "__creation_log__", direction: desc }] }) { cursor items { ${CANDIDATE_FIELDS} } } } }`,
   candidatesNext: `query RogoCandidatesNext($cursor: String!, $limit: Int!, $cols: [String!]) { next_items_page(cursor: $cursor, limit: $limit) { cursor items { ${CANDIDATE_FIELDS} } } }`,
   ticket:
@@ -522,7 +522,8 @@ export class MondayTicketBoards implements TicketBoards {
   }
 
   async candidates(conn: BoardAccess, since: Date): Promise<TicketCandidates> {
-    const cols = [conn.columns.ticketStatus, conn.columns.ticketParent];
+    const { ticketStatus, ticketParent } = conn.columns;
+    const cols = ticketParent ? [ticketStatus, ticketParent] : [ticketStatus];
     const found = [];
     let pages = 0;
     let cursor: string | null = null;

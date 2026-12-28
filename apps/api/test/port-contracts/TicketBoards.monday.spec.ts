@@ -116,6 +116,27 @@ const limited = () => new Response('{}', { status: 429, headers: { 'retry-after'
 describe('MondayTicketBoards', () => {
   const conn = connOf(SIM.columns);
 
+  it('skips a ticket with children when the Tickets board has no Parent column', async () => {
+    const sim = new MondaySimulator();
+    const withoutParent = { ...SIM.columns, ticketParent: undefined };
+    const createdAt = new Date(T0.getTime() + 60_000).toISOString();
+    sim.addItem({ id: '510', boardId: SIM.ticketsBoard, createdAt, childCount: 1 });
+    sim.addItem({ id: '511', boardId: SIM.ticketsBoard, createdAt, parentId: '510' });
+    const found = await adapterOn(sim).candidates(connOf(withoutParent), T0);
+    expect(found.candidates.map((item) => item.id)).toEqual(['511']);
+  });
+
+  it('discovers roll-up columns with the rest of the board', async () => {
+    const boards = await adapterOn(new MondaySimulator()).discover(SIM.token, [
+      SIM.ticketsBoard,
+      SIM.developmentBoard,
+    ]);
+    const development = boards.find((board) => board.id === SIM.developmentBoard);
+    expect(development?.columns.map((column) => column.id)).toEqual(
+      expect.arrayContaining([SIM.columns.devOwner, SIM.columns.devType, SIM.columns.devStatus]),
+    );
+  });
+
   it('sends the token, the api version and, on a mutation only, the operation id as idempotency key', async () => {
     const sim = new MondaySimulator();
     const port = adapterOn(sim);

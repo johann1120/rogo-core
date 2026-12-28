@@ -40,7 +40,7 @@ import {
 } from '../../detailed-design/view-model';
 import { HighLevelDesign } from '../../high-level-design/HighLevelDesign';
 import { fromSolutionDesign, type HighLevelDesignModel } from '../../high-level-design/view-model';
-import { agentLabelOf, recordFinder } from '../review/reviewFlowModel';
+import { agentLabelOf, plannedReviewFlow, recordFinder } from '../review/reviewFlowModel';
 import { StepActions } from '../StepActions';
 import { contractPayload } from '../stepPanelKit';
 import { Outcome, UnderOutcome } from './blocks';
@@ -52,7 +52,7 @@ import { agreedLayout, Headline, type Live, renderLayout, Warnings } from './lay
 import { summaryFor } from './minimal';
 import { fileChangesOf, momentOf, type StepContext, stepViewOf, upstream } from './model';
 import { OwnerLine } from './OwnerLine';
-import { ReviewFlowSummary } from './rounds';
+import { PlannedReviewFlowSummary, ReviewFlowSummary } from './rounds';
 
 interface StepSummaryProps {
   readonly snapshot: CrSnapshot;
@@ -150,6 +150,7 @@ export function StepSummary({
   const { ctx, workflowStep } = view;
   const moment = momentOf(state);
   const failure = failureOf(snapshot, record, state);
+  const planned = plannedReviewFlow(snapshot, ctx.step);
   const design = useMemo(
     () => (moment === 'after' ? designOf(view.ctx, designAreaLabel) : null),
     [moment, view.ctx, designAreaLabel],
@@ -208,6 +209,7 @@ export function StepSummary({
           findRecord={recordFinder(snapshot)}
         />
       )}
+      {planned !== null && <PlannedReviewFlowSummary planned={planned} />}
       {!outcomeShown && owner}
     </div>
   );

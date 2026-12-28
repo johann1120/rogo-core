@@ -511,7 +511,7 @@ it('previews one old ticket with the sweep off and only runs after the pass rele
   expect(judge.questions).toHaveLength(1);
 });
 
-it('requires a real group, both Parent boxes and distinct start and done labels', async () => {
+it('requires a real group, existing Parent boxes and distinct start and done labels', async () => {
   const { system } = await app();
   for (const [over, code] of [
     [{ newWorkGroupId: 'unknown' }, 'GROUP_NOT_FOUND'],
@@ -524,6 +524,17 @@ it('requires a real group, both Parent boxes and distinct start and done labels'
     expect(
       await refused(call('ticket_board_connect', OPERATOR, connectArgs(system.id, over))),
     ).toBe(code);
+});
+it('connects and mirrors work when the Tickets board has no Parent column', async () => {
+  const { system } = await app();
+  const withoutParent = { ...columns, ticketParent: undefined };
+  const connected = await call(
+    'ticket_board_connect',
+    OPERATOR,
+    connectArgs(system.id, { columns: withoutParent, mirrorWork: true }),
+  );
+  expect(connected['columns']).toEqual(withoutParent);
+  expect(connected['mirrorWorkFrom']).toEqual(expect.any(String));
 });
 it('maps an owned module with Product and no parent', async () => {
   const { system } = await app();

@@ -91,7 +91,6 @@ function connectionOf(row: Row): TicketBoardConnection {
     catchAllOwnerId: row.catchAllOwnerId,
     mirrorWorkFrom: row.mirrorWorkFrom,
     columns: columns.data ?? {
-      ticketParent: '',
       ticketDetail: '',
       ticketProduct: '',
       ticketSeverity: '',
@@ -100,7 +99,6 @@ function connectionOf(row: Row): TicketBoardConnection {
       devProduct: '',
       ...ticketBoardColumnsSchema
         .omit({
-          ticketParent: true,
           ticketDetail: true,
           ticketProduct: true,
           ticketSeverity: true,

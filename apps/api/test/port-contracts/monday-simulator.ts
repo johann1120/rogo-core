@@ -3,6 +3,7 @@ export interface SimColumn {
   title: string;
   type: string;
   labels: string[];
+  calculated?: boolean;
 }
 export interface SimItem {
   state?: 'active' | 'deleted' | 'archived';
@@ -129,8 +130,20 @@ export class MondaySimulator {
         { id: SIM.columns.devParent, title: 'Parent', type: 'checkbox', labels: [] },
         { id: SIM.columns.devModules, title: 'Modules', type: 'board_relation', labels: [] },
         { id: SIM.columns.devTickets, title: 'Tickets', type: 'board_relation', labels: [] },
-        { id: SIM.columns.devOwner, title: 'Owner', type: 'people', labels: [] },
-        { id: SIM.columns.devType, title: 'Type', type: 'dropdown', labels: ['Bug', 'Feature'] },
+        {
+          id: SIM.columns.devOwner,
+          title: 'Owner',
+          type: 'people',
+          labels: [],
+          calculated: true,
+        },
+        {
+          id: SIM.columns.devType,
+          title: 'Type',
+          type: 'dropdown',
+          labels: ['Bug', 'Feature'],
+          calculated: true,
+        },
         {
           id: SIM.columns.devStatus,
           title: 'Status',
@@ -177,7 +190,7 @@ export class MondaySimulator {
       return Response.json(replay.reply, { headers: { 'Idempotency-Replayed': 'true' } });
     const rejection = operation === 'RogoSetValues' ? this.statusRejection(body.variables) : null;
     if (rejection) return rejection;
-    const reply = { data: this.run(operation, body.variables) };
+    const reply = { data: this.run(operation, body.variables, body.query) };
     if (key !== undefined) this.stored.set(key, { reply, at: this.now().getTime() });
     if (body.query.startsWith('mutation') && this.lost > 0) {
       this.lost -= 1;
@@ -399,12 +412,13 @@ export class MondaySimulator {
     };
   }
 
-  private run(operation: string, variables: Record<string, unknown>): unknown {
+  private run(operation: string, variables: Record<string, unknown>, query: string): unknown {
     switch (operation) {
       case 'RogoMe': {
         return { me: { id: SIM.meId } };
       }
       case 'RogoBoards': {
+        const rollups = query.includes('columns(capabilities: [null, CALCULATED])');
         return {
           boards: (variables['ids'] as string[]).flatMap((id) => {
             const board = this.boards.get(id);
@@ -415,15 +429,17 @@ export class MondaySimulator {
                     id,
                     name: board.name,
                     groups: [{ id: 'new', title: 'New' }],
-                    columns: board.columns.map((column) => ({
-                      id: column.id,
-                      title: column.title,
-                      type: column.type,
-                      settings: {
-                        boardIds: targetsOf(column.id),
-                        labels: column.labels.map((label, index) => ({ id: index + 1, label })),
-                      },
-                    })),
+                    columns: board.columns
+                      .filter((column) => rollups || column.calculated !== true)
+                      .map((column) => ({
+                        id: column.id,
+                        title: column.title,
+                        type: column.type,
+                        settings: {
+                          boardIds: targetsOf(column.id),
+                          labels: column.labels.map((label, index) => ({ id: index + 1, label })),
+                        },
+                      })),
                   },
                 ];
           }),

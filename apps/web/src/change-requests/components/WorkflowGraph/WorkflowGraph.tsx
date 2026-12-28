@@ -65,6 +65,7 @@ import {
   primaryActivityType,
   ranActivityTypes,
   renderableSteps,
+  stepSubtitle,
   stepTitle,
   summaryFor,
 } from './stepMeta';
@@ -161,7 +162,7 @@ export function WorkflowGraph({
             isChild && !isAssessment
               ? `phases (×${String(phases.length)})`
               : stepTitle(step, labels),
-          subtitle: step.kind === 'gate_cycle' ? 'gate cycle' : step.kind.replace('_', ' '),
+          subtitle: stepSubtitle(step),
           state,
           startedAt: latest?.startedAt,
           completedAt: latest?.completedAt,
@@ -345,7 +346,7 @@ function phaseActivityNode(
     position: { x: 8, y: PHASE_HEADER + 6 + k * PHASE_ROW },
     data: {
       title: stepTitle(pstep, labels),
-      subtitle: pstep.kind === 'gate_cycle' ? 'gate cycle' : pstep.kind.replace('_', ' '),
+      subtitle: stepSubtitle(pstep),
       state: projectedStepState(pstep, projection, phaseId),
       startedAt: latest?.startedAt,
       completedAt: latest?.completedAt,

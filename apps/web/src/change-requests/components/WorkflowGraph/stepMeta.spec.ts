@@ -52,6 +52,7 @@ import {
   ranActivityTypes,
   renderableSteps,
   snapshotHasRunning,
+  stepSubtitle,
   stepTitle,
   summaryFor,
   waitingTypes,
@@ -79,6 +80,17 @@ describe('stepTitle', () => {
   it('names the two child kinds apart', () => {
     expect(stepTitle(childStep())).toBe('phases');
     expect(stepTitle(intakeStep)).toBe('request intake');
+  });
+});
+
+describe('stepSubtitle', () => {
+  it('names the flow the gate runs, else a gate cycle', () => {
+    const { config } = gateStep();
+    expect(stepSubtitle(gateStep())).toBe('gate cycle');
+    expect(
+      stepSubtitle(gateStep({ config: { ...config, doerFlow: { name: 'doer-review-and-do' } } })),
+    ).toBe('review and fix');
+    expect(stepSubtitle(childStep())).toBe('child workflow');
   });
 });
 

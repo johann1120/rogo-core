@@ -113,7 +113,7 @@ function checkBoards(
     input.statusLabels.Queued === input.statusLabels.Done
   )
     throw new TicketBoardRefusedError('LABEL_NOT_FOUND', 'Map distinct Queued and Done labels.');
-  columnOf(tickets, c.ticketParent, 'checkbox');
+  if (c.ticketParent) columnOf(tickets, c.ticketParent, 'checkbox');
   columnOf(tickets, c.ticketDetail, 'long_text');
   columnOf(development, c.devParent, 'checkbox');
   columnOf(development, c.devDescription, 'long_text');

@@ -32,6 +32,7 @@ import {
   flowVerdictWords,
   levelWords,
   outcomeWords,
+  type PlannedReviewFlow,
   type RecordFinder,
   type ReviewFlowPath,
   type ReviewFlowTurn,
@@ -522,6 +523,27 @@ export function ReviewFlowSummary({
           Approved by {agentNameOf(path.approval.review)} in turn {path.approval.turn}.
         </p>
       )}
+    </section>
+  );
+}
+
+export function PlannedReviewFlowSummary({ planned }: { readonly planned: PlannedReviewFlow }) {
+  const { flow, words } = planned;
+  return (
+    <section
+      className="flex min-w-0 flex-col gap-2 rounded-lg border px-4 py-3 text-sm"
+      data-testid="review-flow-planned"
+    >
+      <h4 className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {flowLabel(flow)}
+        </span>
+        <Pill className={reviewTurnChip('none')}>Review not started</Pill>
+      </h4>
+      <p className="text-xs">
+        The reviewer approves the {words.work} or fixes it itself, with no separate {words.doer}{' '}
+        session. Another agent then reviews the fix.
+      </p>
     </section>
   );
 }

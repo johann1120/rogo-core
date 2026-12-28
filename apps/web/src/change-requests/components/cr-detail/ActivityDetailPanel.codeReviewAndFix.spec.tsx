@@ -24,6 +24,8 @@ import {
   handoffSnapshot,
   independentApproval,
   PHASE_ID,
+  unreviewedSnapshot,
+  VERIFICATION,
 } from './review/__fixtures__/developerReviewAndFix';
 
 const CHANGES = 'GET /api/change-requests/:id/changes';
@@ -229,6 +231,38 @@ describe('the developer card of a published fix', () => {
     open('detail');
     expect(screen.queryByTestId('reviewer-revision-note')).toBeNull();
     expect(screen.queryByTestId('revision-checks')).toBeNull();
+  });
+});
+
+describe('a code review that has not started', () => {
+  it.each([
+    'in_progress',
+    'success',
+  ] as const)('names the flow on the developer (%s) and on the gate', (status) => {
+    const snap = unreviewedSnapshot(status);
+    const { unmount } = render(card(snap, DEVELOPER, DEVELOPER_NODE));
+    const planned = screen.getByTestId('review-flow-planned');
+    expect(planned.textContent).toContain('Review and fix');
+    expect(planned.textContent).toContain('with no separate developer session');
+    expect(screen.queryByTestId('review-flow')).toBeNull();
+    unmount();
+    render(card(snap, CODE_REVIEW, GATE_NODE));
+    expect(screen.getByTestId('review-flow-planned')).toBeTruthy();
+  });
+
+  it('says nothing on the local checks, nor where the gate hands the review back', () => {
+    const { unmount } = render(card(unreviewedSnapshot('in_progress'), VERIFICATION, GATE_NODE));
+    expect(screen.queryByTestId('review-flow-planned')).toBeNull();
+    unmount();
+    render(card(unreviewedSnapshot('in_progress', null), DEVELOPER, DEVELOPER_NODE));
+    expect(screen.queryByTestId('review-flow-planned')).toBeNull();
+  });
+
+  it('gives way to the path once a review has run', () => {
+    const { phaseWorkflowDefinition } = unreviewedSnapshot('success');
+    render(card({ ...codeFixSnapshot(), phaseWorkflowDefinition }, DEVELOPER, DEVELOPER_NODE));
+    expect(screen.getByTestId('review-flow')).toBeTruthy();
+    expect(screen.queryByTestId('review-flow-planned')).toBeNull();
   });
 });
 

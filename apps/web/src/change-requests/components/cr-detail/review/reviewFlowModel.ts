@@ -7,6 +7,7 @@ import type {
   ActivityCommentRow,
   ActivityRecordRow,
   CrSnapshot,
+  GateCycleStepConfig,
   ReviewTurn,
   ReviewTurnOutcome,
 } from '../../../lib/snapshotTypes';
@@ -246,6 +247,51 @@ export function reviewFlowPath(
     approval: last?.outcome === 'approved' ? last : null,
     verdict: verdictOf(last),
   };
+}
+
+export interface PlannedReviewFlow {
+  readonly flow: string;
+  readonly words: LevelWords;
+}
+
+function gateRuns(config: GateCycleStepConfig, activityType: string): boolean {
+  if (config.producerActivityType === activityType) return true;
+  return reviewersOf(config).includes(activityType);
+}
+
+function reviewersOf(config: GateCycleStepConfig): readonly string[] {
+  const roles = new Map(Object.entries(config.validatorRoles ?? {}));
+  return config.validatorActivityTypes.filter(
+    (type) => (roles.get(type) ?? 'reviewer') === 'reviewer',
+  );
+}
+
+export function plannedReviewFlow(
+  snapshot: CrSnapshot,
+  shown: {
+    readonly activityType: string;
+    readonly phaseId: string | null;
+    readonly runId?: string | null | undefined;
+  },
+): PlannedReviewFlow | null {
+  const { activityType, phaseId, runId = null } = shown;
+  if (runId !== null && runId !== (snapshot.currentRunId ?? null)) return null;
+  const { steps } =
+    phaseId === null ? snapshot.workflowDefinition : snapshot.phaseWorkflowDefinition;
+  for (const step of steps) {
+    if (step.kind !== 'gate_cycle' || step.config.doerFlow === undefined) continue;
+    if (!gateRuns(step.config, activityType)) continue;
+    const reviewers = new Set(reviewersOf(step.config));
+    const reviewed = runTreeReader(snapshot)
+      .currentRunRecords(phaseId)
+      .some((r) => reviewers.has(r.activityType));
+    if (reviewed) return null;
+    return {
+      flow: step.config.doerFlow.name,
+      words: levelWords({ producer: step.config.producerActivityType }),
+    };
+  }
+  return null;
 }
 
 export function turnOfReview(

@@ -342,6 +342,29 @@ export function codeFixSnapshot(
   ]);
 }
 
+export function unreviewedSnapshot(
+  status: 'in_progress' | 'success',
+  flow: string | null = FLOW,
+): CrSnapshot {
+  const running = record({
+    ...developed,
+    status,
+    ...(status === 'in_progress' && { outputData: null, completedAt: null }),
+  });
+  const gate = gateStep({
+    ...CODE_GATE,
+    config: {
+      ...CODE_GATE.config,
+      validatorRoles: { [CODE_REVIEW]: 'reviewer', [VERIFICATION]: 'local_check' },
+      ...(flow !== null && { doerFlow: { name: flow } }),
+    },
+  });
+  return phaseSnapshot([], {
+    phaseWorkflowDefinition: definition([DEVELOPER_STEP, gate]),
+    phases: [{ phase: phase({ id: PHASE_ID, status: 'in_progress' }), activityRecords: [running] }],
+  });
+}
+
 export function handoffSnapshot(): CrSnapshot {
   const again = record({
     ...developed,

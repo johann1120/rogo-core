@@ -3,7 +3,7 @@
 Rogo helps people sort tickets and propose work. A question never holds up placement.
 Only people withdraw or defer tickets. Rogo never moves or deletes items and adds no
 columns or labels. A ticket can sit at any level. Rogo skips tickets with children or
-a checked Parent box, including during follow-up and when applying a preview.
+a checked Parent box (when that optional column is mapped), including during follow-up and when applying a preview.
 
 ## Connecting a board pair
 
@@ -31,7 +31,7 @@ Settings → Model uses. Leave `product-tickets.enabled` off while setting up th
 
 | Mapping | Use |
 |---|---|
-| Tickets columns | `ticketStatus`, `ticketDevelopment`, `ticketModules`, `ticketProduct`, `ticketParent`, `ticketDetail`, `ticketSeverity` and optional `ticketType` |
+| Tickets columns | `ticketStatus`, `ticketDevelopment`, `ticketModules`, `ticketProduct`, `ticketDetail`, `ticketSeverity` and optional `ticketParent`, `ticketType` |
 | Development columns | `devOwner`, `devStatus`, `devModules`, `devType`, `devTickets`, `devParent`, `devDescription`, `devProduct` |
 | `newWorkGroupId` | Existing group for top-level Development work. For New Digital Banker use `group_mma787pt`. |
 | `triageLabels` | Use `["Not Started"]` for `untriaged`. Map `triaged`, `duplicate` and `done` to distinct labels. `failed` is optional: a label a person added to the Status column, written when triage gives up on a ticket. |
@@ -41,7 +41,7 @@ Settings → Model uses. Leave `product-tickets.enabled` off while setting up th
 Both Modules columns must target the same board. Both Product columns must target the same Product board. Choose the reciprocal Development
 and Tickets link columns by ID. Similar names can belong to obsolete links. If Monday
 omits partner metadata, discovery checks for matching links in both directions.
-Connect refuses an unverified pair or missing labels. Discovery supplies the available Severity and Development Type labels.
+Connect refuses an unverified pair or missing labels. Discovery supplies the available Severity and Development Type labels and includes Monday roll-up columns.
 
 ## What happens during a pass
 

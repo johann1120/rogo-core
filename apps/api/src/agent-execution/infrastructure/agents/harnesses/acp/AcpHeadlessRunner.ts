@@ -475,7 +475,7 @@ export class AcpHeadlessRunner implements IHeadlessAgentRunner {
           );
         },
       };
-      // Registered before the spawn: a harness that mounts Rogo's server from
+      // Registered before the spawn: a harness that mounts Rogo's servers from
       // its own configuration (`mcpInConfig`) is told it at launch.
       hosted = this.hostTools(
         params,
@@ -492,7 +492,7 @@ export class AcpHeadlessRunner implements IHeadlessAgentRunner {
       const run = launchRunFor(
         { ...params, permissionMode: params.permissionMode ?? 'default' },
         first,
-        hosted ?? null,
+        mountsOf(hosted),
       );
       await live.client.start(run, callbacks);
       const openSession = await this.openSession(live.client, params, hosted, acc, run, (id) => {
@@ -533,7 +533,7 @@ export class AcpHeadlessRunner implements IHeadlessAgentRunner {
         const swapped = launchRunFor(
           { ...params, permissionMode: params.permissionMode ?? 'default' },
           next,
-          hosted ?? null,
+          mountsOf(hosted),
         );
         await client.start(swapped, callbacks);
         life.exited = false;

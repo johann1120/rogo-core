@@ -196,7 +196,7 @@ export function launchRunFor(
     | 'cwd'
   > & { readonly lookOnly?: 'checked' },
   route: ModelRoute | null,
-  mcp: LaunchRun['mcp'] = null,
+  mcp: LaunchRun['mcp'] = [],
 ): Omit<LaunchRun, 'tmpDir'> {
   return {
     model: params.model,
@@ -315,29 +315,12 @@ export class AcpSession implements AgentSession {
         ),
       );
       this.emit({ kind: 'session.status', actor: 'system', status: 'thinking' });
-      // A harness that takes Rogo's server from its own configuration (Codex) mounts one; a
-      // session with toolsets needs several (11-rogo-toolsets, R4).
-      if (this.config.profile.mcpInConfig === true && (this.params.toolsets ?? []).length > 0) {
-        throw new Error(
-          `harness '${this.config.profile.id}' mounts Rogo's tools from its own configuration, ` +
-            'one server only; it cannot host a session with Rogo toolsets',
-        );
-      }
       // No ACP harness declares `forks` (ACP's `session/fork` is unstable and unproven on Codex,
       // 04 step 8): a fork asked of one fails here rather than resuming the original.
       if (this.params.forkSession === true) {
         throw new Error(`harness '${this.config.profile.id}' cannot fork a session`);
       }
-      const run = launchRunFor(this.params, await this.routeOf());
-      await this.client.start(run, {
-        onPermission: (request) => this.onPermission(request),
-        onUpdate: (notification) => {
-          this.onUpdate(notification);
-        },
-        onExit: (code, signal, stderrTail) => {
-          this.onProcessExit(code, signal, stderrTail);
-        },
-      });
+      const route = await this.routeOf();
       const bindings = {
         onGateDefect: (error: GateDefectError) => {
           const result: AgentSessionResult = {
@@ -376,6 +359,16 @@ export class AcpSession implements AgentSession {
       const own = sessionToolsFor(this.config, this.params);
       const servers = [...(own === undefined ? [] : [own]), ...(this.params.toolsets ?? [])];
       this.hosted = servers.map((server) => this.config.host.register(server, bindings));
+      const run = launchRunFor(this.params, route, this.hosted);
+      await this.client.start(run, {
+        onPermission: (request) => this.onPermission(request),
+        onUpdate: (notification) => {
+          this.onUpdate(notification);
+        },
+        onExit: (code, signal, stderrTail) => {
+          this.onProcessExit(code, signal, stderrTail);
+        },
+      });
       const open =
         this.params.resume === undefined
           ? await this.client.newSession(this.params.cwd, this.hosted)

@@ -56,13 +56,20 @@ export interface LaunchRun {
   // Set on a look-only run the subscription gate runs in a copy of the
   // worktree (`RunParams.lookOnly`). Absent on every other run.
   readonly lookOnly?: 'checked';
-  // Rogo's session tools for this run, when it hosts any: the MCP server's
-  // name, its URL on the loopback host and the run's bearer token. A harness
-  // that takes MCP servers through its own configuration (`mcpInConfig`) mounts
-  // them from here; every other one is handed them on `session/new`.
-  readonly mcp: { readonly name: string; readonly url: string; readonly token: string } | null;
+  // Every server Rogo hosts for this run — its session tools, and a hosted
+  // session's toolsets: each one's name, its URL on the loopback host and its
+  // bearer token. A harness that takes MCP servers through its own configuration
+  // (`mcpInConfig`) mounts them from here; every other one is handed them on
+  // `session/new`.
+  readonly mcp: readonly McpMount[];
   // A directory this run may write its files into; removed after the run.
   readonly tmpDir: string;
+}
+
+export interface McpMount {
+  readonly name: string;
+  readonly url: string;
+  readonly token: string;
 }
 
 export interface LaunchFile {
@@ -236,8 +243,8 @@ export interface LaunchProfile {
   // refused credential. Optional: without it every failure is `unknown`. The
   // harness is the one that knows how its failures read.
   errorClass?(error: unknown): ErrorClass;
-  // The harness takes Rogo's MCP server through its own configuration, built
-  // from `LaunchRun.mcp` (Codex: the server's tools are otherwise deferred and
+  // The harness takes Rogo's MCP servers through its own configuration, built
+  // from `LaunchRun.mcp` (Codex: a server's tools are otherwise deferred and
   // asked for on every call), so `session/new` sends none. Absent: false.
   readonly mcpInConfig?: boolean;
   // How long the harness's MCP client waits for one call to Rogo's tools before it gives up on it

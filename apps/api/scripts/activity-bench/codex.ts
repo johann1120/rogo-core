@@ -81,7 +81,8 @@ export async function isolatedCodex(
     command: () => '/usr/bin/sandbox-exec',
     args: (run) => {
       nativeSession(run);
-      const url = run.mcp && new URL(run.mcp.url);
+      const [mount] = run.mcp;
+      const url = run.mcp.length === 1 && mount !== undefined ? new URL(mount.url) : null;
       if (url?.hostname !== '127.0.0.1' || url.protocol !== 'http:' || !url.port)
         throw new Error('Expected isolated session tool host');
       const policy =

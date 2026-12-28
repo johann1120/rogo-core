@@ -37,7 +37,7 @@ function run(tools: string[] | null, disallowedTools: string[]): LaunchRun {
     tools,
     disallowedTools,
     cwd: '/data/worktrees/cr-1',
-    mcp: null,
+    mcp: [],
     tmpDir: '/data/run-tmp',
   };
 }

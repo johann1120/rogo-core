@@ -283,12 +283,12 @@ function isPlainRelative(relPath: string): boolean {
 /**
  * One file of a run's workspace by its path from the workspace root (model-step-tools 4.1): an
  * intake's checkouts, read through the submit reader's checks (inside the root, a file, under the
- * size cap). Null when it is not there or cannot be read.
+ * size cap), each call on its own: no file cap across calls, and the bytes as they are now. Null
+ * when it is not there or cannot be read.
  */
 export function workspaceFileReader(root: string): (path: string) => Promise<string | null> {
-  const reader = createSubmitReader(root);
   return async (path) => {
-    const [read] = await reader.read([path]);
+    const [read] = await readWorktreeFiles(root, [path]);
     return read?.content ?? null;
   };
 }

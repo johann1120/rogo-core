@@ -30,6 +30,7 @@ import {
   type LaunchProfile,
   type LaunchRun,
   MAX_ENV_VALUE_BYTES,
+  type McpMount,
   oversizedEnvEntries,
 } from './launch-profile.js';
 import { assertPromptInput, PromptInputTooLargeError } from './prompt-input.js';
@@ -91,12 +92,6 @@ export function leashedAcpSpawn(leash: SessionLeash): AcpSpawn {
 }
 
 // The MCP server the session mounts — the tool host's registration.
-export interface McpMount {
-  readonly name: string;
-  readonly url: string;
-  readonly token: string;
-}
-
 export interface AcpSessionOpen {
   readonly sessionId: string;
   readonly configOptionIds: string[];
@@ -209,7 +204,7 @@ export class AcpClient {
   }
 
   // One entry per mounted server — the run's own tools, and a hosted session's Rogo toolsets
-  // (_plans/mvp-rework/11-rogo-toolsets.md, R4); none for a harness that mounts Rogo's server from
+  // (_plans/mvp-rework/11-rogo-toolsets.md, R4); none for a harness that mounts Rogo's servers from
   // its own configuration.
   private mcpServers(mounts: readonly McpMount[]) {
     if (this.profile.mcpInConfig === true) return [];

@@ -28,7 +28,7 @@ const RUN: LaunchRun = {
   tools: ['Read', 'Grep', 'Glob'],
   disallowedTools: READ_ONLY_DISALLOWED_TOOLS,
   cwd: '/data/worktrees/cr-1',
-  mcp: null,
+  mcp: [],
   tmpDir: '/data/run-tmp',
 };
 

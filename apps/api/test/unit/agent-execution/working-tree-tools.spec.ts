@@ -31,7 +31,10 @@ import {
   listStructuredContracts,
   resetStructuredContracts,
 } from '../../../src/change-requests/core/structured-contract/registry.js';
-import { workspaceFileReader } from '../../../src/change-requests/core/structured-contract/worktree-read.js';
+import {
+  MAX_CITED_FILES,
+  workspaceFileReader,
+} from '../../../src/change-requests/core/structured-contract/worktree-read.js';
 import { listRepoFiles } from '../../../src/governance/core/code-map-driven-governance/area-map.js';
 import { CLAIM_VERIFIER_TOOLS } from '../../../src/models/infrastructure/agents/subscriptions/SubscriptionClaimVerifier.js';
 import { workingTreeReadTools } from '../../../src/shared/features/agent-tools/search.js';
@@ -185,6 +188,28 @@ describe('the working-tree tools, mounted where the launch is built', () => {
       { path: 'src/a.ts', line: 1, text: 'const needle = 1;' },
     ]);
     expect((await tool('list_files')({}))['paths']).toEqual(['src/a.ts']);
+  });
+
+  it('reads and searches every file of a tree larger than a submission may cite', async () => {
+    const big = mkdtempSync(path.join(tmpdir(), 'working-tree-tools-big-'));
+    try {
+      const count = MAX_CITED_FILES * 3;
+      const names = Array.from({ length: count }, (_, n) => `f${String(n).padStart(3, '0')}.ts`);
+      for (const name of names) writeFileSync(path.join(big, name), 'const needle = 1;\n');
+      const tools = workingTreeTools(big);
+      const call = async (name: string, input: Record<string, unknown>) =>
+        (await tools.find((tool) => tool.name === name)?.handler(input, CTX)) as Record<
+          string,
+          unknown
+        >;
+      expect((await call('search_files', { query: 'needle' }))['matches']).toHaveLength(count);
+      const last = names.at(-1);
+      expect((await call('read_file', { path: last }))['content']).toBe('1: const needle = 1;');
+      writeFileSync(path.join(big, String(last)), 'const changed = 2;\n');
+      expect((await call('read_file', { path: last }))['content']).toBe('1: const changed = 2;');
+    } finally {
+      rmSync(big, { recursive: true, force: true });
+    }
   });
 
   it('gives nothing to a run permitted no reading tool, or told to do without them', () => {

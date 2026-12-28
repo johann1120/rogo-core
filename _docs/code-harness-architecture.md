@@ -191,7 +191,7 @@ run in-process, and ACP is how the *next* harness comes in rather than a rewrite
 | `harnesses/acp/SessionToolHttpHost.ts` | Rogo's session tools, served to the harness over MCP |
 | `harnesses/acp/fold.ts` | one fold of the update stream, both runners |
 | `harnesses/dsh/launch-profile.ts` | dsh over ACP: `dsh --profile acp`, the per-run `run.yml` patch, the tool-name map |
-| `harnesses/codex/launch-profile.ts` | Codex over ACP (`codex-acp`): `CODEX_HOME`, Rogo's MCP server in its config (`mcpInConfig`), the rollout file read for usage and the recorded session |
+| `harnesses/codex/launch-profile.ts` | Codex over ACP (`codex-acp`): `CODEX_HOME`, Rogo's MCP servers in its config (`mcpInConfig`), the rollout file read for usage and the recorded session |
 | `harnesses/grok/launch-profile.ts` | Grok over ACP (`grok agent stdio`): `GROK_HOME`, the read-only tool allowlist sent as `session/new` `_meta`, the instructions at the head of the first prompt |
 
 What the wire gives and what the profile is left to say:
@@ -201,7 +201,7 @@ What the wire gives and what the profile is left to say:
 | open / prompt / cancel / close | baseline | — |
 | resume after idle reclaim | `session/load` or `session/resume`, whichever the harness declares | which |
 | permission asks to the UI | `session/request_permission` | — |
-| Rogo's tools in the loop | `mcpServers` → the loopback MCP host: the session's own server, and in a hosted conversation one more per mounted Rogo toolset (`rogo-cr`, `rogo-work`, `rogo`, `rogo-ops`), each with its own token | a `mcpInConfig` profile (Codex) refuses a hosted session with toolsets |
+| Rogo's tools in the loop | `mcpServers` → the loopback MCP host: the session's own server, and in a hosted conversation one more per mounted Rogo toolset (`rogo-cr`, `rogo-work`, `rogo`, `rogo-ops`), each with its own token | a `mcpInConfig` profile (Codex) writes every one into its own configuration at launch, so they are registered before the spawn |
 | model, effort, fast | `session/set_config_option`, where advertised | which option ids |
 | permissionMode, tools, systemPromptAppend, settingSources | no field | a flag, env, a patch, or a file in the run's temp dir |
 | maxTurns | Rogo counts `tool_call` updates and cancels at the cap — the harness's `turnCapUnit` is `tool_calls`, so the cap is `harnesses.headless.maxToolCalls` (headless) or `sessions.maxToolCalls` (hosted) | — |

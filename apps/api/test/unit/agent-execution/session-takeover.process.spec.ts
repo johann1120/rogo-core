@@ -126,7 +126,7 @@ function launch(): Omit<LaunchRun, 'tmpDir'> {
     tools: null,
     disallowedTools: [],
     cwd,
-    mcp: null,
+    mcp: [],
   };
 }
 

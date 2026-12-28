@@ -7,8 +7,8 @@
 // 11-rogo-toolsets R4: a hosted ACP session mounts several servers — its own tools and each Rogo
 // toolset — one registration and token each, all handed to the harness on `session/new`; a
 // permission ask for a mounted toolset's wire name is allowed by policy (`isAutomatic`), one for
-// the session's own tools is asked as before; a harness that takes Rogo's server from its own
-// configuration refuses a session with toolsets.
+// the session's own tools is asked as before; a harness that takes Rogo's servers from its own
+// configuration is told every one of them at launch.
 
 // eslint-disable-next-line n/no-missing-import
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -30,7 +30,10 @@ import {
   ToolCallRefusedError,
 } from '../../../src/agent-execution/core/ports/session-tools.js';
 import { AcpSessionRunner } from '../../../src/agent-execution/infrastructure/agents/harnesses/acp/AcpSession.js';
-import type { LaunchProfile } from '../../../src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.js';
+import type {
+  LaunchProfile,
+  McpMount,
+} from '../../../src/agent-execution/infrastructure/agents/harnesses/acp/launch-profile.js';
 import {
   type HostedTools,
   SessionToolHttpHost,
@@ -566,19 +569,59 @@ describe('AcpSession — Rogo toolsets mounted beside its own tools', () => {
     await session.close();
   });
 
-  it('a harness that takes its MCP server from its own configuration refuses toolsets', async () => {
-    const fake = createFakeAcpAgent({ script: [] });
-    const session = await sessionOver(fake, { ...fakeProfile, mcpInConfig: true }).open(
-      sessionParams({ sessionTools: tools(), toolsets: [toolsetServer('rogo-cr', [])] }),
-    );
-    const events = await eventsUntil(session, (evs) =>
-      evs.some((e) => e.kind === 'session.status' && e.status === 'error'),
-    );
-    expect(events.at(-1)).toMatchObject({
-      status: 'error',
-      reason: expect.stringContaining('cannot host a session with Rogo toolsets'),
+  it.each([
+    { resumed: false },
+    { resumed: true },
+  ])('a harness that takes its MCP servers from its own configuration is told every one at launch (resumed: $resumed)', async ({
+    resumed,
+  }) => {
+    const calls: string[] = [];
+    const fake = createFakeAcpAgent({
+      script: [
+        [{ kind: 'end', stopReason: 'end_turn' }],
+        [{ kind: 'end', stopReason: 'end_turn' }],
+      ],
     });
-    expect(fake.sessions.size).toBe(0);
+    let launched: readonly McpMount[] = [];
+    const profile: LaunchProfile = {
+      ...fakeProfile,
+      mcpInConfig: true,
+      env: (run) => {
+        launched = run.mcp;
+        return {};
+      },
+    };
+    let resume: string | undefined;
+    if (resumed) {
+      const earlier = await sessionOver(fake, profile).open(sessionParams({}));
+      await eventsUntil(earlier, (evs) =>
+        evs.some((e) => e.kind === 'session.status' && e.status === 'idle'),
+      );
+      await earlier.close();
+      resume = [...fake.persisted.keys()][0];
+      expect(resume).toBeDefined();
+    }
+    const session = await sessionOver(fake, profile).open(
+      sessionParams({
+        sessionTools: tools(),
+        toolsets: [toolsetServer('rogo-cr', calls), toolsetServer('rogo-work', calls)],
+        ...(resume !== undefined && { resume }),
+      }),
+    );
+    await eventsUntil(session, (evs) =>
+      evs.some((e) => e.kind === 'session.status' && e.status === 'idle'),
+    );
+    expect(launched.map((m) => m.name)).toEqual(['rogo', 'rogo-cr', 'rogo-work']);
+    const [state] = [...fake.sessions.values()];
+    expect(state?.mcpServers).toEqual([]);
+    const mount = launched.find((m) => m.name === 'rogo-work');
+    if (mount === undefined) throw new Error('no rogo-work mount');
+    const client = await connect(mount);
+    await client.callTool({ name: 'explain', arguments: { id: 'WI-1' } });
+    await client.close();
+    expect(calls).toEqual(['rogo-work:WI-1']);
+    await session.close();
+    await expect(connect(mount)).rejects.toThrow(/404|POSTing/);
   });
 });
 

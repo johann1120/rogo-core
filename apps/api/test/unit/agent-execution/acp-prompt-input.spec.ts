@@ -60,7 +60,7 @@ const launch: Omit<LaunchRun, 'tmpDir'> = {
   tools: null,
   disallowedTools: [],
   cwd: '/wt',
-  mcp: null,
+  mcp: [],
 };
 function headless(fake: FakeAcpAgent, profile = base, spawn = () => fake.spawn()) {
   return new AcpHeadlessRunner(

@@ -21,6 +21,7 @@ import {
   codexResetsAt,
 } from '../../../src/agent-execution/infrastructure/agents/harnesses/codex/error-class.js';
 import {
+  codexConfig,
   codexEffort,
   codexScriptCall,
   codexShellCall,
@@ -64,7 +65,7 @@ function run(over: Partial<LaunchRun> = {}): LaunchRun {
     tools: DEVELOPER_TOOLS,
     disallowedTools: [],
     cwd: '/data/worktrees/cr-1',
-    mcp: { name: 'developer', url: 'http://127.0.0.1:4100/mcp/abc', token: 'tok-1' },
+    mcp: [{ name: 'developer', url: 'http://127.0.0.1:4100/mcp/abc', token: 'tok-1' }],
     tmpDir: '/data/run-tmp',
     ...over,
   };
@@ -124,6 +125,28 @@ describe('the Codex launch profile', () => {
     });
   });
 
+  it('mounts every server of a hosted session, each with its own token', () => {
+    const hosted = run({
+      tools: [],
+      mcp: [
+        { name: 'rogo-cr', url: 'http://127.0.0.1:4100/mcp/cr', token: 'tok-cr' },
+        { name: 'rogo-work', url: 'http://127.0.0.1:4100/mcp/work', token: 'tok-work' },
+      ],
+    });
+    expect(codexConfig(hosted)['mcp_servers']).toMatchObject({
+      'rogo-cr': {
+        url: 'http://127.0.0.1:4100/mcp/cr',
+        http_headers: { Authorization: 'Bearer tok-cr' },
+        default_tools_approval_mode: 'approve',
+      },
+      'rogo-work': {
+        url: 'http://127.0.0.1:4100/mcp/work',
+        http_headers: { Authorization: 'Bearer tok-work' },
+        default_tools_approval_mode: 'approve',
+      },
+    });
+  });
+
   // CR-18, CR-20: a design step's instructions with its output schema (~149 KB) in CODEX_CONFIG
   // passed the kernel's 128 KiB cap on one environment string, and the spawn failed with E2BIG.
   it('takes the instructions in the first prompt, never in its environment', () => {
@@ -149,7 +172,7 @@ describe('the Codex launch profile', () => {
       tools: ['Read', 'Grep', 'Glob'],
       disallowedTools: READ_ONLY_DISALLOWED_TOOLS,
       settingSources: ['project'],
-      mcp: null,
+      mcp: [],
       systemPromptAppend: null,
     });
     expect(JSON.parse(profile.env(readOnly, PARENT)['CODEX_CONFIG'] ?? '{}')).toEqual({
@@ -164,7 +187,9 @@ describe('the Codex launch profile', () => {
     const evidence = run({
       tools: [],
       settingSources: [],
-      mcp: { name: 'rogo_ask_evidence', url: 'http://127.0.0.1:4100/mcp/ask', token: 'ask-token' },
+      mcp: [
+        { name: 'rogo_ask_evidence', url: 'http://127.0.0.1:4100/mcp/ask', token: 'ask-token' },
+      ],
     });
     const config = JSON.parse(profile.env(evidence, PARENT)['CODEX_CONFIG'] ?? '{}') as Record<
       string,

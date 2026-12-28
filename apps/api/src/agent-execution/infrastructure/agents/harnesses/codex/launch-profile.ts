@@ -9,7 +9,7 @@
 // analytics, the workspace's own AGENTS.md off
 // when `settingSources` leaves out `project`, no shell for a run that may not
 // use one, no shell and no script tool for a look-only run (`lookOnlyHeld`), and
-// Rogo's MCP server — defined here rather than on `session/new`,
+// Rogo's MCP servers — defined here rather than on `session/new`,
 // because only here can its tools be declared up front and approved
 // (`omit_tools_from`, `default_tools_approval_mode`; spike 2026-10-03).
 //
@@ -253,20 +253,23 @@ export function codexConfig(run: LaunchRun): Record<string, unknown> {
         experimental_request_user_input: { enabled: false },
       },
     }),
-    ...(run.mcp !== null && {
-      mcp_servers: {
-        [run.mcp.name]: {
-          url: run.mcp.url,
-          http_headers: { Authorization: `Bearer ${run.mcp.token}` },
-          required: true,
-          startup_timeout_sec: 20,
-          // Codex's default is 60 s; a step's `ask_about_runs` may take its five minutes.
-          tool_timeout_sec: 360,
-          // Declared on the first request, and called without an ask.
-          omit_tools_from: ['deferred'],
-          default_tools_approval_mode: 'approve',
-        },
-      },
+    ...(run.mcp.length > 0 && {
+      mcp_servers: Object.fromEntries(
+        run.mcp.map((mount) => [
+          mount.name,
+          {
+            url: mount.url,
+            http_headers: { Authorization: `Bearer ${mount.token}` },
+            required: true,
+            startup_timeout_sec: 20,
+            // Codex's default is 60 s; a step's `ask_about_runs` may take its five minutes.
+            tool_timeout_sec: 360,
+            // Declared on the first request, and called without an ask.
+            omit_tools_from: ['deferred'],
+            default_tools_approval_mode: 'approve',
+          },
+        ]),
+      ),
     }),
   };
 }
@@ -335,7 +338,7 @@ export function createCodexLaunchProfile(options: CodexLaunchOptions): LaunchPro
     // Codex 0.159.3: protocol/src/user_input.rs MAX_USER_INPUT_TEXT_CHARS; app-server's
     // validate_v2_input_limit sums UserInput::text_char_count (Rust text.chars().count()).
     maxInputCharacters: 1_048_576,
-    // Its own config's `tool_timeout_sec` (360) for Rogo's server (`codexConfig`).
+    // Its own config's `tool_timeout_sec` (360) for each of Rogo's servers (`codexConfig`).
     mcpToolTimeoutMs: 360_000,
     stateDir: () => stateDir,
     recordedSession: async ({ sessionId }) => {

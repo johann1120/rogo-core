@@ -9,7 +9,12 @@ import {
   resolveQuestionScope,
 } from '../../src/models/core/repository-questions/scope.js';
 import { FakeOrgDirectory } from '../../src/shared/core/ports/__fakes__/FakeOrgDirectory.js';
-import { FakeRepositoryFunctionalAreas } from '../../src/work-tracking/core/ports/__fakes__/FakeRepositoryFunctionalAreas.js';
+
+const stalePolicy = (area: string) =>
+  JSON.stringify({
+    functionalAreas: [area],
+    files: { 'deleted.ts': { functionalAreas: [area] } },
+  });
 
 function fixture() {
   const directory = new FakeOrgDirectory({
@@ -41,14 +46,11 @@ function fixture() {
     defaultBranch: 'main',
   });
   const sha = 'a'.repeat(40);
-  const areas = new FakeRepositoryFunctionalAreas()
-    .withAreas('profiles', ['preferences'], sha)
-    .withAreas('billing', ['accounts'], sha);
   const refresh = vi.fn((_id: string): Promise<string | null> => Promise.resolve(sha));
   const withoutMap = new Set<string>();
+  const maps = new Map<string, string>();
   const deps = {
     directory,
-    areas,
     refresh,
     repository: () => Promise.resolve({ isActive: true, projectId: 'customer', description: null }),
     git: {
@@ -58,7 +60,9 @@ function fixture() {
             ? ['src/store.ts']
             : ['_rogo/functional-area-list.yaml', 'src/store.ts'],
         ),
-      readFileAtSha: (id: string) => {
+      readFileAtSha: (id: string, _sha: string, path: string) => {
+        const override = maps.get(`${id}:${path}`) ?? maps.get(id);
+        if (override !== undefined) return Promise.resolve(override);
         const area = id === 'profiles' ? 'preferences' : 'accounts';
         return Promise.resolve(
           JSON.stringify({
@@ -99,10 +103,10 @@ function fixture() {
   return {
     request,
     withoutMap,
+    maps,
     git: deps.git,
     directory,
     refresh,
-    areas,
     resolve: (input: RepositoryQuestion) => resolveQuestionScope(input, deps),
     run,
     synthesize,
@@ -167,7 +171,6 @@ export function describeRepositoryQuestions(
           defaultBranch: 'main',
         });
         f.withoutMap.add(id);
-        f.areas.set(id, { status: 'none', headSha: 'a'.repeat(40), areas: [], messages: [] });
       }
       const result = await create(f).investigate({
         ...f.request,
@@ -185,32 +188,46 @@ export function describeRepositoryQuestions(
       expect(result.answers.find((r) => r.repositoryId === 'kiosk')).toMatchObject({
         aliases: ['Kiosk', 'UI'],
         revision: 'a'.repeat(40),
-        responsibilities: expect.stringContaining('No code map'),
+        responsibilities: expect.stringContaining('No usable code map'),
       });
     });
-    it.each([
-      'stale',
-      'present',
-      'invalid',
-      'unexpected_areas',
-    ])('rejects a %s map when the catalog and pinned source cannot confirm absence', async (reason) => {
+    it('keeps using a map that names a file the repository no longer has', async () => {
       const f = fixture();
-      if (reason !== 'present') f.withoutMap.add('billing');
-      f.areas.set('billing', {
-        status: reason === 'invalid' ? 'invalid' : 'none',
-        headSha: (reason === 'stale' ? 'b' : 'a').repeat(40),
-        areas:
-          reason === 'unexpected_areas'
-            ? [{ id: 'area', name: 'Area', purpose: 'Area', parent: null }]
-            : [],
-        messages: [],
-      });
-      expect((await create(f).investigate(f.request)).failure).toBe('unavailable');
-      expect(f.run).not.toHaveBeenCalled();
+      vi.spyOn(f.git, 'listFilesAtSha').mockResolvedValue([
+        '_rogo/functional-area-list.yaml',
+        'src/_rogo/policy.yaml',
+        'src/store.ts',
+      ]);
+      f.maps.set('profiles:src/_rogo/policy.yaml', stalePolicy('preferences'));
+      f.maps.set('billing:src/_rogo/policy.yaml', stalePolicy('accounts'));
+      const result = await create(f).investigate(f.request);
+      expect(result.failure).toBeUndefined();
+      expect(result.answers.map((a) => a.responsibilities)).toEqual([
+        expect.stringContaining('The preferences area.'),
+        expect.stringContaining('The accounts area.'),
+      ]);
+    });
+    it.each([
+      ['does not parse', '{ functionalAreas: ['],
+      ['is empty', ''],
+      [
+        'has a broken hierarchy',
+        JSON.stringify({
+          functionalAreas: [{ id: 'a', name: 'a', purpose: 'a', parent: 'missing' }],
+        }),
+      ],
+    ])('reads the source when a map %s', async (_reason, map) => {
+      const f = fixture();
+      f.maps.set('billing', map);
+      const result = await create(f).investigate(f.request);
+      expect(result.failure).toBeUndefined();
+      expect(f.run).toHaveBeenCalledTimes(2);
+      expect(result.answers.find((r) => r.repositoryId === 'billing')?.responsibilities).toContain(
+        'No usable code map',
+      );
     });
     it('does not mistake an unreadable tree for a repository without a map', async () => {
       const f = fixture();
-      f.areas.set('profiles', { status: 'none', headSha: 'a'.repeat(40), areas: [], messages: [] });
       vi.spyOn(f.git, 'listFilesAtSha').mockResolvedValueOnce([]);
       expect((await create(f).investigate(f.request)).failure).toBe('unavailable');
       expect(f.run).not.toHaveBeenCalled();
@@ -249,18 +266,9 @@ export function describeRepositoryQuestions(
       expect(f.refresh).not.toHaveBeenCalled();
       expect(f.run).not.toHaveBeenCalled();
     });
-    it.each([
-      'missing',
-      'unreadable',
-      'stale',
-      'inconsistent',
-    ])('starts no sessions with a %s revision or map', async (reason) => {
+    it('starts no sessions without a revision', async () => {
       const f = fixture();
-      if (reason === 'missing') f.refresh.mockResolvedValueOnce(null);
-      if (reason === 'unreadable')
-        f.areas.set('billing', { headSha: null, status: 'unreadable', areas: [], messages: [] });
-      if (reason === 'stale') f.areas.withAreas('billing', ['accounts'], 'b'.repeat(40));
-      if (reason === 'inconsistent') f.areas.withAreas('billing', ['incorrect'], 'a'.repeat(40));
+      f.refresh.mockResolvedValueOnce(null);
       expect((await create(f).investigate(f.request)).failure).toBe('unavailable');
       expect(f.run).not.toHaveBeenCalled();
     });

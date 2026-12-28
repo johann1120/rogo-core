@@ -473,7 +473,7 @@ Development items excluding the catch-all are Done and at least one qualifies. S
   says which failures are not the ticket's (a stopped pass, the token, Monday rate limits,
   outages and timeouts, a model not set up, the daily cap, the System). After
   `product-tickets.maxAttempts` the pass gives up and skips the ticket; `needs_operator` gives up
-  at once. A used module's repository whose code or code map cannot be read stops the judge
+  at once. A used module's repository whose code cannot be read stops the judge
   before the model runs (`code_unreadable:<repositoryIds>`): nothing is written, the failure is
   counted but never given up on, and every pass retries the ticket. The optional `triageLabels.failed` must exist on the Status column and is written only
   over an untriaged Status. An outcome, a successful `ticket_board_run` or a person setting the

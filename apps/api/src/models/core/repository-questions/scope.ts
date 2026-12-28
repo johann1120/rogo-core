@@ -14,10 +14,6 @@ import {
 import { getRepositoryService } from '../../../organization/core/ports/RepositoryService.port.js';
 import { historyEvent } from '../../../shared/core/domain/question-history.js';
 import { getGitService, type IGitService } from '../../../shared/core/ports/GitService.port.js';
-import {
-  getRepositoryFunctionalAreas,
-  type RepositoryFunctionalAreas,
-} from '../../../work-tracking/core/ports/RepositoryFunctionalAreas.port.js';
 import type { RepositoryQuestion, RepositorySelection } from '../ports/RepositoryQuestions.port.js';
 
 export interface PinnedRepository {
@@ -37,7 +33,6 @@ export interface QuestionScopeDependencies {
   repository: (
     id: string,
   ) => Promise<{ projectId: string; description: string | null; isActive: boolean } | null>;
-  areas: RepositoryFunctionalAreas;
   refresh: (id: string) => Promise<string | null>;
   git: Pick<IGitService, 'listFilesAtSha' | 'readFileAtSha'>;
 }
@@ -46,7 +41,6 @@ function defaults(): QuestionScopeDependencies {
   return {
     directory: getOrgDirectory(),
     repository: (id) => getRepositoryService().findById(id),
-    areas: getRepositoryFunctionalAreas(),
     refresh: async (id) => {
       const map = await getFunctionalAreaStore().refresh(id);
       return map?.headSha ?? null;
@@ -72,37 +66,23 @@ async function pin(
     entries.some((entry) => entry.revision !== undefined && entry.revision !== revision)
   )
     return null;
-  const published = await deps.areas.of(repositoryId);
-  if (published?.headSha !== revision || (published.status !== 'ok' && published.status !== 'none'))
-    return null;
   const files = await deps.git.listFilesAtSha(repositoryId, revision, '');
   if (files.length === 0) return null;
   const index = await compileAreaIndexFromFiles(files, (path) =>
     deps.git.readFileAtSha(repositoryId, revision, path),
   );
-  const mapped = hasCodeMap(index);
-  if (isInvalid(index) || index.errors.length > 0 || mapped !== (published.status === 'ok'))
-    return null;
-  const definitions = definitionsOf(index);
-  const available = new Map(published.areas.map((area) => [area.id, area]));
-  if (
-    (mapped && definitions.length === 0) ||
-    available.size !== definitions.length ||
-    definitions.some(({ id, name, purpose, parent }) => {
-      const area = available.get(id);
-      return area?.name !== name || area.purpose !== purpose || area.parent !== parent;
-    })
-  )
-    return null;
-  if (!mapped)
+  const definitions = hasCodeMap(index) && !isInvalid(index) ? definitionsOf(index) : [];
+  const mapped = definitions.length > 0;
+  if (!mapped || index.errors.length > 0)
     historyEvent({
       stage: 'setup',
       operation: 'code_map',
       repositoryId,
       revision,
-      result: 'skipped',
-      cause: 'no_code_map',
-      action: 'read_source',
+      result: mapped ? 'ok' : 'skipped',
+      cause: hasCodeMap(index) ? 'code_map_errors' : 'no_code_map',
+      count: index.errors.length,
+      action: mapped ? 'use_map' : 'read_source',
     });
   const aliases = [
     ...new Set(entries.flatMap(({ alias }) => (alias?.trim() ? [alias.trim()] : []))),
@@ -118,7 +98,7 @@ async function pin(
           4000,
           { noting: true },
         )
-      : 'No code map. Verify responsibilities from the pinned source. Module names alone are not evidence.',
+      : 'No usable code map. Verify responsibilities from the pinned source. Module names alone are not evidence.',
   ].join('\n');
   return { repositoryId, product, revision, aliases, responsibilities };
 }
@@ -216,7 +196,7 @@ export async function resolveQuestionScope(
             operation: 'pin',
             repositoryId: selection.repositoryId,
             result: 'failed',
-            cause: 'revision_or_map_unavailable',
+            cause: 'source_unavailable',
             action: 'review',
           });
         return repository;

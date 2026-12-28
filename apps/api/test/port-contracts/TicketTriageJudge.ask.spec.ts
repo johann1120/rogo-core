@@ -35,7 +35,6 @@ import {
 } from '../../src/product/infrastructure/models/AskTicketTriageJudge.js';
 import { FakeModelUses } from '../../src/shared/core/ports/__fakes__/FakeModelUses.js';
 import { FakeSweepLeases } from '../../src/shared/core/ports/__fakes__/FakeSweepLeases.js';
-import { FakeRepositoryFunctionalAreas } from '../../src/work-tracking/core/ports/__fakes__/FakeRepositoryFunctionalAreas.js';
 import { TRIAGE_FROM, triageHarness } from '../unit/product/ticket-triage.fixture.js';
 import { describeTicketTriageJudgeContract, triageQuestion } from './TicketTriageJudge.contract.js';
 
@@ -625,7 +624,6 @@ async function boardScenario(name: string) {
     name: 'Other repo',
     defaultBranch: 'main',
   });
-  const areas = new FakeRepositoryFunctionalAreas();
   const revision = 'a'.repeat(40);
   const roles = sources.map((source) => ({ ...source, name: source.role }));
   const kiosk = roles[0];
@@ -641,7 +639,6 @@ async function boardScenario(name: string) {
         name: source.role,
         defaultBranch: 'main',
       });
-      areas.withAreas(source.id, ['navigation'], revision);
     }
     return {
       ...project(source.name, source.id),
@@ -659,7 +656,6 @@ async function boardScenario(name: string) {
     resolve: (request) =>
       resolveQuestionScope(request, {
         directory,
-        areas,
         refresh: () => Promise.resolve(revision),
         repository: (id) => {
           const own = directory.tree.repositories.find((r) => r.id === id);

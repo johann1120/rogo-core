@@ -163,9 +163,9 @@ failures that are the ticket's own: a model error or timeout, a rejected verdict
 refuses, an item that is gone. It does not count a stopped pass, the token, Monday rate limits,
 outages and timeouts, a model that is not set up, the daily cap or the System.
 
-Triage never places a ticket on partial evidence. It checks each required repository and
-its code map before placement. If one cannot be read (an unknown repository, a
-clone that cannot be fetched, a target branch missing from it, a code map that fails to compile),
+Triage never places a ticket on partial evidence. It reads each required repository
+before placement. A missing, outdated or broken code map never holds a ticket. If a repository
+cannot be read (an unknown repository, a clone that cannot be fetched, a target branch missing from it),
 the ticket fails with `code_unreadable:<repositoryIds>` and nothing is written to Monday or Rogo.
 That failure is counted but never given up on: the ticket keeps its untriaged Status, every pass
 tries it again from the start, and the first pass that reads the code triages it and forgets the

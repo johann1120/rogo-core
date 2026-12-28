@@ -24,10 +24,12 @@ when that process restarts. Operational history follows log retention separately
 
 ## How the answer is built
 
-Models groups aliases by repository, refreshes the functional area map and checks
-it against the selected revision. When both the catalog and the pinned file listing
-confirm a repository has no code map, the investigator reads the source directly.
-Stale or invalid maps and unreadable file listings still stop the investigation.
+Models groups aliases by repository, fetches each repository and pins its revision.
+Each investigator and the final placement decision receive the repository's description
+and the functional areas of its code map at that revision. The map is a guide. A map
+naming files that are gone is still used. When a map is missing or broken, the
+investigator reads the source directly. A repository that cannot be fetched or listed
+stops the investigation.
 Each distinct repository gets a separate
 `repository_question` assignment and a read-only checkout. Claude Code uses
 Read, Grep and Glob. Codex uses the working-tree tools on its own disposable copy.

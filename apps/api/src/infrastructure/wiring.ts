@@ -437,7 +437,6 @@ import {
   registerIntakesInFlight,
 } from '../change-requests/core/ports/IntakesInFlight.port.js';
 import { registerKeptChecksStore } from '../change-requests/core/ports/KeptChecksStore.port.js';
-import { registerNeedsWriter } from '../change-requests/core/ports/NeedsWriter.port.js';
 import { registerParallelWork } from '../change-requests/core/ports/ParallelWork.port.js';
 import {
   getPersonAskStore,
@@ -837,10 +836,6 @@ import {
   SubscriptionClaimVerifier,
 } from '../models/infrastructure/agents/subscriptions/SubscriptionClaimVerifier.js';
 import { SubscriptionGate } from '../models/infrastructure/agents/subscriptions/SubscriptionGate.js';
-import {
-  INTAKE_NEEDS_ACTIVITY,
-  SubscriptionNeedsWriter,
-} from '../models/infrastructure/agents/subscriptions/SubscriptionNeedsWriter.js';
 import { CachingProviderProbe } from '../models/infrastructure/CachingProviderProbe.js';
 import { PrismaAskLog } from '../models/infrastructure/data/prisma/PrismaAskLog.js';
 import { PrismaModelRateOverrides } from '../models/infrastructure/data/prisma/PrismaModelRateOverrides.js';
@@ -2087,14 +2082,6 @@ function wireAsk(prisma: PrismaClient, boot: BootValues): void {
         },
         responseLimit: responseLimitOf(null),
       });
-    }),
-  );
-  registerNeedsWriter(
-    new SubscriptionNeedsWriter({
-      agentOf: ({ repositoryId }) =>
-        assignedAgent(INTAKE_NEEDS_ACTIVITY, repositoryId === undefined ? {} : { repositoryId }),
-      runner: (harness) => getHeadlessRunner(harness),
-      logger: getLogger(),
     }),
   );
   // The judge of a run's ask of the person (_plans/mvp-rework/05-asking-the-person.md): whoever

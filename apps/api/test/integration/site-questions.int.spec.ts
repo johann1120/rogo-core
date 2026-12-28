@@ -268,9 +268,12 @@ describe('questions for a product person', () => {
     expect(nowhere.status).toBe(404);
   });
 
-  it('shows an intake’s batch once every question of it is a product question, and answers it', async () => {
+  it('shows an intake’s batch once every question of it is a product question, and lets a person of the product alone answer it', async () => {
     const f = await siteFixture();
-    const ada = await f.person('ada@example.com', 'requester');
+    const ada = await f.person('ada@example.com', 'product_owner', {
+      kind: 'product',
+      id: productId,
+    });
     const id = await workItem(f);
     const started = await request(f.h.app)
       .post('/api/dev/cr-intake/intakes')

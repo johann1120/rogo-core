@@ -5,7 +5,7 @@
 // is an intake result every step after intake can read; the brief, the
 // question judge, the prompt's parts and what changed between versions.
 
-import { type Proposal, submitAssessmentSchema } from '@rogo/api-schemas';
+import { type Proposal, proposalSchema, submitAssessmentSchema } from '@rogo/api-schemas';
 import { describe, expect, it } from 'vitest';
 
 import { renderBrief } from '../../../src/change-requests/core/cr-intake/brief.js';
@@ -21,7 +21,10 @@ import {
   intakeKindExample,
   intakeKindFor,
 } from '../../../src/change-requests/core/cr-intake/kinds/registry.js';
-import { nullProposal } from '../../../src/change-requests/core/cr-intake/null-proposals.js';
+import {
+  nullProposal,
+  nullReworkProposal,
+} from '../../../src/change-requests/core/cr-intake/null-proposals.js';
 import {
   buildIntakePrompt,
   type RelatedChangeRequest,
@@ -192,6 +195,104 @@ describe('the kind contract', () => {
 });
 
 describe('the gate', () => {
+  it.each([12, 50, 51])('bounds a requirement with %i statements', (count) => {
+    const proposal = edited(passing('request'), (p) => {
+      const [first] = crOf(p, 'C1').requirements;
+      if (!first) throw new Error('Missing requirement');
+      first.statement = Array.from({ length: count }, () => 'x'.repeat(600));
+    });
+    const parsed = proposalSchema.safeParse(proposal);
+    expect(parsed.success).toBe(count <= 50);
+    if (parsed.success) expect(rulesOf(parsed.data, 'request')).toEqual([]);
+    else
+      expect(parsed.error.issues[0]?.path).toEqual([
+        'changeRequests',
+        0,
+        'requirements',
+        0,
+        'statement',
+      ]);
+  });
+
+  it('pins each wording and integrity finding independently', () => {
+    const work = workItemOf('request');
+    const check = (proposal: Proposal, over: Parameters<typeof gateContext>[1] = {}) =>
+      gateFor('request')(proposal, gateContext(work, over));
+    const fault = (
+      change: (r: Proposal['changeRequests'][number]['requirements'][number]) => void,
+    ) =>
+      edited(passing('request'), (p) => {
+        const [first] = crOf(p, 'C1').requirements;
+        if (!first) throw new Error('Missing requirement');
+        change(first);
+      });
+    const wording = [
+      fault((r) => {
+        r.statement = ['A nice view.'];
+      }),
+      fault((r) => {
+        r.statement = ['Show the total; print the invoice.'];
+      }),
+      fault((r) => {
+        r.title = 'Print the invoice.';
+      }),
+      fault((r) => {
+        r.statement = ['Reduce latency.'];
+        r.acceptanceCriteria = [
+          { id: 'R1-AC1', shape: 'example', criterion: 'The invoice loads.' },
+        ];
+      }),
+      fault((r) => {
+        r.acceptanceCriteria = [
+          { id: 'R1-AC1', shape: 'invariant', criterion: 'An invoice opens.' },
+        ];
+      }),
+    ];
+    for (const candidate of wording) expect(check(proposalSchema.parse(candidate))).toEqual([]);
+    expect(wording.map((p) => check(p))).toMatchSnapshot();
+    const faults = [
+      check(
+        edited(passing('request'), (p) => {
+          const cr = crOf(p, 'C1');
+          cr.requirements = cr.requirements.slice(0, 1);
+          cr.covers = ['DW1'];
+        }),
+      ),
+      check(citing('missing.ts'), { listings: new Map([[LEDGERLY, listingOf([])]]) }),
+      check(
+        edited(passing('request'), (p) => {
+          crOf(p, 'C1').areas = [
+            { area: 'ghost', role: 'primary', status: 'existing', reason: 'Invoice' },
+          ];
+        }),
+        { knownAreaIds: new Map([[LEDGERLY, ['billing']]]) },
+      ),
+      check(
+        fault((r) => {
+          r.id = 'bad';
+        }),
+      ),
+      check(
+        fault((r) => {
+          r.id = 'R2';
+        }),
+      ),
+      check(
+        fault((r) => {
+          r.acceptanceCriteria = [{ id: 'R2-AC1', shape: 'example', criterion: 'Invoice opens.' }];
+        }),
+      ),
+      check(
+        fault((r) => {
+          r.acceptanceCriteria = [{ id: 'R1-AC2', shape: 'example', criterion: 'Invoice opens.' }];
+        }),
+      ),
+      check(passing('request'), { recordedDecisionIds: ['D7'] }),
+    ];
+    for (const findings of faults) expect(findings.length).toBeGreaterThan(0);
+    expect(faults).toMatchSnapshot();
+  });
+
   // functional-area-hierarchy 2.4: the work item keeps the id it was given; the map may have
   // renamed it since. Leaving it out of scope by either id covers the repository.
   it('epic_repository_uncovered reads a target by the id it holds or by what it became', () => {
@@ -426,6 +527,24 @@ describe('the gate', () => {
 });
 
 describe('toIntakeResult', () => {
+  it('keeps the full Epic and rework handovers', () => {
+    const workItem = workItemOf('epic');
+    const epic = passing('epic');
+    const rework = nullReworkProposal(workItem, [
+      {
+        id: 'd0000000-0000-4000-8000-000000000001',
+        repositoryId: LEDGERLY,
+        title: 'Refund an invoice',
+      },
+    ]);
+    for (const proposal of [epic, rework]) {
+      expect(
+        proposal.changeRequests.map(({ key }) =>
+          toIntakeResult({ proposal, key, workItem, intake: INTAKE }),
+        ),
+      ).toMatchSnapshot();
+    }
+  });
   for (const kind of ['request', 'bug', 'tech_debt', 'epic'] as const) {
     it(`is an intake result every step after intake can read, for a ${kind}`, () => {
       const workItem = workItemOf(kind);

@@ -7,7 +7,6 @@
 import type { Proposal } from '@rogo/api-schemas';
 import { errorMessage } from '@rogo/api-schemas/primitives';
 import type { HeadlessRunCaps } from '../../../agent-execution/core/domain/agent.js';
-import { getAgentService } from '../../../agent-execution/core/ports/AgentService.port.js';
 import { getLogger } from '../../../logger.js';
 import { INTAKE_HEADLESS_START_TO_CLOSE_TIMEOUT_MS } from '../../../platform/core/domain/settings/intake.js';
 import { getAuditEmitter } from '../../../platform/core/ports/AuditEmitter.port.js';
@@ -170,18 +169,7 @@ async function runPass(
     previous.version > (intake.submittedVersion ?? 0) &&
     previous.consumedRevision === intake.ownerRevision;
   if (!stored) {
-    const agent = await getAgentService().findById(input.agentId);
-    let proposal: Proposal;
-    try {
-      proposal = await withNeeds(intake.id, outcome.output.payload as Proposal, {
-        canned: agent?.type !== 'model',
-      });
-    } catch (error) {
-      const message = errorMessage(error);
-      getLogger().error({ agentId: input.agentId, err: error }, 'cr_intake.needs.failed');
-      await store.setStatus(intake.id, 'failed', { from: OPEN_STATUSES, failureReason: message });
-      return { status: 'failed', message };
-    }
+    const proposal = withNeeds(intake, outcome.output.payload as Proposal);
     await store.addProposal(intake.id, {
       proposal,
       changed: changedParts(previous?.proposal, proposal),

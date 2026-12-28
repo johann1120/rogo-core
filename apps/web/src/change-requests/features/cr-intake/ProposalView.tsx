@@ -296,13 +296,14 @@ export function ProposalView(props: ProposalViewProps) {
 
       {needs !== undefined && (
         <div className="px-3">
-          <Disclosure summary="Intake's notes — not passed on">
+          <Disclosure summary="Intake's notes">
             <div className="flex flex-col gap-1">
               {understood}
               {crs.map((cr) => (
                 <ProposedChangeRequestDetails
                   key={cr.key}
                   cr={cr}
+                  needs={needs}
                   part={notePart}
                   areaLabel={props.areaLabel}
                 />

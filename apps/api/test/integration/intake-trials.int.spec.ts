@@ -76,6 +76,26 @@ describe('what an intake tried, on its page', () => {
     return res.body.data as Record<string, unknown>;
   };
 
+  it('counts only refusals since the last accepted proposal', async () => {
+    const id = await submitted();
+    const draft = {
+      shape: 'structured_draft',
+      contractId: 'cr_intake@1',
+      toolCalls: [],
+      rejections: [{ kind: 'gate' }, { kind: 'schema' }],
+    };
+    await h.intake.store.mergeEngineDraft(id, draft);
+    expect((await read(id))['refusedSubmits']).toBe(2);
+    await h.intake.store.mergeEngineDraft(id, {
+      toolCalls: [{ tool: 'submit_proposal', input: {} }],
+    });
+    expect((await read(id))['refusedSubmits']).toBe(0);
+    await h.intake.store.mergeEngineDraft(id, {
+      rejections: [...draft.rejections, { kind: 'gate', acceptedSubmitsBefore: 1 }],
+    });
+    expect((await read(id))['refusedSubmits']).toBe(1);
+  });
+
   it('carries the trials kept on the intake’s draft, every result included', async () => {
     const id = await submitted();
     await h.intake.store.mergeEngineDraft(id, { experiments: TRIED });

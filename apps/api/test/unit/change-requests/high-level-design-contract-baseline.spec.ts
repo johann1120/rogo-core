@@ -163,7 +163,7 @@ describe('the advertised submit_proposal schema', () => {
   it('the contract advertises from a schema with no $ref, of this size', () => {
     expect(measure(proposalSchema)).toMatchInlineSnapshot(`
       {
-        "bytes": 44729,
+        "bytes": 44543,
         "hasRef": false,
       }
     `);
@@ -175,7 +175,7 @@ describe('the advertised submit_proposal schema', () => {
     expect(Object.keys(typedProperties(shape))).toEqual(Object.keys(shape));
     expect(measure(z.object(shape))).toMatchInlineSnapshot(`
       {
-        "bytes": 41074,
+        "bytes": 40981,
         "hasRef": false,
       }
     `);

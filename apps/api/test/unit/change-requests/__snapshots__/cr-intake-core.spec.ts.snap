@@ -1,0 +1,357 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the gate > pins each wording and integrity finding independently 1`] = `
+[
+  [],
+  [],
+  [],
+  [],
+  [],
+]
+`;
+
+exports[`the gate > pins each wording and integrity finding independently 2`] = `
+[
+  [
+    {
+      "message": "Every "Done when" line is the derivedFrom of a requirement in some change request, or named in a scope.out entry with its reason. Not covered: DW2 ("An invoice for a customer with no VAT number shows none.").",
+      "rule": "done_when_uncovered",
+      "where": "proposal",
+    },
+  ],
+  [
+    {
+      "message": "Cited path(s) do not exist in the worktree: missing.ts. A currentBehavior citation must name a file that exists today, as a bare path or path:line — no prose, no parentheses ('package.json', not 'package.json (license field)'). A file the change will CREATE belongs in proposedBehavior, which is not required to exist. Fix the citations.",
+      "rule": "citation_missing",
+      "where": "C1",
+    },
+  ],
+  [
+    {
+      "message": "Unknown functional area id(s): ghost. Use ids from the code map (billing) or 'unmapped'.",
+      "rule": "area_unknown",
+      "where": "C1",
+    },
+  ],
+  [
+    {
+      "message": "Requirement ids must be 'R<n>' (R1, R2, …) — invalid: bad. Rename them to the canonical form.",
+      "rule": "rid_form",
+      "where": "C1",
+    },
+    {
+      "message": "Acceptance criterion ids under bad must start with 'bad-AC' — invalid: R1-AC1. Fix the ids.",
+      "rule": "ac_prefix",
+      "where": "C1",
+    },
+  ],
+  [
+    {
+      "message": "Requirement ids must be unique — duplicated: R2. Give every requirement its own id.",
+      "rule": "rid_duplicate",
+      "where": "C1",
+    },
+    {
+      "message": "Acceptance criterion ids under R2 must start with 'R2-AC' — invalid: R1-AC1. Fix the ids.",
+      "rule": "ac_prefix",
+      "where": "C1",
+    },
+  ],
+  [
+    {
+      "message": "Acceptance criterion ids under R1 must start with 'R1-AC' — invalid: R2-AC1. Fix the ids.",
+      "rule": "ac_prefix",
+      "where": "C1",
+    },
+  ],
+  [
+    {
+      "message": "Acceptance criterion ids under R1 must be dense — R1-AC1, R1-AC2, … in order (got R1-AC2). Renumber them.",
+      "rule": "ac_sparse",
+      "where": "C1",
+    },
+  ],
+  [
+    {
+      "message": "decisions holds every decision recorded in the session. Missing: D7.",
+      "rule": "decision_missing",
+      "where": "proposal",
+    },
+  ],
+]
+`;
+
+exports[`toIntakeResult > keeps the full Epic and rework handovers 1`] = `
+[
+  {
+    "areas": [
+      {
+        "area": "unmapped",
+        "reason": "The Null intake reads no code map.",
+        "role": "primary",
+        "status": "existing",
+        "unusedReason": "The Null pipeline writes no code.",
+      },
+    ],
+    "constraints": [
+      {
+        "constraint": "Honours T1 with ledgerly-admin: What K1 hands K2, in the terms of E-9.",
+        "why": [
+          "T1 is a contract in the plan of E-9, between Part 1 of E-9 and Part 2 of E-9.",
+          "This change request builds Part 1 of E-9, so it holds that side of it.",
+          "The contract: What K1 hands K2, in the terms of E-9.",
+        ],
+      },
+    ],
+    "decisions": [
+      {
+        "chosen": "I-2 Payments",
+        "decision": "The Initiative it serves",
+        "derivedFrom": "E-9/Initiative",
+        "id": "F1",
+        "reason": "Settled on the form of E-9.",
+        "source": "carried",
+      },
+      {
+        "chosen": "One after another, in the order proposed",
+        "decision": "The order the change requests land in",
+        "derivedFrom": "E-9/ED1",
+        "id": "ED1",
+        "reason": "Decided in the plan of E-9, over: All at once (Each builds on what the one before delivers.).",
+        "source": "carried",
+      },
+    ],
+    "openQuestions": [],
+    "request": {
+      "kind": "change",
+      "restated": [
+        "E-9: Refunds",
+      ],
+    },
+    "requirements": [
+      {
+        "acceptanceCriteria": [
+          {
+            "criterion": "Once the change is merged, it delivers what DW1 of E-9 asks for.",
+            "id": "R1-AC1",
+            "shape": "example",
+          },
+        ],
+        "derivedFrom": "DW1",
+        "id": "R1",
+        "statement": [
+          "The change delivers what DW1 of E-9 asks for.",
+        ],
+        "title": "Delivers DW1 of E-9",
+        "type": "functional",
+      },
+      {
+        "acceptanceCriteria": [
+          {
+            "criterion": "Once the change is merged, it delivers what DW3 of E-9 asks for.",
+            "id": "R2-AC1",
+            "shape": "example",
+          },
+        ],
+        "derivedFrom": "DW3",
+        "id": "R2",
+        "statement": [
+          "The change delivers what DW3 of E-9 asks for.",
+        ],
+        "title": "Delivers DW3 of E-9",
+        "type": "functional",
+      },
+    ],
+    "scope": {
+      "in": [
+        "What E-9 asks of ledgerly",
+      ],
+      "out": [],
+    },
+    "smells": [],
+    "verdict": {
+      "outcome": "proceed",
+      "reason": [
+        "Shaped by intake 1 of RQ-22.",
+        "The Null intake shapes the work item as it stands.",
+      ],
+    },
+  },
+  {
+    "areas": [
+      {
+        "area": "unmapped",
+        "reason": "The Null intake reads no code map.",
+        "role": "primary",
+        "status": "existing",
+        "unusedReason": "The Null pipeline writes no code.",
+      },
+    ],
+    "constraints": [
+      {
+        "constraint": "Honours T1 with ledgerly: What K1 hands K2, in the terms of E-9.",
+        "why": [
+          "T1 is a contract in the plan of E-9, between Part 1 of E-9 and Part 2 of E-9.",
+          "This change request builds Part 2 of E-9, so it holds that side of it.",
+          "The contract: What K1 hands K2, in the terms of E-9.",
+        ],
+      },
+    ],
+    "decisions": [
+      {
+        "chosen": "I-2 Payments",
+        "decision": "The Initiative it serves",
+        "derivedFrom": "E-9/Initiative",
+        "id": "F1",
+        "reason": "Settled on the form of E-9.",
+        "source": "carried",
+      },
+      {
+        "chosen": "One after another, in the order proposed",
+        "decision": "The order the change requests land in",
+        "derivedFrom": "E-9/ED1",
+        "id": "ED1",
+        "reason": "Decided in the plan of E-9, over: All at once (Each builds on what the one before delivers.).",
+        "source": "carried",
+      },
+    ],
+    "openQuestions": [],
+    "request": {
+      "kind": "change",
+      "restated": [
+        "E-9: Refunds",
+      ],
+    },
+    "requirements": [
+      {
+        "acceptanceCriteria": [
+          {
+            "criterion": "Once the change is merged, it delivers what DW2 of E-9 asks for.",
+            "id": "R1-AC1",
+            "shape": "example",
+          },
+        ],
+        "derivedFrom": "DW2",
+        "id": "R1",
+        "statement": [
+          "The change delivers what DW2 of E-9 asks for.",
+        ],
+        "title": "Delivers DW2 of E-9",
+        "type": "functional",
+      },
+    ],
+    "scope": {
+      "in": [
+        "What E-9 asks of ledgerly-admin",
+      ],
+      "out": [],
+    },
+    "smells": [],
+    "verdict": {
+      "outcome": "proceed",
+      "reason": [
+        "Shaped by intake 1 of RQ-22.",
+        "The Null intake shapes the work item as it stands.",
+      ],
+    },
+  },
+]
+`;
+
+exports[`toIntakeResult > keeps the full Epic and rework handovers 2`] = `
+[
+  {
+    "areas": [
+      {
+        "area": "unmapped",
+        "reason": "The Null intake reads no code map.",
+        "role": "primary",
+        "status": "existing",
+        "unusedReason": "The Null pipeline writes no code.",
+      },
+    ],
+    "constraints": [],
+    "decisions": [
+      {
+        "chosen": "I-2 Payments",
+        "decision": "The Initiative it serves",
+        "derivedFrom": "E-9/Initiative",
+        "id": "F1",
+        "reason": "Settled on the form of E-9.",
+        "source": "carried",
+      },
+    ],
+    "openQuestions": [],
+    "request": {
+      "kind": "change",
+      "restated": [
+        "E-9: Refunds",
+      ],
+    },
+    "requirements": [
+      {
+        "acceptanceCriteria": [
+          {
+            "criterion": "Once the change is merged, it delivers what DW1 of E-9 asks for.",
+            "id": "R1-AC1",
+            "shape": "example",
+          },
+        ],
+        "derivedFrom": "DW1",
+        "id": "R1",
+        "statement": [
+          "The change delivers what DW1 of E-9 asks for.",
+        ],
+        "title": "Delivers DW1 of E-9",
+        "type": "functional",
+      },
+      {
+        "acceptanceCriteria": [
+          {
+            "criterion": "Once the change is merged, it delivers what DW2 of E-9 asks for.",
+            "id": "R2-AC1",
+            "shape": "example",
+          },
+        ],
+        "derivedFrom": "DW2",
+        "id": "R2",
+        "statement": [
+          "The change delivers what DW2 of E-9 asks for.",
+        ],
+        "title": "Delivers DW2 of E-9",
+        "type": "functional",
+      },
+      {
+        "acceptanceCriteria": [
+          {
+            "criterion": "Once the change is merged, it delivers what DW3 of E-9 asks for.",
+            "id": "R3-AC1",
+            "shape": "example",
+          },
+        ],
+        "derivedFrom": "DW3",
+        "id": "R3",
+        "statement": [
+          "The change delivers what DW3 of E-9 asks for.",
+        ],
+        "title": "Delivers DW3 of E-9",
+        "type": "functional",
+      },
+    ],
+    "scope": {
+      "in": [
+        "What E-9 asks of it",
+      ],
+      "out": [],
+    },
+    "smells": [],
+    "verdict": {
+      "outcome": "proceed",
+      "reason": [
+        "Shaped by intake 1 of RQ-22.",
+        "The Null intake keeps the plan as it stands.",
+      ],
+    },
+  },
+]
+`;

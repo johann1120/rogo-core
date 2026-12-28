@@ -333,7 +333,9 @@ export class ConversationAccessService implements IConversationAccess {
     try {
       const view = await (this.deps.grants ?? getGrants)().read(sub);
       let target: AccessTarget = 'everything';
-      if (scope.customerId !== null || access.subjectPlace) {
+      const place = conv === null ? null : ((await access.placeOf?.(conv)) ?? null);
+      if (place !== null) target = place;
+      else if (scope.customerId !== null || access.subjectPlace) {
         target = await conversationPlace(access, scope);
         if (target && access.subjectPlace && conv !== null) {
           const key = await sessionScope(view, target.customerId);
@@ -341,7 +343,7 @@ export class ConversationAccessService implements IConversationAccess {
           if (!scopeAllows(key, recorded, permission))
             return recordDecision(404, view.personId, permission);
         }
-      } else if (access.placeOf) target = conv ? await access.placeOf(conv) : null;
+      } else if (access.placeOf) target = null;
       return recordDecision(await decisionFor(view, permission, target), view.personId, permission);
     } catch (error) {
       getLogger().error(

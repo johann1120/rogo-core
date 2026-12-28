@@ -33,6 +33,8 @@ import {
 import { useNowSeconds } from '@/shared/hooks/useNow';
 
 import { batchesOf, runWords } from './intake-words';
+import { RefusedSubmit } from './RefusedSubmit';
+import { isRefusedSubmit, submitWords } from './submit-tries';
 
 export interface IntakeConversationProps {
   readonly detail: IntakeDetail;
@@ -58,6 +60,7 @@ export function activityOf(
   detail: IntakeDetail,
   live: LiveState,
   hosted: boolean,
+  submit: string | null = null,
 ): Pick<ActivityLineProps, 'state' | 'label'> {
   const { status } = detail.intake;
   if (ENDED.has(status)) return { state: 'done', label: 'Finished' };
@@ -76,7 +79,10 @@ export function activityOf(
   // else paused: a write runs it again (1.3), and the footer offers "Run the analyst again".
   if (!hosted) {
     const run = runWords(detail.intake);
-    return { state: run.working ? 'working' : 'paused', label: run.words };
+    return {
+      state: run.working ? 'working' : 'paused',
+      label: run.working ? (submit ?? run.words) : run.words,
+    };
   }
   switch (live.state) {
     case 'parked':
@@ -92,10 +98,15 @@ export function activityOf(
       return { state: 'waiting_for_you', label: live.label };
     }
     case 'none': {
-      return { state: 'working', label: idle };
+      return { state: 'working', label: submit ?? idle };
+    }
+    case 'reconnecting':
+    case 'reopening':
+    case 'stalled': {
+      return { state: 'working', label: live.label };
     }
     default: {
-      return { state: 'working', label: live.label };
+      return { state: 'working', label: submit ?? live.label };
     }
   }
 }
@@ -104,7 +115,12 @@ export function IntakeConversation(props: IntakeConversationProps) {
   const { detail, conversation, hosted } = props;
   const { intake } = detail;
   const { projection } = conversation;
-  const activity = activityOf(detail, conversation.liveState, hosted);
+  const activity = activityOf(
+    detail,
+    conversation.liveState,
+    hosted,
+    submitWords(projection.items, detail.refusedSubmits),
+  );
   const readOnly = ENDED.has(intake.status);
   const batches = batchesOf(detail.questions);
   const questionSet = (batch: (typeof batches)[number]) => (
@@ -198,12 +214,14 @@ export function IntakeConversation(props: IntakeConversationProps) {
         draftKey={`cr-intake:${intake.id}`}
         placement={props.placement}
         statusLine={statusLine}
-        // Tool calls go to the activity line's feed; answers show in their batch.
+        // Refused submits also appear in the thread; answers show in their batch.
         tools="hidden"
+        showTool={isRefusedSubmit}
         hide={(item) => item.kind === 'owner.answer'}
         emptyMessage={hosted ? 'The analyst is reading the code.' : 'Nothing written here yet.'}
         above={above}
         renderItem={(item) => {
+          if (isRefusedSubmit(item)) return <RefusedSubmit item={item} />;
           if (item.kind !== 'questions') return;
           const batch = batches.find((b) => b.questions[0]?.callId === item.refId);
           return batch === undefined ? null : questionSet(batch);

@@ -381,11 +381,8 @@ A step runs one of three ways. The words are the same in code, tickets, UI and d
   On a rig the headless default is the Claude ⇄ GPT pair — Claude Code on Opus 5.5 and Codex on
   GPT-6.3 Astra at medium, each the other's subscription fallback (`subscription-chain-policy.ts`);
   the fast steps (`FAST_STEPS`: the triages, `ask`, `ask_judge`) run GPT-6.3 Astra at low. The
-  claim verifier is the `claim_verifier` assignment, seeded on the medium agent. The writer of
-  what the owner approves at intake is the `intake_needs` assignment, seeded on the Claude ⇄ GPT
-  pair. A
-  headless run never parks inside its
-  attempt; an activity listed in `workflow.askPerson.activities` may ask the person
+  claim verifier is the `claim_verifier` assignment, seeded on the medium agent. The intake analyst
+  writes the requirements the owner approves. A headless run never parks inside its attempt; an activity listed in `workflow.askPerson.activities` may ask the person
   (`ask_person`, judged by the `ask_judge` assignment): its attempt ends on the ask, the step
   waits in the workflow on an `ask` ticket, and the answer resumes the session. Where `ROGO_SEED_SUBSCRIPTION_ASSIGNMENTS` is
   on, both designs (`solution_architect`, `detailed_design`) run as a headless **panel** —

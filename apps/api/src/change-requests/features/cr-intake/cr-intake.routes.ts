@@ -46,7 +46,7 @@ import { getIntakeService } from '../../core/cr-intake/IntakeService.js';
 import { answerOf, intakeOfCustomer } from '../../core/cr-intake/intake-actions.js';
 import { getIntakeStore } from '../../core/cr-intake/ports/IntakeStore.port.js';
 import { intakeRunOf } from '../../core/cr-intake/run-state.js';
-import { intakeTrials } from '../../core/cr-intake/trials.js';
+import { intakeProgress } from '../../core/cr-intake/trials.js';
 import type { Intake } from '../../core/cr-intake/types.js';
 import {
   serialiseComment,
@@ -77,15 +77,16 @@ const intakeOf = intakeOfCustomer;
 // answers, the decisions, the comments and the change requests approving created.
 async function detailOf(intake: Intake) {
   const store = getIntakeStore();
-  const [proposal, questions, decisions, comments, created, run, tried] = await Promise.all([
-    store.latestProposal(intake.id),
-    store.questions(intake.id),
-    store.decisions(intake.id),
-    store.comments(intake.id),
-    store.changeRequests(intake.id),
-    intakeRunOf(intake),
-    intakeTrials(intake.id),
-  ]);
+  const [proposal, questions, decisions, comments, created, run, { tried, refusedSubmits }] =
+    await Promise.all([
+      store.latestProposal(intake.id),
+      store.questions(intake.id),
+      store.decisions(intake.id),
+      store.comments(intake.id),
+      store.changeRequests(intake.id),
+      intakeRunOf(intake),
+      intakeProgress(intake.id),
+    ]);
   return {
     intake: { ...serialiseIntake(intake), run },
     proposal: proposal === null ? null : serialiseProposal(proposal),
@@ -93,6 +94,7 @@ async function detailOf(intake: Intake) {
     decisions: decisions.map((row) => serialiseDecision(row)),
     comments: comments.map((row) => serialiseComment(row)),
     changeRequests: created.map((row) => serialiseCreated(row)),
+    refusedSubmits,
     ...(tried.length > 0 && { tried }),
   };
 }

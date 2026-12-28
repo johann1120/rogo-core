@@ -241,7 +241,6 @@ export function globalDefaultPolicy(
     if (askModel?.trim() === 'agent/ask' && activityType === 'ask')
       return CATALOG_AGENT_IDS.gptChain;
     if (activityType === 'claim_verifier') return CATALOG_AGENT_IDS.gptChain;
-    if (activityType === 'intake_needs') return CATALOG_AGENT_IDS.claudeChain;
     if (!realRig) return CATALOG_AGENT_IDS.nullAgent;
     // Someone tries the deployed preview and says whether it works. A model
     // cannot, and the one that pretended to approved CR-8 in three minutes.

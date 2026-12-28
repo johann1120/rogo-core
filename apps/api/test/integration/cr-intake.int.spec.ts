@@ -235,6 +235,13 @@ describe('/api/cr-intake', () => {
       );
       expect(view.proposal).toMatchObject({ version: 1, submitted: true });
       expect(view.proposal?.proposal.changeRequests).toHaveLength(1);
+      expect(view.proposal?.proposal.needs).toEqual(
+        view.proposal?.proposal.changeRequests[0]?.requirements,
+      );
+      expect(view.proposal?.proposal.needs).toMatchObject([
+        { id: 'R1', derivedFrom: 'DW1' },
+        { id: 'R2', derivedFrom: 'DW2' },
+      ]);
       expect(view.proposal?.proposal.changeRequests[0]).toMatchObject({
         key: 'C1',
         repositoryId,
@@ -713,6 +720,105 @@ describe('/api/cr-intake', () => {
       // `sessions.maxTurns`' default, never the agent row's 100 (agent-run-caps-as-settings 2.4).
       expect(open.params.maxTurns).toBe(1000);
       expect((await detail(id)).intake).toMatchObject({ mode: 'auto_session', sessionKey: key });
+    });
+
+    it('requires another submit for a legacy version missing its needs', async () => {
+      const item = await createWorkItem();
+      const { id } = await hosted(item.id);
+      const work = await getWorkItemReader().get(customerId, item.id, EVERYONE);
+      if (!work) throw new Error('Missing work item');
+      await h.intake.store.addProposal(id, {
+        proposal: nullProposal('one_cr', work),
+        changed: [],
+        submitted: true,
+        verdict: 'proceed',
+      });
+      const approval = await post(id, 'approve', { version: 1 });
+      expect(approval.status).toBe(409);
+      expect(JSON.stringify(approval.body)).toContain('NOT_SUBMITTED');
+      const view = await detail(id);
+      expect(view.changeRequests).toHaveLength(0);
+      expect(view.intake.status).toBe('drafting');
+    });
+
+    it('approves a large proposal on its first submit without another model call', async () => {
+      const lines = Array.from(
+        { length: 27 },
+        (_, index) => `Funnel ${String(index + 1)} opens independently in the Simulator.`,
+      );
+      const item = await createWorkItem({
+        title: 'Open each funnel separately',
+        description: 'Every funnel can be opened in the Simulator on its own screen.',
+        acceptanceCriteria: lines.join('\n'),
+      });
+      const { id, key } = await hosted(item.id);
+      const work = await getWorkItemReader().get(customerId, item.id, EVERYONE);
+      if (!work) throw new Error('Missing work item');
+      const proposal = nullProposal('one_cr', work);
+      const [cr] = proposal.changeRequests;
+      if (!cr) throw new Error('Missing change request');
+      expect(cr.requirements).toHaveLength(27);
+      cr.scope.in = lines;
+      for (const requirement of cr.requirements) {
+        requirement.statement =
+          requirement.id === 'R1'
+            ? ['Every funnel can be opened in the Simulator on its own screen.']
+            : Array.from(
+                { length: 12 },
+                (_, index) =>
+                  `At step ${String(index + 1)} the owner must see the current funnel and must be able to return to its own screen; the Simulator retains the selections when the owner switches to another funnel and returns.`,
+              );
+        requirement.acceptanceCriteria = Array.from({ length: 8 }, (_, index) => ({
+          id: `${requirement.id}-AC${String(index + 1)}`,
+          shape: 'example',
+          criterion: `On screen ${String(index + 1)} the selected funnel is visible.`,
+        }));
+      }
+      const run = vi.spyOn(getFeatureHeadlessRuns(), 'open');
+      await h.intake.sessions.call(key, 'submit_proposal', { ...proposal });
+      expect(run).not.toHaveBeenCalled();
+      expect(h.model.requests).toHaveLength(0);
+      expect(h.textCompletion.calls).toHaveLength(0);
+      const view = await detail(id);
+      expect(view).toMatchObject({ refusedSubmits: 0, proposal: { version: 1, submitted: true } });
+      expect(view.proposal?.proposal.needs).toEqual(cr.requirements);
+      const approval = await post(id, 'approve', { version: 1 });
+      expect(approval.status, JSON.stringify(approval.body)).toBe(200);
+      expect(approval.body.data).toEqual([
+        { key: 'C1', changeRequestId: expect.any(String), started: true },
+      ]);
+    });
+
+    it('stores one accepted version with the analyst’s ids and links after a refusal', async () => {
+      const item = await createWorkItem();
+      const { id, key } = await hosted(item.id);
+      const work = await getWorkItemReader().get(customerId, item.id, EVERYONE);
+      if (!work) throw new Error('Missing work item');
+      const proposal = nullProposal('one_cr', work);
+      const first = proposal.changeRequests[0]?.requirements[0];
+      if (!first) throw new Error('Missing requirement');
+      first.rationale = 'Implementation notes';
+      first.derivedFrom = 'DW1 from code';
+      await expect(
+        h.intake.sessions.call(key, 'submit_proposal', { ...proposal, changeRequests: [] }),
+      ).rejects.toThrow();
+      expect(await detail(id)).toMatchObject({ refusedSubmits: 1 });
+      await h.intake.sessions.call(key, 'submit_proposal', { ...proposal });
+      const view = await detail(id);
+      expect(view).toMatchObject({
+        refusedSubmits: 0,
+        proposal: {
+          version: 1,
+          submitted: true,
+          proposal: {
+            needs: [
+              { id: 'R1', derivedFrom: 'DW1', acceptanceCriteria: [{ id: 'R1-AC1' }] },
+              { id: 'R2', derivedFrom: 'DW2' },
+            ],
+          },
+        },
+      });
+      expect(view.proposal?.proposal.needs?.[0]).not.toHaveProperty('rationale');
     });
 
     it('caps the session at sessions.maxTurns set for the repository its agent was chosen for', async () => {

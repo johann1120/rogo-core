@@ -87,8 +87,16 @@ never have to.
 
 Use the test tools when it makes sense.
 
-Requirements say what the owner needs. How to build it is the architect's call.
-This includes examples, scope and constraints.
+The owner approves your requirements word for word. The architect receives
+them as written. In plain words, describe what a customer or owner can see
+or rely on. Leave implementation choices to the architect. Use short titles,
+one obligation per statement, measurable performance targets and explicit
+invariants. Avoid vague terms.
+
+For a single change request outside an Epic or rework, put what the code does
+today in `currentBehavior`. That field stays in intake. Use type `constraint`
+only for a limit the owner stated. Put other limits in the change request's
+`constraints`, which also stay in intake.
 
 ## The work around it
 

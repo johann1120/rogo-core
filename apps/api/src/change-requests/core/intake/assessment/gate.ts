@@ -182,33 +182,45 @@ const ridStableRule: GateRule = {
 const INVARIANT_PHRASING =
   /\b(?:never|always|must|only|cannot|at most|at least|no more than|no longer than|within|every|all|none)\b/i;
 
+type Requirement = SubmitAssessmentInput['requirements'][number];
+
+export function criterionIdFinding(requirement: Requirement): GateFinding | null {
+  const prefix = `${requirement.id}-AC`;
+  const bad = requirement.acceptanceCriteria
+    .map((c) => c.id)
+    .filter((id) => !id.startsWith(prefix));
+  if (bad.length > 0) return { rule: 'ac_prefix', requirementId: requirement.id, bad };
+
+  // Dense: AC numbers must be exactly 1..n, in order.
+  const numbers = requirement.acceptanceCriteria.map((c) => Number(c.id.slice(prefix.length)));
+  const dense = numbers.every((n, index) => n === index + 1);
+  if (!dense) {
+    return {
+      rule: 'ac_sparse',
+      requirementId: requirement.id,
+      ids: requirement.acceptanceCriteria.map((c) => c.id),
+    };
+  }
+
+  return null;
+}
+
+function invariantFinding(requirement: Requirement): GateFinding | null {
+  const nonInvariant = requirement.acceptanceCriteria
+    .filter((c) => c.shape === 'invariant' && !INVARIANT_PHRASING.test(c.criterion))
+    .map((c) => c.id);
+  if (nonInvariant.length > 0) {
+    return { rule: 'ac_invariant_phrasing', requirementId: requirement.id, ids: nonInvariant };
+  }
+  return null;
+}
+
 const acRule: GateRule = {
   name: 'acceptance-criteria',
   check: ({ payload }) => {
     for (const requirement of payload.requirements) {
-      const prefix = `${requirement.id}-AC`;
-      const bad = requirement.acceptanceCriteria
-        .map((c) => c.id)
-        .filter((id) => !id.startsWith(prefix));
-      if (bad.length > 0) return { rule: 'ac_prefix', requirementId: requirement.id, bad };
-
-      // Dense: AC numbers must be exactly 1..n, in order.
-      const numbers = requirement.acceptanceCriteria.map((c) => Number(c.id.slice(prefix.length)));
-      const dense = numbers.every((n, index) => n === index + 1);
-      if (!dense) {
-        return {
-          rule: 'ac_sparse',
-          requirementId: requirement.id,
-          ids: requirement.acceptanceCriteria.map((c) => c.id),
-        };
-      }
-
-      const nonInvariant = requirement.acceptanceCriteria
-        .filter((c) => c.shape === 'invariant' && !INVARIANT_PHRASING.test(c.criterion))
-        .map((c) => c.id);
-      if (nonInvariant.length > 0) {
-        return { rule: 'ac_invariant_phrasing', requirementId: requirement.id, ids: nonInvariant };
-      }
+      const finding = criterionIdFinding(requirement) ?? invariantFinding(requirement);
+      if (finding) return finding;
     }
     return null;
   },

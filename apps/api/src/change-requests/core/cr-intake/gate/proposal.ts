@@ -31,7 +31,7 @@ function isAre(count: number): string {
 // A "Done when" line named in a text: DW1, DW12.
 const DONE_WHEN_ID = /\bDW[1-9]\d*\b/g;
 
-function doneWhenIdsIn(text: string | undefined): string[] {
+export function doneWhenIdsIn(text: string | undefined): string[] {
   return text === undefined ? [] : [...text.matchAll(DONE_WHEN_ID)].map((match) => match[0]);
 }
 

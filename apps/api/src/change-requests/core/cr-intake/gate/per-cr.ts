@@ -2,9 +2,7 @@
 // (_plans/initiatives-and-epics/detailed-design-stage2.md, chunk 4e, "The
 // gate" → "Per proposed CR"). They are today's intake rules, reused from
 // `core/intake/assessment/gate.ts` and run on each change request against its
-// own repository: its code map's areas, its pinned checkout's files. A
-// proposed change request is exactly what a CR receives, so the rules that
-// judged one assessment judge it unchanged.
+// own repository: its code map's areas, its pinned checkout's files.
 //
 // Not reused here: `decisions-superset` and `asked-accounted` read the
 // session, which one conversation shares across every change request (they
@@ -24,8 +22,8 @@ import type {
   GateContext as AssessmentGateContext,
   GateRule as AssessmentRule,
 } from '../../intake/assessment/gate.js';
-import { GATE_RULES, renderGateFinding } from '../../intake/assessment/gate.js';
-import { lintRequirements } from '../../intake/assessment/lint.js';
+import { criterionIdFinding, GATE_RULES, renderGateFinding } from '../../intake/assessment/gate.js';
+
 import { AssessmentSessionState } from '../../intake/assessment/state.js';
 
 import type { GateFinding, GateRule, IntakeGateContext } from './rules.js';
@@ -34,10 +32,6 @@ import type { GateFinding, GateRule, IntakeGateContext } from './rules.js';
 // (a duplicate needs every requirement in view), and the citations (the rule
 // already reports every missing one).
 const WHOLE = ['areas', 'rid-form', 'citations'] as const;
-// Judged one requirement at a time, because the rule stops at the first
-// requirement it finds fault with.
-const PER_REQUIREMENT = ['acceptance-criteria'] as const;
-
 function assessmentRule(name: string): AssessmentRule {
   const found = GATE_RULES.find((rule) => rule.name === name);
   // A renamed rule in today's gate must fail here loudly, not skip silently.
@@ -72,7 +66,7 @@ function withoutResubmit(message: string): string {
 }
 
 function toFinding(where: string, finding: AssessmentFinding): GateFinding {
-  const rule = finding.rule === 'lint' ? `lint_${finding.finding.code}` : finding.rule;
+  const rule = finding.rule;
   return { where, rule, message: withoutResubmit(renderGateFinding(finding)) };
 }
 
@@ -81,47 +75,21 @@ function findingsOf(
   cr: ProposedChangeRequest,
   ctx: IntakeGateContext,
 ): GateFinding[] {
-  const contextFor = (requirements: AssessmentRequirement[]): AssessmentGateContext => ({
-    payload: assessmentView(proposal, cr, requirements),
+  const whole: AssessmentGateContext = {
+    payload: assessmentView(proposal, cr, cr.requirements),
     // A fresh state: nothing recorded, no earlier submit, so the rules that
     // read it pass and the ones reused here judge the payload alone.
     state: new AssessmentSessionState(),
     knownAreaIds: ctx.knownAreaIds.get(cr.repositoryId),
     listing: ctx.listings.get(cr.repositoryId),
-  });
-  const whole = contextFor(cr.requirements);
+  };
   const found: (AssessmentFinding | null)[] = [
     ...WHOLE.map((name) => assessmentRule(name).check(whole)),
-    ...cr.requirements.flatMap((requirement) =>
-      PER_REQUIREMENT.map((name) => assessmentRule(name).check(contextFor([requirement]))),
-    ),
-    // Today's lint rule reports its first finding; its lint returns them all.
-    ...lintRequirements(cr.requirements).map((finding) => ({ rule: 'lint' as const, finding })),
+    ...cr.requirements.map((requirement) => criterionIdFinding(requirement)),
   ];
   return found
     .filter((finding): finding is AssessmentFinding => finding !== null)
     .map((finding) => toFinding(cr.key, finding));
-}
-
-export function needsFindings(
-  proposal: Proposal,
-  cr: ProposedChangeRequest,
-  needs: AssessmentRequirement[],
-): string[] {
-  const contextFor = (requirements: AssessmentRequirement[]): AssessmentGateContext => ({
-    payload: assessmentView(proposal, cr, requirements),
-    state: new AssessmentSessionState(),
-  });
-  const found: (AssessmentFinding | null)[] = [
-    assessmentRule('rid-form').check(contextFor(needs)),
-    ...needs.flatMap((need) =>
-      PER_REQUIREMENT.map((name) => assessmentRule(name).check(contextFor([need]))),
-    ),
-    ...lintRequirements(needs).map((finding) => ({ rule: 'lint' as const, finding })),
-  ];
-  return found
-    .filter((finding): finding is AssessmentFinding => finding !== null)
-    .map((finding) => toFinding(cr.key, finding).message);
 }
 
 export const perChangeRequestRules: GateRule = (proposal, ctx) =>

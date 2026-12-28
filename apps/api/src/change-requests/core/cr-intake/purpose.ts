@@ -33,6 +33,7 @@ import {
   type ConversationView,
 } from '../../../agent-execution/core/ports/Conversations.port.js';
 import type { SessionHost } from '../../../agent-execution/core/ports/SessionHost.port.js';
+import { getSubjectCustomers } from '../../../platform/core/ports/SubjectCustomers.port.js';
 
 import { IntakeRefusedError } from './errors.js';
 import type { IntakeAccepted, IntakeContext, IntakeService } from './IntakeService.js';
@@ -130,7 +131,10 @@ export function buildIntakePurpose(
       };
     },
 
-    access: CR_INTAKE_ACCESS,
+    access: {
+      ...CR_INTAKE_ACCESS,
+      placeOf: (conv) => getSubjectCustomers().placeOf('intakeId', conv.id),
+    },
 
     toolsets: () => CR_INTAKE_TOOLSETS,
 

@@ -149,6 +149,7 @@ export interface IntakeDetail {
   comments: IntakeCommentView[];
   changeRequests: CreatedChangeRequestView[];
   tried?: Experiment[];
+  refusedSubmits?: number;
 }
 
 export interface ApprovedChangeRequest {

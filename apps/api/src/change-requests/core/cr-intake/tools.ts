@@ -22,6 +22,7 @@ import {
   proposalSchema,
   type RecordDecisionInput,
   recordDecisionSchema,
+  type SubmitRejection,
 } from '@rogo/api-schemas';
 import { collapseWhitespace, truncate } from '@rogo/api-schemas/primitives';
 import type { ZodType } from 'zod';
@@ -31,6 +32,7 @@ import type {
   SessionToolDefinition,
 } from '../../../agent-execution/core/ports/session-tools.js';
 import { buildSubmitTool } from '../structured-contract/build-config.js';
+import { acceptedSubmitCount } from '../structured-contract/gate-defect.js';
 import type { ContractSessionConfig, FeatureToolsInput } from '../structured-contract/index.js';
 import { DraftState } from '../structured-contract/index.js';
 import { withNeeds } from './needs.js';
@@ -78,6 +80,19 @@ export class IntakeDraftState extends DraftState<Proposal> {
 
   constructor() {
     super(CR_INTAKE_CONTRACT_ID);
+  }
+
+  override recordRejection(rejection: SubmitRejection): void {
+    super.recordRejection({
+      ...rejection,
+      acceptedSubmitsBefore: acceptedSubmitCount(this, SUBMIT_PROPOSAL),
+    });
+  }
+
+  refusedSubmits(): number {
+    const accepted = acceptedSubmitCount(this, SUBMIT_PROPOSAL);
+    return this.rejections().filter((entry) => (entry.acceptedSubmitsBefore ?? 0) === accepted)
+      .length;
   }
 }
 
@@ -423,7 +438,9 @@ function submitProposalTool(
       const result = await base.handler(raw, ctx);
       const accepted = state.submitted();
       if (accepted === undefined) return result;
-      const proposal = await withNeeds(intakeId, accepted, { canned: false });
+      const intake = await store().get(intakeId);
+      if (intake === null) throw new Error(`intake ${intakeId} not found`);
+      const proposal = withNeeds(intake, accepted);
       const previous = await store().latestProposal(intakeId);
       const changed = changedParts(previous?.proposal, proposal);
       const consumedRevision = consumedRevisionOf(input);

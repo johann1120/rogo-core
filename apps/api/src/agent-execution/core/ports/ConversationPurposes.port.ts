@@ -67,7 +67,8 @@ export interface PurposeAccess {
   readonly others: Refusal | null;
   // What an `opener` rule answers anyone else (target chat: NOT_OPENER); FORBIDDEN by default.
   readonly notOpener?: Refusal;
-  // The customer of a conversation whose view carries none (a ticket's step: its CR's).
+  // Where a conversation is, when its view's customer does not say it (a ticket's step: its CR's;
+  // an intake: its work item's).
   placeOf?(conv: ConversationView): Promise<Place | null>;
 }
 

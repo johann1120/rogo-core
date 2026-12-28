@@ -53,6 +53,56 @@ function Facts({ items }: { readonly items: readonly string[] | undefined }) {
 
 type DraftRequirement = NonNullable<DraftCr['requirements']>[number];
 
+function sameRequirement(item: DraftRequirement, need: DraftRequirement) {
+  return (
+    item.id === need.id &&
+    item.title === need.title &&
+    item.type === need.type &&
+    item.nfrCategory === need.nfrCategory &&
+    item.statement.length === need.statement.length &&
+    item.statement.every((line, index) => line === need.statement.at(index)) &&
+    item.acceptanceCriteria.length === need.acceptanceCriteria.length &&
+    item.acceptanceCriteria.every(({ id, criterion, shape }, index) => {
+      const other = need.acceptanceCriteria.at(index);
+      return id === other?.id && criterion === other.criterion && shape === other.shape;
+    })
+  );
+}
+
+function requirementNotes({
+  items,
+  needs,
+}: {
+  readonly items: readonly DraftRequirement[];
+  readonly needs: ProposalDraft['needs'];
+}) {
+  return items
+    .map((item) => {
+      const match = needs?.find((need) => sameRequirement(item, need));
+      const source = match && item.derivedFrom !== match.derivedFrom ? item.derivedFrom : undefined;
+      const { currentBehavior, proposedBehavior, rationale } = item;
+      if (match && !source && !currentBehavior && !proposedBehavior && !rationale) return null;
+      return (
+        <div key={item.id} className="flex flex-col gap-1 text-sm">
+          {match ? <b>{item.id}</b> : <Requirements items={[item]} />}
+          {source && <p>From {source}</p>}
+          {currentBehavior && (
+            <p>
+              Today · {currentBehavior.description} <code>{currentBehavior.citation}</code>
+            </p>
+          )}
+          {proposedBehavior && (
+            <p>
+              Proposed · {proposedBehavior.description} <code>{proposedBehavior.citation}</code>
+            </p>
+          )}
+          {rationale && <p>{rationale}</p>}
+        </div>
+      );
+    })
+    .filter((row) => row !== null);
+}
+
 export function Requirements({ items }: { readonly items: readonly DraftRequirement[] }) {
   return (
     <ul className="flex flex-col gap-3 text-sm">
@@ -87,18 +137,18 @@ export function ProposedChangeRequestDetails({
   cr,
   part,
   areaLabel,
+  needs,
 }: {
+  readonly needs?: ProposalDraft['needs'];
   readonly cr: DraftCr;
   readonly part: (anchor: string, title: string, body: ReactNode) => ReactNode;
   readonly areaLabel: AreaLabelOf;
 }) {
+  const notes = requirementNotes({ items: cr.requirements ?? [], needs });
   return (
     <>
-      {part(
-        `${cr.key}.requirements`,
-        'Requirements',
-        <Requirements items={cr.requirements ?? []} />,
-      )}
+      {(needs === undefined || notes.length > 0) &&
+        part(`${cr.key}.requirements`, 'Requirements', notes)}
       {part(
         `${cr.key}.scope`,
         'Scope',

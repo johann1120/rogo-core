@@ -130,6 +130,36 @@ function decision(id: string, source: 'code' | 'owner'): ProposalViewProps['deci
 }
 
 describe('what the owner approves', () => {
+  it('leaves out the notes heading when there is nothing else to say about the requirements', () => {
+    const change = cr('C1');
+    const shown = version([change], { submitted: true });
+    renderView({
+      version: { ...shown, proposal: { ...shown.proposal, needs: change.requirements } },
+    });
+    expect(
+      screen.queryByRole('region', { name: "Intake's Requirements", hidden: true }),
+    ).toBeNull();
+    expect(screen.getAllByText('It works')).toHaveLength(1);
+  });
+
+  it('shows matching text once and keeps the code notes', () => {
+    const change = cr('C1');
+    const requirement = the(change.requirements[0]);
+    const need = { ...requirement };
+    requirement.currentBehavior = { description: 'Shows no invoice', citation: 'invoice.ts' };
+    requirement.proposedBehavior = { description: 'Show the invoice', citation: 'view.ts' };
+    requirement.rationale = 'Restore visibility';
+    requirement.derivedFrom = 'DW1 via invoice.ts';
+    const shown = version([change], { submitted: true });
+    renderView({ version: { ...shown, proposal: { ...shown.proposal, needs: [need] } } });
+    expect(screen.getAllByText('It works')).toHaveLength(1);
+    expect(screen.getAllByText(/It does work/)).toHaveLength(1);
+    const notes = within(the(screen.getByText("Intake's notes").closest('details')));
+    expect(notes.getByText('invoice.ts')).toBeTruthy();
+    expect(notes.getByText('view.ts')).toBeTruthy();
+    expect(notes.getByText('Restore visibility')).toBeTruthy();
+  });
+
   it('shows what the owner needs and folds what intake noted for itself', () => {
     const shown = version([cr('C1')], { submitted: true });
     renderView({
@@ -152,7 +182,7 @@ describe('what the owner approves', () => {
       },
       decisions: [decision('D1', 'code'), decision('D2', 'owner')],
     });
-    const notes = screen.getByText("Intake's notes — not passed on").closest('details');
+    const notes = screen.getByText("Intake's notes").closest('details');
     expect(notes?.open).toBe(false);
     expect(notes?.contains(screen.getByText('Reopen a request'))).toBe(false);
     expect(notes?.contains(screen.getByText('It works'))).toBe(true);
@@ -207,7 +237,7 @@ describe('what intake tried', () => {
       version: { ...shown, proposal: { ...shown.proposal, needs: [NEED] } },
       tried: TRIED,
     });
-    const notes = screen.getByText("Intake's notes — not passed on").closest('details');
+    const notes = screen.getByText("Intake's notes").closest('details');
     const trials = list();
     expect(trials).not.toBeNull();
     expect(notes?.contains(trials)).toBe(true);
@@ -221,7 +251,7 @@ describe('what intake tried', () => {
 
   it('without needs, where that fold does not exist: a fold of its own', () => {
     renderView({ version: version([cr('C1')], { submitted: true }), tried: TRIED });
-    expect(screen.queryByText("Intake's notes — not passed on")).toBeNull();
+    expect(screen.queryByText("Intake's notes")).toBeNull();
     const fold = screen.getByText('Everything this intake tried (2)').closest('details');
     expect(fold?.open).toBe(false);
     expect(fold?.contains(list())).toBe(true);

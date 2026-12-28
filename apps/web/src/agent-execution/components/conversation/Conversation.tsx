@@ -36,7 +36,7 @@
 // The detail level is the base's (2.2): the person's one choice (`useDetailLevel`, Focus / Normal /
 // Verbose), its control in the status line, the filter and the rows' length. A purpose says only
 // how it treats tool calls (2.3): `tools: 'level'` (the default) follows the level; `'hidden'`
-// hides every tool call and leaves the control out — Verbose only opens tool calls, so it would
+// hides tool calls except those selected by showTool and leaves the control out — Verbose only opens tool calls, so it would
 // change nothing. `hide` leaves out a purpose's own rows (intake's answers, shown in their batch),
 // never a tool call.
 //
@@ -55,7 +55,12 @@ import { ApprovalCard } from '../agent-session/ApprovalCard';
 import { Composer, type ComposerAttachments } from '../agent-session/Composer';
 import { DetailLevelControl } from '../agent-session/chrome';
 import { type PopOut, usePopOut, usePopOutWindow } from '../agent-session/popout';
-import type { DetailLevel, QuestionsItem, TimelineItem } from '../agent-session/projection';
+import type {
+  DetailLevel,
+  QuestionsItem,
+  TimelineItem,
+  ToolCallItem,
+} from '../agent-session/projection';
 import { batchIsOpen, filterForLevel } from '../agent-session/projection';
 import { AgentMessage, OwnerMessage } from '../agent-session/rows';
 import { type PlacedRow, Thread, type WaitingRow } from '../agent-session/Thread';
@@ -76,8 +81,9 @@ export interface ConversationProps {
   readonly draftKey: string;
   readonly emptyMessage?: string;
   // How the chat treats tool calls: `level` (the default) follows the person's detail level;
-  // `hidden` shows none, and no level control.
+  // `hidden` shows only showTool matches, and no level control.
   readonly tools?: ConversationTools;
+  readonly showTool?: (item: ToolCallItem) => boolean;
   // The purpose's own rows the thread leaves out (intake's answers); never a tool call.
   readonly hide?: (item: TimelineItem) => boolean;
   // A purpose's own row for an item; undefined keeps the base's.
@@ -96,7 +102,7 @@ export interface ConversationProps {
   // Nothing here is for this person to write (03: a peek on a step that ended): questions and
   // permission asks read-only, no composer.
   readonly readOnly?: boolean;
-  // Replaces the composer; null shows none, undefined keeps the base's.
+  // Replaces the composer; null shows only showTool matches, undefined keeps the base's.
   readonly composer?: ReactNode;
   // What sends a message; the base's `send` otherwise. False keeps the draft.
   readonly onSend?: (text: string, priority?: 'now' | 'next') => boolean;
@@ -195,9 +201,12 @@ function shownItems(
   tools: ConversationTools,
   level: DetailLevel,
   hide: ((item: TimelineItem) => boolean) | undefined,
+  showTool: ((item: ToolCallItem) => boolean) | undefined,
 ): readonly TimelineItem[] {
   const byTools =
-    tools === 'hidden' ? all.filter((item) => item.kind !== 'tool') : filterForLevel(all, level);
+    tools === 'hidden'
+      ? all.filter((item) => item.kind !== 'tool' || showTool?.(item) === true)
+      : filterForLevel(all, level);
   if (hide === undefined) return withoutFoldedAnswers(byTools);
   return withoutFoldedAnswers(byTools.filter((item) => item.kind === 'tool' || !hide(item)));
 }
@@ -301,6 +310,7 @@ export function Conversation({
   draftKey,
   emptyMessage,
   tools = 'level',
+  showTool,
   hide,
   renderItem,
   placed,
@@ -325,8 +335,8 @@ export function Conversation({
   const [level, setLevel] = useDetailLevel();
   const { popOut, offered, out } = useBasePopOut(placement, conversation.id);
   const items = useMemo(
-    () => shownItems(projection.items, tools, level, hide),
-    [projection.items, tools, level, hide],
+    () => shownItems(projection.items, tools, level, hide, showTool),
+    [projection.items, tools, level, hide, showTool],
   );
   const answered = useMemo(() => batchAnswers(projection.items), [projection.items]);
   const asking = projection.items.some((item) => item.kind === 'questions' && batchIsOpen(item));

@@ -478,3 +478,85 @@ describe('IntakeConversation docked and in its window (conversation-windows 3.4)
     expect(screen.getByTestId('composer')).toBeTruthy();
   });
 });
+
+function submit(refId: string, outcome?: 'ok' | 'error', summary?: string): SessionEvent[] {
+  return [
+    ev({
+      kind: 'tool.started',
+      actor: 'agent',
+      refId,
+      toolName: 'mcp__rogo_cr_intake__submit_proposal',
+      category: 'exec',
+      label: 'submit_proposal',
+    }),
+    ...(outcome === undefined
+      ? []
+      : [ev({ kind: 'tool.ended', actor: 'agent', refId, outcome, summary })]),
+  ];
+}
+
+const thinking = () => ev({ kind: 'session.status', actor: 'system', status: 'thinking' });
+
+describe('IntakeConversation when a submit is refused', () => {
+  it('counts earlier refusals outside the event window and explains an empty result', () => {
+    renderPane(
+      { ...detailOf({ status: 'drafting' }), refusedSubmits: 4 },
+      conversationOf([...submit('s4', 'error', ' '), thinking()]),
+    );
+    expect(label()).toBe('Submit refused 4 times, the analyst is fixing it');
+    expect(screen.getByText('No reason was given')).toBeTruthy();
+  });
+
+  it('shows stored refusals during a live headless run', () => {
+    renderPane(
+      {
+        ...detailOf({
+          mode: 'headless',
+          status: 'drafting',
+          run: { live: true, state: 'running', lastOutcome: 'none', lastFailure: null },
+        }),
+        refusedSubmits: 3,
+      },
+      conversationOf([]),
+    );
+    expect(label()).toBe('Submit refused 3 times, the analyst is fixing it');
+  });
+
+  it('shows each refusal with its reason, and the line counts them', () => {
+    const events = [
+      ...submit('s1', 'error', 'A cited path does not exist.'),
+      ...submit('s2', 'error', 'What the owner needs could not be written.'),
+      thinking(),
+    ];
+    renderPane(detailOf({ status: 'drafting' }), conversationOf(events));
+    const rows = screen.getAllByTestId('refused-submit');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.textContent).toContain('A cited path does not exist.');
+    expect(rows[1]?.textContent).toContain('What the owner needs could not be written.');
+    expect(label()).toBe('Submit refused 2 times, the analyst is fixing it');
+    cleanup();
+
+    const slow = liveStateOf(projectSession(events), 'slow', true);
+    renderPane(detailOf({ status: 'drafting' }), conversationOf(events, { liveState: slow }));
+    expect(label()).toBe('Submit refused 2 times, the analyst is fixing it');
+    cleanup();
+
+    renderPane(detailOf({ status: 'drafting' }), conversationOf([...events, ...submit('s3')]));
+    expect(label()).toBe('Submitting the proposal again, refused 2 times so far');
+  });
+
+  it('counts from the last accepted submit, and a session that stopped responding still says so', () => {
+    const events = [
+      ...submit('s1', 'error', 'No.'),
+      ...submit('s2', 'ok', 'submitted'),
+      thinking(),
+    ];
+    renderPane(detailOf({ status: 'drafting' }), conversationOf(events));
+    expect(screen.getAllByTestId('refused-submit')).toHaveLength(1);
+    expect(label()).toBe('Thinking');
+    const stalled = liveStateOf(projectSession(events), 'stalled', true);
+    expect(activityOf(detailOf({}), stalled, true, 'Submit refused 1 time').label).toBe(
+      'Not responding',
+    );
+  });
+});

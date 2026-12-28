@@ -96,10 +96,9 @@ export const acceptanceCriterionSchema = z.object({
     .describe(
       'example: one concrete case with its expected result — given this input, this ' +
         'happens. Write the values, not the category of values.\n' +
-        'invariant: something that holds for every case. The submit gate checks the ' +
-        'phrasing: an invariant has to be worded as one (never, always, must, only, ' +
+        'invariant: something that holds for every case. Word it as a rule (never, always, must, only, ' +
         'cannot, at most, at least, within, every, all, none). A sentence about one ' +
-        'case labelled invariant is rejected — label it example instead.',
+        'case belongs under example.',
     ),
 });
 export type AcceptanceCriterion = z.infer<typeof acceptanceCriterionSchema>;
@@ -141,6 +140,7 @@ export const assessmentRequirementSchema = z
     // Rewritten, well-formed (ISO 29148: unambiguous, verifiable), one
     // obligation per entry — singular applies per entry; the lint enforces it.
     statement: facts({
+      max: 50,
       describe:
         'The requirement, one obligation per entry — each a well-formed, verifiable ' +
         'sentence (unambiguous, singular). One entry when the requirement is one ' +

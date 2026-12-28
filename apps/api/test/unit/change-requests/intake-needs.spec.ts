@@ -1,51 +1,29 @@
 import {
   type AssessmentRequirement,
   assessmentRequirementSchema,
+  mustBeSubmittedAgain,
   needsAreDue,
   type Proposal,
   submitAssessmentSchema,
 } from '@rogo/api-schemas';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { renderBrief } from '../../../src/change-requests/core/cr-intake/brief.js';
-import {
-  NeedsNotWrittenError,
-  needsPrompt,
-  type OwnerWords,
-  ownerDecisions,
-  withNeeds,
-  writeNeeds,
-} from '../../../src/change-requests/core/cr-intake/needs.js';
+import { ownerDecisions, withNeeds } from '../../../src/change-requests/core/cr-intake/needs.js';
 import { nullProposal } from '../../../src/change-requests/core/cr-intake/null-proposals.js';
-import {
-  type IIntakeStore,
-  registerIntakeStore,
-  resetIntakeStore,
-} from '../../../src/change-requests/core/cr-intake/ports/IntakeStore.port.js';
 import {
   advertisedProposalDraftSchema,
   advertisedProposalSchema,
 } from '../../../src/change-requests/core/cr-intake/server-filled.js';
 import { toIntakeResult } from '../../../src/change-requests/core/cr-intake/to-intake-result.js';
-import type { Intake, IntakeQuestion } from '../../../src/change-requests/core/cr-intake/types.js';
+import type { IntakeQuestion } from '../../../src/change-requests/core/cr-intake/types.js';
 import { renderAssessmentDocs } from '../../../src/change-requests/core/intake/assessment/renderers.js';
-import { FakeNeedsWriter } from '../../../src/change-requests/core/ports/__fakes__/FakeNeedsWriter.js';
-import {
-  registerNeedsWriter,
-  resetNeedsWriter,
-} from '../../../src/change-requests/core/ports/NeedsWriter.port.js';
 import {
   TRIAGE_CODE_READ,
   TRIAGE_LIKELY_CODE,
   TRIAGE_POSSIBLE_CAUSE,
 } from '../../../src/shared/core/domain/triage-sections.js';
-import {
-  registerWorkItemReader,
-  resetWorkItemReader,
-  type WorkItemReader,
-} from '../../../src/work-tracking/core/ports/WorkItemReader.port.js';
 import { crOf, edited, repositoryNames, workItemOf } from '../../_helpers/cr-intake.js';
-import { needsReply } from '../../_helpers/needs-reply.js';
 
 const FOUND = 'src/secret-reducer.ts';
 const HOW = 'one shared event';
@@ -83,13 +61,6 @@ const question: IntakeQuestion = {
   askedAt: new Date(0),
 };
 
-const words: OwnerWords = {
-  workItem,
-  questions: [question],
-  comments: [{ anchor: 'message', text: 'Keep the sort order.' }],
-  decisions: [],
-};
-
 const proposal: Proposal = edited(nullProposal('one_cr', workItem), (p) => {
   p.understood = [`${FOUND} holds the list; use ${HOW}.`];
   const cr = crOf(p, 'C1');
@@ -114,109 +85,50 @@ const NEEDS: AssessmentRequirement[] = [
 ];
 
 describe('what the owner needs', () => {
-  let writer: FakeNeedsWriter;
-
-  beforeEach(() => {
-    writer = new FakeNeedsWriter((prompt) => needsReply(prompt));
-    registerNeedsWriter(writer);
-    registerIntakeStore({
-      get: () =>
-        Promise.resolve({
-          id: 'i',
-          kind: 'request',
-          purpose: 'shape',
-          customerId: 'customer-1',
-          workItemId: 'work-1',
-        } as unknown as Intake),
-      questions: () => Promise.resolve(words.questions),
-      comments: () => Promise.resolve(words.comments),
-      decisions: () => Promise.resolve(words.decisions),
-    } as unknown as IIntakeStore);
-    registerWorkItemReader({
-      get: () => Promise.resolve(workItem),
-    } as unknown as WorkItemReader);
-  });
-  afterEach(() => {
-    resetNeedsWriter();
-    resetIntakeStore();
-    resetWorkItemReader();
-  });
-
-  it("is written from the owner's words alone: nothing intake found or wrote", () => {
-    const prompt = needsPrompt(words);
-    expect(prompt).toContain('Let a customer clear the list.');
-    expect(prompt).toContain('Open the list.');
-    expect(prompt).toContain('A: It clears at once. No second step.');
-    expect(prompt).toContain('Keep the sort order.');
-    expect(prompt).not.toContain(FOUND);
-    expect(prompt).not.toContain(HOW);
-  });
-
-  it('gets its ids from Rogo and is a valid requirement', async () => {
-    const needs = await writeNeeds('i', proposal, words);
-    expect(needs[0]).toMatchObject({ id: 'R1', acceptanceCriteria: [{ id: 'R1-AC1' }] });
-    for (const need of needs) {
-      expect(assessmentRequirementSchema.safeParse(need).success).toBe(true);
-    }
-    expect(writer.calls).toHaveLength(1);
-    expect(writer.calls[0]?.scope).toEqual({
-      intakeId: 'i',
-      repositoryId: proposal.changeRequests[0]?.repositoryId,
+  it('keeps the exact requirements and only Done when links', () => {
+    const source = edited(proposal, (p) => {
+      const [one, two] = crOf(p, 'C1').requirements;
+      if (!one || !two) throw new Error('Missing requirements');
+      one.statement = ['The owner can clear the list.'];
+      one.proposedBehavior = { description: HOW, citation: FOUND };
+      one.rationale = HOW;
+      one.derivedFrom = `DW1, DW2 via ${FOUND}`;
+      two.derivedFrom = FOUND;
     });
-  });
-
-  it('sends a refused reply back with why, and fails after three', async () => {
-    let calls = 0;
-    writer.setReply((prompt) => {
-      calls += 1;
-      return calls === 1 ? 'no json' : needsReply(prompt);
-    });
-    await writeNeeds('i', proposal, words);
-    expect(writer.calls[1]?.prompt).toContain('Your last reply was refused');
-
-    writer.setReply(() => 'no json');
-    await expect(writeNeeds('i', proposal, words)).rejects.toThrow('could not be written');
-    expect(writer.calls).toHaveLength(5);
-  });
-
-  it.each([
-    ['busy', 'claude_code/claude-opus-5-5', "raises the subscription's max concurrent"],
-    ['not_logged_in', 'claude_code/claude-opus-5-5', 'logs it in on the Subscriptions page'],
-    ['no_agent', "the 'intake_needs' activity is assigned no model agent", 'Activities page'],
-    [
-      'unavailable',
-      'claude_code/claude-opus-5-5: disabled',
-      'claude_code/claude-opus-5-5: disabled',
-    ],
-  ] as const)('fails the submit with what to do when its writer is %s, asked once', async (reason, detail, whatToDo) => {
-    writer.setUnavailable(reason, detail);
-    const failed: unknown = await withNeeds('i', proposal, { canned: false }).then(
-      (written) => written,
-      (error: unknown) => error,
+    const written = withNeeds({ kind: 'request', purpose: 'shape' }, source);
+    const expected = crOf(source, 'C1').requirements.map(
+      ({ id, title, type, statement, acceptanceCriteria }, index) => ({
+        id,
+        title,
+        type,
+        statement,
+        acceptanceCriteria,
+        ...(index === 0 && { derivedFrom: 'DW1 DW2' }),
+      }),
     );
-    expect(failed).toBeInstanceOf(NeedsNotWrittenError);
-    const { message } = failed as NeedsNotWrittenError;
-    expect(message).toContain('What the owner needs could not be written');
-    expect(message).toContain(detail);
-    expect(message).toContain(whatToDo);
-    expect(message).toContain('Nothing was submitted');
-    expect(message).not.toContain('Call submit_proposal again');
-    expect(writer.calls).toHaveLength(1);
+    expect(written.needs).toEqual(expected);
+    for (const need of expected)
+      expect(assessmentRequirementSchema.safeParse(need).success).toBe(true);
+    const result = toIntakeResult({
+      proposal: written,
+      key: 'C1',
+      workItem,
+      intake: { number: 1, workItemRef: 'RQ-22' },
+      ownerDecisions: [],
+    });
+    expect(result.requirements).toEqual(expected);
+    expect(JSON.stringify(result)).not.toContain(FOUND);
+    expect(JSON.stringify(result)).not.toContain(HOW);
   });
 
-  it("never stands intake's own requirements in for the owner's needs", async () => {
-    const written = await withNeeds('i', proposal, { canned: false });
-    expect(written.needs).toBeDefined();
-    expect(JSON.stringify(written.needs)).not.toContain(FOUND);
-
-    writer.setUnavailable('busy', 'claude_code/claude-opus-5-5');
-    await expect(withNeeds('i', proposal, { canned: false })).rejects.toThrow(NeedsNotWrittenError);
-    writer.setReply(() => 'no json');
-    await expect(withNeeds('i', proposal, { canned: false })).rejects.toThrow(NeedsNotWrittenError);
+  it('leaves Epics and reworks unchanged', () => {
+    expect(withNeeds({ kind: 'epic', purpose: 'shape' }, proposal)).toBe(proposal);
+    expect(withNeeds({ kind: 'request', purpose: 'rework' }, proposal)).toBe(proposal);
   });
 
   it('is due for one change request, never for an Epic or a rework', () => {
     expect(needsAreDue({ kind: 'request', purpose: 'shape' }, proposal)).toBe(true);
+    expect(mustBeSubmittedAgain({ kind: 'request', purpose: 'shape' }, proposal)).toBe(true);
     expect(needsAreDue({ kind: 'epic', purpose: 'shape' }, proposal)).toBe(false);
     expect(needsAreDue({ kind: 'request', purpose: 'rework' }, proposal)).toBe(false);
     const epic = nullProposal('epic_two_crs', workItemOf('epic'));
@@ -235,7 +147,7 @@ describe('what the architect gets', () => {
     key: 'C1',
     workItem,
     intake: { number: 1, workItemRef: 'RQ-22' },
-    ownerDecisions: ownerDecisions(words),
+    ownerDecisions: ownerDecisions({ questions: [question], decisions: [] }),
   });
   const docs = renderAssessmentDocs({
     crNumber: 1,
@@ -263,6 +175,7 @@ describe('what the architect gets', () => {
       'assessment/decisions.md',
       'assessment/areas.md',
     ]);
+    expect(docs).toMatchSnapshot();
     const text = JSON.stringify(docs);
     expect(text).not.toContain(FOUND);
     expect(text).not.toContain(HOW);

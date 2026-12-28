@@ -47,7 +47,6 @@ import {
 import { designTriage } from './design-triage/definition.js';
 import { detailedDesign } from './detailed-design/definition.js';
 import { developer } from './developer/definition.js';
-import { intakeNeeds } from './intake-needs/definition.js';
 import { integrationReview } from './integration-review/definition.js';
 import { mergeResolution } from './merge-resolution/definition.js';
 import { phasePlanner } from './phase-planner/definition.js';
@@ -109,7 +108,6 @@ export const ACTIVITY_TYPES: readonly ActivityTypeDefinition[] = [
   ask,
   assist,
   claimVerifier,
-  intakeNeeds,
   repositoryQuestion,
   ...DEAD_ACTIVITY_TYPES,
 ];
@@ -291,8 +289,6 @@ const SEED_ORDER = [
   'base_verification',
   'claim_verifier',
   'test_determination',
-  // Appended (_plans/core-architect-tries-and-asks.md, 2.1).
-  'intake_needs',
   'repository_question',
 ];
 

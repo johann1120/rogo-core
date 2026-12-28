@@ -394,7 +394,6 @@ import { CodeWorkflowDefinitionService } from '../../src/change-requests/core/pi
 import { CoreChangeRequestGateway } from '../../src/change-requests/core/pipeline/change-request-gateway.js';
 import { CrStorePhases } from '../../src/change-requests/core/pipeline/cr-store-phases.js';
 import { inMemoryPipelineView } from '../../src/change-requests/core/pipeline/in-flight/__fakes__/in-memory-pipeline-view.js';
-import { FakeNeedsWriter } from '../../src/change-requests/core/ports/__fakes__/FakeNeedsWriter.js';
 import { FakeRestartCloser } from '../../src/change-requests/core/ports/__fakes__/FakeRestartCloser.js';
 import {
   registerActivityCatalog,
@@ -496,7 +495,6 @@ import {
   registerIntakesInFlight,
   resetIntakesInFlight,
 } from '../../src/change-requests/core/ports/IntakesInFlight.port.js';
-import { registerNeedsWriter } from '../../src/change-requests/core/ports/NeedsWriter.port.js';
 import { resetPersonAskStore } from '../../src/change-requests/core/ports/PersonAsks.port.js';
 import {
   registerPhaseService,
@@ -1019,7 +1017,6 @@ import {
   wireCrIntake,
 } from '../_helpers/cr-intake-harness.js';
 import { closeLoopbackServers, onLoopback } from '../_helpers/loopback.js';
-import { needsReply } from '../_helpers/needs-reply.js';
 import { FakeStartAdmission } from '../_helpers/start-admission.js';
 import { TestCrStore } from '../_helpers/store-runs.js';
 import { EVERYONE } from '../_helpers/tool-call.js';
@@ -1457,7 +1454,6 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   registerBaseConflicts(new TestBaseConflicts(store));
   const textCompletion = new FakeTextCompletion(() => '{"verdict":"accept","reasons":[]}');
   registerTextCompletion(textCompletion);
-  registerNeedsWriter(new FakeNeedsWriter((prompt) => needsReply(prompt)));
   const seedDir = mkdtempSync(path.join(tmpdir(), 'rogo-seeds-'));
   seedDirs.push(seedDir);
   const seedStore = new FsSeedStore(seedDir);

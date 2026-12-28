@@ -664,6 +664,15 @@ const ACTIVITIES: ActivitySeed[] = [
     outputShape: 'document',
     stage: 'intake',
   },
+  {
+    activityType: 'repository_question',
+    displayName: 'Repository Question',
+    mode: 'agent',
+    role: 'analyst',
+    outputShape: 'structured',
+    stage: 'close',
+    structuredContract: 'repository_question@1',
+  },
 ];
 
 // The seeded types no step runs (`dead-levels/definitions.ts`).
@@ -706,9 +715,9 @@ describe('ACTIVITY_TYPES registry', () => {
   // Phase 4: `base_verification` (44, live 36); `claim_verifier` (45, live 37); test-determination
   // 2.1: `test_determination` (46, live 38); core-architect-tries-and-asks 2.1: `intake_needs`
   // (47, live 39).
-  it('has exactly 47 definitions, 39 of them live', () => {
-    expect(ACTIVITY_TYPES).toHaveLength(47);
-    expect(liveActivityTypes()).toHaveLength(39);
+  it('has exactly 48 definitions, 40 of them live', () => {
+    expect(ACTIVITY_TYPES).toHaveLength(48);
+    expect(liveActivityTypes()).toHaveLength(40);
     expect(
       ACTIVITY_TYPES.filter((def) => !def.live)
         .map((def) => def.type)

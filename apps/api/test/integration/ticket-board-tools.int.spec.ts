@@ -15,6 +15,7 @@ import { PRODUCT_TICKETS_ENABLED } from '../../src/platform/core/domain/settings
 import { registerTicketBoardAdmin } from '../../src/product/core/ports/TicketBoardAdmin.port.js';
 import { TicketBoardAdminService } from '../../src/product/core/tickets/TicketBoardAdminService.js';
 import { ticketTriageLeaseKey } from '../../src/product/core/tickets/triage-lease.js';
+import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 afterEach(() => {
@@ -535,4 +536,93 @@ it('maps an owned module with Product and no parent', async () => {
     active: true,
     modules: [{ parentItemId: null, productItemId: '31' }],
   });
+});
+
+it('recovers exhausted Back and QR tickets by explicit preview without duplicating proposals or resetting unrelated work', async () => {
+  const { h, system } = await app();
+  const connected = await call('ticket_board_connect', OPERATOR, connectArgs(system.id));
+  const connectionId = String(connected['id']);
+  await call('ticket_board_map', OPERATOR, mapping(connectionId));
+  const { boards, failures, links, judge } = h.tickets;
+  const givenUpAt = new Date('2026-12-27T10:00:00Z');
+  const exhausted = {
+    connectionId,
+    attempts: 3,
+    lastFailure: 'evidence_budget',
+    firstFailedAt: givenUpAt,
+    lastFailedAt: givenUpAt,
+    givenUpAt,
+    labelWritten: false,
+  };
+  const unrelated = { ...exhausted, ticketId: '9001' };
+  await failures.save(unrelated);
+  const tickets = [
+    ['13875738020', 'Back must remove the last answer'],
+    ['13875759165', 'QR must preserve the previous screen'],
+  ] as const;
+  for (const [ticketId, name] of tickets) {
+    boards.addTicket({ id: ticketId, name, status: 'Not Started', createdAt: new Date(0) });
+    await failures.save({ ...exhausted, ticketId });
+  }
+  expect(await failures.list(connectionId)).toHaveLength(3);
+  expect(await links.open(connectionId)).toHaveLength(0);
+  expect(h.proposals.proposals.size).toBe(0);
+  expect(await h.workItems.listSources(TEST_IDS.customerId, EVERYONE)).toHaveLength(0);
+  for (const [ticketId, name] of tickets) {
+    expect(boards.tickets.get(ticketId)).toMatchObject({ status: 'Not Started', devItemIds: [] });
+    const verdict = {
+      placements: [
+        {
+          module: 'Portal',
+          title: name,
+          codeChange: true,
+          type: 'Bug',
+          kind: 'bug',
+          whatNeedsDoing: name,
+        },
+      ],
+      enrichment: { summary: name, likelyCode: ['Portal'], duplicates: [] },
+    };
+    judge.answerFor(ticketId, verdict, verdict);
+    const preview = () => call('ticket_board_preview', OPERATOR, { connectionId, ticketId });
+    const before = boards.devItems.size;
+    const stale = await preview();
+    boards.addTicket({
+      id: ticketId,
+      name,
+      status: 'Not Started',
+      createdAt: new Date(0),
+      description: 'Reporter supplied more detail.',
+    });
+    expect(
+      await refused(
+        call('ticket_board_run', OPERATOR, { connectionId, previewId: stale['previewId'] }),
+      ),
+    ).toBe('PREVIEW_STALE');
+    const plan = await preview();
+    expect(boards.devItems.size).toBe(before);
+    const runArgs = { connectionId, previewId: plan['previewId'] };
+    expect(await call('ticket_board_run', OPERATOR, runArgs)).toMatchObject({ outcome: 'triaged' });
+    const [devId] = boards.tickets.get(ticketId)?.devItemIds ?? [];
+    if (!devId) throw new Error('Missing Development item');
+    expect(boards.tickets.get(ticketId)).toMatchObject({
+      status: 'Triaged',
+      moduleItemIds: ['21'],
+      devItemIds: [devId],
+    });
+    expect(boards.devItems.get(devId)).toMatchObject({
+      status: 'Queued',
+      moduleItemIds: ['21'],
+      ticketIds: [ticketId],
+    });
+    const created = await links.open(connectionId);
+    expect(created.filter((row) => row.ticketId === ticketId)).toMatchObject([
+      { devItemId: devId, proposalId: expect.any(String), decision: 'pending' },
+    ]);
+    expect(await refused(call('ticket_board_run', OPERATOR, runArgs))).toBe('PREVIEW_STALE');
+    expect(boards.devItems.size).toBe(before + 1);
+  }
+  expect(h.proposals.proposals.size).toBe(2);
+  expect(await failures.list(connectionId)).toEqual([unrelated]);
+  expect(await h.workItems.listSources(TEST_IDS.customerId, EVERYONE)).toHaveLength(0);
 });

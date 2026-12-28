@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-
 import { getLogger } from '../../../logger.js';
+import { historyEvent } from '../../../shared/core/domain/question-history.js';
 import type { SecretBox } from '../../../shared/core/domain/secrets.js';
 import { withTimeout } from '../../../shared/core/domain/timeout.js';
 import type { TicketBoardColumns } from '../../core/ports/TicketBoardConnections.port.js';
@@ -10,8 +11,6 @@ import {
   type DevItem,
   type DiscoveredBoard,
   type ItemValues,
-  isInitialStatus,
-  isLeafTicket,
   type LinkDelta,
   markerOf,
   type PostedComment,
@@ -21,11 +20,14 @@ import {
   type Ticket,
   type TicketAttachmentContent,
   TicketBoardError,
+  type TicketBoardFailureDetails,
   type TicketBoards,
-  type TicketCandidate,
+  type TicketCandidates,
   type TicketUpdate,
+  ticketCandidates,
   withMarker,
 } from '../../core/ports/TicketBoards.port.js';
+import { readMondayReply } from './monday-reply.js';
 
 export const MONDAY_API_URL = 'https://api.monday.com/v2';
 export const MONDAY_API_VERSION = '2026-04';
@@ -35,21 +37,6 @@ const CANDIDATE_PAGES = 20;
 const DEV_ITEM_PAGES = 5;
 const UPDATES = 100;
 const RETRY_MAX_SECONDS = 60;
-const errorSchema = z.object({
-  message: z.string().default(''),
-  extensions: z
-    .object({
-      code: z.string().optional(),
-      retry_in_seconds: z.number().optional(),
-    })
-    .loose()
-    .optional(),
-});
-const envelopeSchema = z.object({
-  data: z.unknown().optional(),
-  errors: z.array(errorSchema).optional(),
-});
-
 const id = z.union([z.string(), z.number()]).transform(String);
 const when = z.string().transform((text, context) => {
   const at = new Date(text);
@@ -248,8 +235,35 @@ export interface MondayTicketBoardsOptions {
 
 interface Call {
   readonly query: string;
+  readonly boardId?: string;
   readonly variables?: Record<string, unknown>;
   readonly operationId?: string;
+}
+
+function targetOf(
+  source: string | BoardAccess,
+  call: Call,
+  retry: number,
+): TicketBoardFailureDetails & { operation: string } {
+  const operation = call.query.split(/[ (]/)[1] ?? 'unknown';
+  const { ids, item, parent, values, cols } = call.variables ?? {};
+  const rows = z.array(z.string()).safeParse(ids).data;
+  const itemIds = call.query === QUERIES.asset || call.query === QUERIES.boards ? undefined : rows;
+  const itemId = item ?? parent ?? (itemIds?.length === 1 ? itemIds[0] : undefined);
+  const columnIds =
+    typeof values === 'string'
+      ? Object.keys(JSON.parse(values) as object)
+      : z.array(z.string()).safeParse(cols).data;
+  return {
+    operation,
+    retry,
+    ...(typeof source !== 'string' && { connectionId: source.id }),
+    ...(call.operationId && { operationId: call.operationId }),
+    ...(call.boardId && { boardId: call.boardId }),
+    ...(typeof itemId === 'string' && { itemId }),
+    ...(itemIds && { itemIds }),
+    ...(columnIds && { columnIds }),
+  };
 }
 
 const textOf = (values: readonly ColumnValue[], columnId: string | null): string | null => {
@@ -497,18 +511,18 @@ export class MondayTicketBoards implements TicketBoards {
   }
 
   async me(conn: BoardAccess): Promise<{ id: string }> {
-    const data = await this.call(this.tokenOf(conn), meSchema, { query: QUERIES.me });
+    const data = await this.call(conn, meSchema, { query: QUERIES.me });
     return { id: data.me.id };
   }
 
-  async candidates(conn: BoardAccess, since: Date): Promise<TicketCandidate[]> {
-    const token = this.tokenOf(conn);
+  async candidates(conn: BoardAccess, since: Date): Promise<TicketCandidates> {
     const cols = [conn.columns.ticketStatus, conn.columns.ticketParent];
-    const found: TicketCandidate[] = [];
+    const found = [];
+    let pages = 0;
     let cursor: string | null = null;
     for (let page = 0; page < CANDIDATE_PAGES; page += 1) {
       const items: Page<z.infer<typeof candidateItem>> = await this.page(
-        token,
+        conn,
         candidateItem,
         cursor,
         {
@@ -518,26 +532,26 @@ export class MondayTicketBoards implements TicketBoards {
           cols,
         },
       );
+      pages += 1;
       for (const item of items.items) {
-        if (item.created_at.getTime() <= since.getTime()) continue;
-        const text = textOf(item.column_values, conn.columns.ticketStatus);
-        if (!isInitialStatus(text) || !isLeafTicket(ticketHierarchy(item, conn.columns))) continue;
         found.push({
           id: item.id,
           createdAt: item.created_at,
           updatedAt: item.updated_at ?? item.created_at,
-          status: text,
+          status: textOf(item.column_values, conn.columns.ticketStatus),
+          ...ticketHierarchy(item, conn.columns),
         });
       }
       const older = items.items.some((item) => item.created_at.getTime() <= since.getTime());
-      cursor = items.cursor;
-      if (cursor === null || older) break;
+      cursor = older ? null : items.cursor;
+      if (cursor === null) break;
     }
-    return found.toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    return ticketCandidates(found, since, pages, cursor !== null);
   }
 
   async ticket(conn: BoardAccess, ticketId: string): Promise<Ticket | null> {
-    const data = await this.call(this.tokenOf(conn), ticketSchema, {
+    const data = await this.call(conn, ticketSchema, {
+      boardId: conn.ticketsBoardId,
       query: QUERIES.ticket,
       variables: { ids: [ticketId] },
     });
@@ -558,7 +572,7 @@ export class MondayTicketBoards implements TicketBoards {
     if (listed === undefined) return null;
     if (listed.size !== null && listed.size > TICKET_ATTACHMENT_MAX_BYTES)
       throw new TicketBoardError('rejected_value', 'The attachment is too large to read.');
-    const data = await this.call(this.tokenOf(conn), assetSchema, {
+    const data = await this.call(conn, assetSchema, {
       query: QUERIES.asset,
       variables: { ids: [attachmentId] },
     });
@@ -595,14 +609,15 @@ export class MondayTicketBoards implements TicketBoards {
   }
 
   async ticketsUnder(conn: BoardAccess, parentId: string, limit: number): Promise<Ticket[]> {
-    const token = this.tokenOf(conn);
-    const parent = await this.call(token, ticketSchema, {
+    const parent = await this.call(conn, ticketSchema, {
+      boardId: conn.ticketsBoardId,
       query: QUERIES.ticket,
       variables: { ids: [parentId] },
     });
     const ids = (parent.items[0]?.subitems ?? []).map((child) => child.id).slice(0, limit);
     if (ids.length === 0) return [];
-    const data = await this.call(token, ticketSchema, {
+    const data = await this.call(conn, ticketSchema, {
+      boardId: conn.ticketsBoardId,
       query: QUERIES.ticket,
       variables: { ids },
     });
@@ -614,7 +629,7 @@ export class MondayTicketBoards implements TicketBoards {
   async updatesSince(conn: BoardAccess, itemId: string, at: Date): Promise<TicketUpdate[]> {
     const updates: TicketUpdate[] = [];
     for (let page = 1; ; page += 1) {
-      const data = await this.call(this.tokenOf(conn), updatesSchema, {
+      const data = await this.call(conn, updatesSchema, {
         query: QUERIES.updates,
         variables: { ids: [itemId], limit: UPDATES, page },
       });
@@ -636,12 +651,11 @@ export class MondayTicketBoards implements TicketBoards {
   }
 
   async openDevItems(conn: BoardAccess): Promise<DevItem[]> {
-    const token = this.tokenOf(conn);
     const cols = devColumnsOf(conn.columns);
     const found: DevItem[] = [];
     let cursor: string | null = null;
     for (let page = 0; page < DEV_ITEM_PAGES; page += 1) {
-      const items: Page<z.infer<typeof devItem>> = await this.page(token, devItem, cursor, {
+      const items: Page<z.infer<typeof devItem>> = await this.page(conn, devItem, cursor, {
         first: QUERIES.devItems,
         next: QUERIES.devItemsNext,
         boardId: conn.developmentBoardId,
@@ -675,7 +689,8 @@ export class MondayTicketBoards implements TicketBoards {
     });
   }
   async createItem(conn: BoardAccess, draft: SubitemDraft, groupId: string, operationId: string) {
-    const data = await this.call(this.tokenOf(conn), createdItemSchema, {
+    const data = await this.call(conn, createdItemSchema, {
+      boardId: conn.developmentBoardId,
       query: QUERIES.createItem,
       variables: {
         board: conn.developmentBoardId,
@@ -691,17 +706,12 @@ export class MondayTicketBoards implements TicketBoards {
     const found: Subitem[] = [];
     let cursor: string | null = null;
     do {
-      const page: Page<z.infer<typeof recentItem>> = await this.page(
-        this.tokenOf(conn),
-        recentItem,
-        cursor,
-        {
-          first: QUERIES.recent,
-          next: QUERIES.recentNext,
-          boardId: conn.developmentBoardId,
-          cols: [],
-        },
-      );
+      const page: Page<z.infer<typeof recentItem>> = await this.page(conn, recentItem, cursor, {
+        first: QUERIES.recent,
+        next: QUERIES.recentNext,
+        boardId: conn.developmentBoardId,
+        cols: [],
+      });
       for (const item of page.items)
         if (!item.parent_item && item.group?.id === groupId && item.created_at >= since)
           found.push({
@@ -715,7 +725,8 @@ export class MondayTicketBoards implements TicketBoards {
     return found;
   }
   private async itemDetails(conn: BoardAccess, ids: readonly string[]) {
-    const data = await this.call(this.tokenOf(conn), itemDetailsSchema, {
+    const data = await this.call(conn, itemDetailsSchema, {
+      boardId: conn.developmentBoardId,
       query: QUERIES.itemDetails,
       variables: { ids, cols: [conn.columns.devStatus] },
     });
@@ -738,7 +749,8 @@ export class MondayTicketBoards implements TicketBoards {
     const [parent] = await this.itemDetails(conn, [parentItemId]);
     if (parent?.id !== parentItemId || parent.parent_item)
       throw new TicketBoardError('rejected_value', 'Choose a top-level Development item.');
-    const data = await this.call(this.tokenOf(conn), createdSubitemSchema, {
+    const data = await this.call(conn, createdSubitemSchema, {
+      boardId: conn.developmentBoardId,
       query: QUERIES.createSubitem,
       variables: { parent: parentItemId, name: draft.name, values: this.draftValues(conn, draft) },
       operationId,
@@ -746,7 +758,8 @@ export class MondayTicketBoards implements TicketBoards {
     return data.create_subitem;
   }
   async subitemsOf(conn: BoardAccess, parentItemId: string, since: Date): Promise<Subitem[]> {
-    const data = await this.call(this.tokenOf(conn), subitemsSchema, {
+    const data = await this.call(conn, subitemsSchema, {
+      boardId: conn.developmentBoardId,
       query: QUERIES.subitems,
       variables: { ids: [parentItemId] },
     });
@@ -798,7 +811,8 @@ export class MondayTicketBoards implements TicketBoards {
     operationId: string,
   ) {
     if (Object.keys(values).length === 0) return;
-    await this.call(this.tokenOf(conn), changedSchema, {
+    await this.call(conn, changedSchema, {
+      boardId: board,
       query: QUERIES.setValues,
       variables: { board, item, values: JSON.stringify(values) },
       operationId,
@@ -842,7 +856,7 @@ export class MondayTicketBoards implements TicketBoards {
     mentionUserIds: readonly string[],
     operationId: string,
   ): Promise<PostedComment> {
-    const data = await this.call(this.tokenOf(conn), commentSchema, {
+    const data = await this.call(conn, commentSchema, {
       query: QUERIES.comment,
       variables: {
         item: itemId,
@@ -879,27 +893,69 @@ export class MondayTicketBoards implements TicketBoards {
   }
 
   private async call<T extends z.ZodType>(
-    token: string,
+    source: string | BoardAccess,
     schema: T,
     call: Call,
+    retry = 0,
   ): Promise<z.infer<T>> {
-    const first = await this.post(token, call);
-    const reply = first.retryInSeconds === null ? first : await this.retried(token, call, first);
-    if (reply.failure !== null) throw reply.failure;
-    const parsed = schema.safeParse(reply.data);
-    if (!parsed.success)
-      throw new TicketBoardError('invalid_reply', 'Monday answered in a shape Rogo does not read.');
-    return parsed.data;
+    const target = targetOf(source, call, retry);
+    const start = Date.now();
+    const fields = { stage: 'monday', callId: randomUUID(), ...target };
+    historyEvent({ ...fields, result: 'started' });
+    let delay: number;
+    try {
+      const token = typeof source === 'string' ? source : this.tokenOf(source);
+      const reply = await this.post(token, call, target);
+      const durationMs = Date.now() - start;
+      if (reply.retrySeconds === undefined) {
+        const parsed = schema.safeParse(reply.data);
+        if (!parsed.success)
+          throw new TicketBoardError(
+            'invalid_reply',
+            'Monday answered in a shape Rogo does not read.',
+            reply.details,
+          );
+        historyEvent({ ...fields, ...reply.details, result: 'ok', durationMs });
+        return parsed.data;
+      }
+      delay = Math.min(reply.retrySeconds, RETRY_MAX_SECONDS) * 1000;
+      historyEvent({
+        ...fields,
+        ...reply.details,
+        result: 'pending',
+        cause: 'rate_limited',
+        action: 'retry',
+        durationMs,
+        waitMs: delay,
+      });
+    } catch (error) {
+      const failure =
+        error instanceof TicketBoardError
+          ? error
+          : new TicketBoardError('unavailable', 'Monday could not be reached.');
+      const details = { ...target, ...failure.details };
+      historyEvent({
+        ...fields,
+        ...details,
+        result: 'failed',
+        cause: failure.category,
+        durationMs: Date.now() - start,
+      });
+      throw new TicketBoardError(failure.category, failure.message, details);
+    }
+    await this.sleep(delay);
+    return this.call(source, schema, call, retry + 1);
   }
 
   private async page<T extends z.ZodType>(
-    token: string,
+    token: string | BoardAccess,
     item: T,
     cursor: string | null,
     read: { first: string; next: string; boardId: string; cols: readonly string[] },
   ): Promise<Page<z.infer<T>>> {
     if (cursor === null) {
       const data = await this.call(token, firstPageOf(item), {
+        boardId: read.boardId,
         query: read.first,
         variables: { board: [read.boardId], limit: PAGE, cols: read.cols },
       });
@@ -907,103 +963,34 @@ export class MondayTicketBoards implements TicketBoards {
       return { cursor: first?.cursor ?? null, items: first?.items ?? [] };
     }
     const data = await this.call(token, nextPageOf(item), {
+      boardId: read.boardId,
       query: read.next,
       variables: { cursor, limit: PAGE, cols: read.cols },
     });
     return { cursor: data.next_items_page.cursor ?? null, items: data.next_items_page.items };
   }
 
-  private async retried(token: string, call: Call, first: Reply): Promise<Reply> {
-    await this.sleep(Math.min(first.retryInSeconds ?? 0, RETRY_MAX_SECONDS) * 1000);
-    const second = await this.post(token, call);
-    return second.retryInSeconds === null
-      ? second
-      : {
-          ...second,
-          failure: new TicketBoardError('rate_limited', 'Monday is rate limiting this token.'),
-        };
-  }
-
-  private async post(token: string, call: Call): Promise<Reply> {
+  private async post(token: string, call: Call, target: TicketBoardFailureDetails) {
     const controller = new AbortController();
-    let response: Response;
-    try {
-      response = await withTimeout(
-        this.fetch(MONDAY_API_URL, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/json',
-            authorization: token,
-            'api-version': MONDAY_API_VERSION,
-            ...(call.operationId !== undefined && { 'idempotency-key': call.operationId }),
-          },
-          body: JSON.stringify({ query: call.query, variables: call.variables ?? {} }),
-          signal: controller.signal,
-        }),
-        this.timeoutMs,
-        {
-          onTimeout: () => {
-            controller.abort();
-          },
-          makeError: () => new TicketBoardError('timeout', 'Monday did not answer in time.'),
+    return withTimeout(
+      this.fetch(MONDAY_API_URL, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: token,
+          'api-version': MONDAY_API_VERSION,
+          ...(call.operationId !== undefined && { 'idempotency-key': call.operationId }),
         },
-      );
-    } catch (error) {
-      if (error instanceof TicketBoardError) return failed(error);
-      return failed(new TicketBoardError('unavailable', 'Monday could not be reached.'));
-    }
-    const retryAfter = Number(response.headers.get('retry-after'));
-    if (response.status === 429 || response.status === 409)
-      return {
-        data: null,
-        failure: null,
-        retryInSeconds: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 1,
-      };
-    if (response.status === 401 || response.status === 403)
-      return failed(new TicketBoardError('refused', 'Monday refused the token.'));
-    if (!response.ok)
-      return failed(
-        new TicketBoardError('unavailable', `Monday answered ${String(response.status)}.`),
-      );
-    let body: unknown;
-    try {
-      body = await response.json();
-    } catch {
-      throw new TicketBoardError('invalid_reply', 'Monday answered without JSON.');
-    }
-    const envelope = envelopeSchema.safeParse(body);
-    if (!envelope.success)
-      return failed(
-        new TicketBoardError('invalid_reply', 'Monday answered in a shape Rogo does not read.'),
-      );
-    const [error] = envelope.data.errors ?? [];
-    if (error === undefined)
-      return { data: envelope.data.data, failure: null, retryInSeconds: null };
-    if (
-      /^(ColumnValueException|InvalidColumnIdException|ColumnValueError|InvalidColumnValueException|InvalidLabelException|InvalidStatusLabelException|CorrectedValueException|ColumnValueInvalidException|InvalidDropdownLabelException|ColumnNotFoundException)$/i.test(
-        error.extensions?.code ?? '',
-      )
-    )
-      return failed(new TicketBoardError('rejected_value', 'Monday rejected the column value.'));
-    const retryIn = error.extensions?.retry_in_seconds;
-    if (retryIn !== undefined) return { data: null, failure: null, retryInSeconds: retryIn };
-    return failed(
-      new TicketBoardError(
-        'refused',
-        `Monday refused the request (${error.extensions?.code ?? 'error'}).`,
-      ),
+        body: JSON.stringify({ query: call.query, variables: call.variables ?? {} }),
+        signal: controller.signal,
+      }).then((response) => readMondayReply(response, target)),
+      this.timeoutMs,
+      {
+        onTimeout: () => {
+          controller.abort();
+        },
+        makeError: () => new TicketBoardError('timeout', 'Monday did not answer in time.'),
+      },
     );
   }
 }
-
-interface Reply {
-  readonly data: unknown;
-  readonly failure: TicketBoardError | null;
-  readonly retryInSeconds: number | null;
-}
-
-const failed = (failure: TicketBoardError): Reply => ({
-  data: null,
-  failure,
-  retryInSeconds: null,
-});

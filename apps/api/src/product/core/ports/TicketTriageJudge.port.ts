@@ -9,7 +9,14 @@ export interface TicketConversationEntry {
   readonly text: string;
 }
 
+import type { RepositoryFinding } from '../../../models/core/ports/RepositoryQuestions.port.js';
+
 export interface TicketTriageQuestion {
+  readonly evaluation?: {
+    readonly id: string;
+    findings?: readonly RepositoryFinding[];
+    attachments?: Map<string, Promise<TicketAttachmentContent | null>>;
+  };
   readonly summaryMaxLength: number;
   readonly severityLabels: readonly string[];
   readonly customerId: string;
@@ -27,7 +34,7 @@ export type TicketTriageReply =
   | { readonly ok: true; readonly verdict: TicketTriageVerdict }
   | {
       readonly ok: false;
-      readonly cause: 'invalid' | 'timeout' | 'failed' | 'no_model';
+      readonly cause: 'invalid' | 'timeout' | 'failed' | 'no_model' | 'stopped';
       readonly refused?: string;
     }
   | {

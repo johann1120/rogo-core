@@ -46,7 +46,17 @@ const destination = {
   toAreaId: z.uuid().optional(),
   toIdeaId: z.uuid().optional(),
 };
+const questionLookup = z.strictObject({ ...customer, questionId: z.uuid() });
 export const PRODUCT_READ_INPUTS = {
+  repository_ask: z.strictObject({
+    ...customer,
+    productId: z.uuid().optional(),
+    repositoryIds: z.array(z.uuid()).min(1).max(100),
+    question: z.string().trim().min(1).max(8000),
+    context: z.string().max(16_000).optional(),
+  }),
+  repository_answer: questionLookup,
+  repository_cancel: questionLookup,
   product_tree: z.object({ ...customer, productId: z.uuid() }),
   product_work_area_options: z.object({ ...customer, productId: z.uuid() }),
   explain_area: z.object({ ...customer, areaId: z.uuid() }),

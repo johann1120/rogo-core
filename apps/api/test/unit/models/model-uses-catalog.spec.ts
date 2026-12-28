@@ -1,3 +1,4 @@
+import { askDeclaration } from '../../../src/models/core/ask/declarations.js';
 // The model-uses catalog (_plans/jev/jev-pilots-implementation.md 2.10, 2.14): one use per decide
 // purpose, each taking System One only, then the review follow-up summary's Ask use on the text
 // wires (CR-12), ids unique; its defaults per environment, each on entries
@@ -37,6 +38,7 @@ describe('the model-uses catalog', () => {
       'ask.suggest_functional_areas',
       'ask.plan_fit_judge',
       'ask.review_follow_up_summary',
+      'ask.repository_answer',
       'ask.ticket_triage',
     ]);
     expect(new Set(MODEL_USES.map((u) => u.id)).size).toBe(MODEL_USES.length);
@@ -49,7 +51,7 @@ describe('the model-uses catalog', () => {
     // Every Ask purpose is a use (dispatcher-keeps-work-moving 1.2), on the text wires.
     for (const purpose of askPurposeNames()) {
       expect(modelUse(`ask.${purpose}`)?.accepts, purpose).toEqual(
-        askPurpose(purpose).needsTools ? [] : TEXT_WIRES,
+        askDeclaration(purpose)?.selection === 'assigned' ? [] : TEXT_WIRES,
       );
     }
   });

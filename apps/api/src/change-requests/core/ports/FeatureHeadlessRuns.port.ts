@@ -36,6 +36,7 @@ export interface FeatureHeadlessRunInput {
   subscription?: FeatureRunSubscription;
   // Stops the run: a caller that cannot wait past a cap (a step's `ask_about_runs`).
   signal?: AbortSignal;
+  onEvent?: (body: import('@rogo/api-schemas').SessionEventBody) => void;
   // What the run is for, as far as ANTHROPIC_API_KEY is concerned (_plans/claude-api-key-per-use.md):
   // carried into the run's `RunParams`. Absent = never on the key.
   apiKeyUse?: ClaudeApiKeyUse;

@@ -1,3 +1,4 @@
+import { findingContract } from '../../../src/models/core/repository-questions/contract.js';
 // The mounted-tools baseline (_plans/model-step-tools/model-step-tools.md, step 0.2): what every
 // structured run is handed to call, taken before the plan moves a tool. Beside the behaviour
 // baseline (`behaviour-baseline.spec.ts`: each doer's and reviewer's rendered prompt and its
@@ -125,6 +126,7 @@ describe('mounted-tools baseline (model-step-tools 0.2)', () => {
     const features = [
       crIntakeContract,
       analysisContractOf(runQuestionKind),
+      findingContract(() => false),
       mergeResolutionContract,
     ] as unknown as FeatureContract[];
     for (const contract of features)

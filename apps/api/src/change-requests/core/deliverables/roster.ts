@@ -81,6 +81,7 @@ reg(['cr_intake'], structuredSpec('cr_intake@1'));
 // Run analysis (_plans/cr-retro/run-analysis-service.md, 6.6, 7.1): an analysis's deliverable is
 // the submitted answer, kept in the Run Analysis Service's store, and a conversation's are its
 // turns' answers there too. Neither writes a CR's step folder.
+reg(['repository_question'], structuredSpec('repository_question@1'));
 reg(['run_analysis'], structuredSpec('run_question@1'));
 reg(['run_conversation'], verdictSpec(PRODUCE));
 // A conversation about a target (_plans/target-chat-and-attachments.md, 3.3): it proposes, a person

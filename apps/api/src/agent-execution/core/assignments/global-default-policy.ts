@@ -216,6 +216,7 @@ const HOSTED_CONVERSATIONS: ReadonlySet<string> = new Set([
 const RIG_MODEL_STEPS: ReadonlySet<string> = new Set([
   ...ON_OPUS,
   'run_analysis',
+  'repository_question',
   'merge_resolution',
   'ask_judge',
   // Rogo's direct questions (dispatcher-keeps-work-moving 1.2): the agent assigned here answers.

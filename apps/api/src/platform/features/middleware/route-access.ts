@@ -286,7 +286,11 @@ declare('cr.process', 'named', ['POST /work-items/change-requests/:crId/start'])
 declare('cr.process', 'workItemId', ['POST /work-items/:id/forwarded-questions']);
 declare('work.edit', 'convert', ['POST /work-items/:id/convert-to-epic']);
 declare('work.edit', 'create', ['POST /work-items/']);
-declare('work.view', 'customer', ['GET /in-flight/areas/capability', 'GET /run-retrospectives/']);
+declare('work.view', 'customer', [
+  'GET /agent-trace/questions/:customerId',
+  'GET /in-flight/areas/capability',
+  'GET /run-retrospectives/',
+]);
 declare('cr.view', 'customer', ['GET /dispatch/', 'GET /dispatch/permissions']);
 declare('cr.view', 'changeRequestId', [
   'GET /dispatch/change-requests/:id/check',

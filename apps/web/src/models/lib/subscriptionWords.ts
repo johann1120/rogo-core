@@ -102,6 +102,7 @@ const LEASE_KIND_WORDS = new Map<LeaseKind, string>([
   ['headless', 'Headless run'],
   ['text', 'Text completion'],
   ['usage_probe', 'Usage read'],
+  ['question', 'Repository question'],
   ['analysis', 'Run analysis'],
   ['judge', 'Obligation judge'],
 ]);
@@ -129,6 +130,7 @@ export interface SettingsDraft {
   readonly minPercentLeft: string;
   /** As typed. */
   readonly maxAnalysis: string;
+  readonly maxQuestions: string;
   /** As typed, in USD a month; empty clears it (tokens-and-cost-everywhere 6.2). */
   readonly planPrice: string;
 }
@@ -140,6 +142,7 @@ export interface SettingsCheck {
     readonly maxConcurrent?: string;
     readonly minPercentLeft?: string;
     readonly maxAnalysis?: string;
+    readonly maxQuestions?: string;
     readonly planPrice?: string;
   };
 }
@@ -150,6 +153,7 @@ export function draftOf(subscription: Subscription): SettingsDraft {
     maxConcurrent: String(subscription.maxConcurrent),
     minPercentLeft: String(subscription.minPercentLeft),
     maxAnalysis: String(subscription.maxAnalysis),
+    maxQuestions: String(subscription.maxQuestions),
     planPrice:
       subscription.planPriceUsdMonthly === null ? '' : String(subscription.planPriceUsdMonthly),
   };
@@ -159,7 +163,9 @@ export function draftOf(subscription: Subscription): SettingsDraft {
 // against `maxAnalysis` (_plans/cr-retro/run-analysis-service.md, 6.7), and the obligation
 // judge, which counts against nothing.
 export function slotLeases<T extends { readonly kind: LeaseKind }>(leases: readonly T[]): T[] {
-  return leases.filter((lease) => lease.kind !== 'analysis' && lease.kind !== 'judge');
+  return leases.filter(
+    (lease) => lease.kind !== 'question' && lease.kind !== 'analysis' && lease.kind !== 'judge',
+  );
 }
 
 const WHOLE_NUMBER = /^\d{1,3}$/;
@@ -194,6 +200,7 @@ export function checkSettings(subscription: Subscription, draft: SettingsDraft):
   const max = wholeIn(draft.maxConcurrent, 1, MAX_SUBSCRIPTION_CONCURRENT);
   const min = wholeIn(draft.minPercentLeft, 0, 100);
   const analyses = wholeIn(draft.maxAnalysis, 0, MAX_SUBSCRIPTION_CONCURRENT);
+  const questions = wholeIn(draft.maxQuestions, 0, MAX_SUBSCRIPTION_CONCURRENT);
   const price = priceOf(draft.planPrice);
   return {
     body: {
@@ -201,6 +208,8 @@ export function checkSettings(subscription: Subscription, draft: SettingsDraft):
       ...(max !== null && max !== subscription.maxConcurrent && { maxConcurrent: max }),
       ...(min !== null && min !== subscription.minPercentLeft && { minPercentLeft: min }),
       ...(analyses !== null && analyses !== subscription.maxAnalysis && { maxAnalysis: analyses }),
+      ...(questions !== null &&
+        questions !== subscription.maxQuestions && { maxQuestions: questions }),
       ...(price !== undefined &&
         price !== subscription.planPriceUsdMonthly && { planPriceUsdMonthly: price }),
     },
@@ -211,6 +220,9 @@ export function checkSettings(subscription: Subscription, draft: SettingsDraft):
       ...(min === null && { minPercentLeft: 'A whole number from 0 to 100.' }),
       ...(analyses === null && {
         maxAnalysis: `A whole number from 0 to ${String(MAX_SUBSCRIPTION_CONCURRENT)}.`,
+      }),
+      ...(questions === null && {
+        maxQuestions: `A whole number from 0 to ${String(MAX_SUBSCRIPTION_CONCURRENT)}.`,
       }),
       ...(price === undefined && {
         planPrice: `USD to the cent, from 0 to ${MAX_PLAN_PRICE_USD.toLocaleString('en-US')} — or empty for none.`,

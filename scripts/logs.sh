@@ -557,6 +557,11 @@ main() {
   parse_since "$@"
 
   case "$cmd" in
+    ticket|question|board|connection)
+      [[ ${#REMAINING[@]} -ge 1 ]] || { echo "usage: logs $cmd <id> [--since=24h] [--json] [--expand]" >&2; exit 1; }
+      [[ -n "$SINCE_GIVEN" ]] || SINCE="$CR_LIFETIME_LOOKBACK"
+      python3 "$REPO_ROOT/scripts/logs-history.py" "$LOKI" "$API" "$PROJECT" "$cmd" "${REMAINING[0]}" "$(since_ns "$SINCE")000000000" "${REMAINING[@]:1}"
+      ;;
     errors)
       query_loki "{$SEL,level=\"error\",kind!=\"audit\"}" "$SINCE" 200 | format
       ;;

@@ -50,7 +50,15 @@ leaf tickets created after `triageFrom` with blank or Not Started Status, oldest
 ticket waits until it has gone unchanged for `product-tickets.waitAfterEditMinutes` (default 10,
 zero takes it at the next pass), so a person still writing it is not triaged mid-edit. A stored ticket never starts over.
 The judge reads the conversation, ticket fields, modules, open items and registered
-repositories' functional areas. Likely code is a hypothesis.
+repositories' functional areas. [Repository Questions](repository-questions.md)
+investigates each distinct repository once, including when two modules share it.
+The mapped repositories and projects belong to one Rogo product. Nexus spans
+its full Monday setup. A ticket's Monday Product field does not split Nexus into
+separate repository searches. A different Rogo product under the same customer
+is outside the search.
+The final judge gets verified findings, the original report and the open Development
+items. A corrected verdict uses the same findings. The sweep reserves 30 minutes
+for a new evaluation and leaves later tickets for the next pass.
 
 - Link existing work, including subitems. Mark Duplicate only when no new work is needed
   and a linked item other than the catch-all carries another ticket.
@@ -133,7 +141,10 @@ checks one page of 25 direct work items per pass, saving the cursor between pass
 A lost update response is reconciled by its operation marker. Monday can replay a create
 for [30 minutes](https://developer.monday.com/api-reference/docs/idempotency). After that,
 an uncertain create requires operator review (`needs_operator`). Inspect the parent's children or recent top-level items in the reserved group before acting. Rogo never adopts one by matching its name.
-A rejected value affects one ticket. A refused token or permission stops the pass.
+A rejected value leaves that item pending. Lost access, throttling after retries,
+timeouts and outages stop the pass. The mirror saves a successful link post before
+writing Status. A retry reads the current work state and reuses the operation ID
+for the same pending transition. Open links remain eligible after the cursor advances.
 
 ## When a ticket keeps failing
 
@@ -142,8 +153,8 @@ failures that are the ticket's own: a model error or timeout, a rejected verdict
 refuses, an item that is gone. It does not count a stopped pass, the token, Monday rate limits,
 outages and timeouts, a model that is not set up, the daily cap or the System.
 
-Triage never places a ticket on partial evidence. Before it asks the model, it reads the code and
-code map of every used module's repository; when one cannot be read (an unknown repository, a
+Triage never places a ticket on partial evidence. It checks each required repository and
+its code map before placement. If one cannot be read (an unknown repository, a
 clone that cannot be fetched, a target branch missing from it, a code map that fails to compile),
 the ticket fails with `code_unreadable:<repositoryIds>` and nothing is written to Monday or Rogo.
 That failure is counted but never given up on: the ticket keeps its untriaged Status, every pass
@@ -161,3 +172,26 @@ it by hand. A ticket that succeeds forgets its failures.
 
 See [Product rules](../../_rogo/architecture/product.md#ticket-boards) and
 [storage](../storage-layer.md) for ownership and recovery.
+
+## Recovering a specific ticket
+
+Review each ticket independently. For #6 (Back), start with
+`pnpm logs ticket 13875738020`. For #18 (QR), start with
+`pnpm logs ticket 13875759165`. The historic investigation failures do not
+establish either ticket's current state. A separate mirror rejection can concern
+older work. Check `ticket_board_show`, the current Status, edits, linked Development
+items, module, proposals, work items and prior attempts before deciding what to do.
+
+- If still Not Started with exhausted attempts and no placement, follow the
+  preview procedure above for that ID. Check the module, reciprocal links and
+  proposed work. The first write requires unchanged ticket inputs and cited files
+  at the latest heads. If either changed, preview again and review the new plan.
+- If already placed, keep the existing links and proposals. For a missed status
+  update, compare the Development item or subitem's board, Status column, type,
+  active labels and configured translation with the current work state. Check
+  attempted columns separately from any column the provider identified. Obtain
+  approval for any mapping correction and for the explicit work-item run.
+- Verify the resulting Status and links on both sides, one proposal per qualifying
+  new item and one link post. Check the next pass for repeated effects. Leave
+  unrelated failure records intact. Never reset a ticket solely because it appeared
+  in the historical report.

@@ -382,6 +382,10 @@ export class ClaudeAgentSdkRunner implements IHeadlessAgentRunner {
               additionalDirectories: params.additionalDirectories,
             }),
             settingSources: params.settingSources ?? ['project'],
+            ...(params.subscription?.leaseKind === 'question' && {
+              strictMcpConfig: true,
+              settings: { permissions: { blockReadsOutsideWorkingDirectories: true } },
+            }),
             // Tool hosting (design-stage machinery §2) — the SAME in-process
             // tools and PreToolUse gates the interactive session hosts, mapped
             // by the shared sdk-tool-host. Gates therefore run in-process on

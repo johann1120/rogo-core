@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import type { TicketTriageVerdict } from '@rogo/api-schemas';
 import { canonicalJson, sha256 } from '../../../shared/core/domain/content-digest.js';
 import { nameBasedUuid } from '../../../shared/core/domain/name-based-uuid.js';
+import { historyEvent, withHistory } from '../../../shared/core/domain/question-history.js';
 import { TicketBoardRefusedError } from '../ports/TicketBoardAdmin.port.js';
 import type {
   TicketBoardConnection,
@@ -10,8 +12,8 @@ import {
   type DevItem,
   isInitialStatus,
   isLeafTicket,
+  stopsBoard,
   TicketBoardError,
-  type TicketBoardFailure,
   type TicketBoards,
   type TicketUpdate,
 } from '../ports/TicketBoards.port.js';
@@ -28,6 +30,7 @@ import type {
 import type { TicketTriageStore } from '../ports/TicketTriageStore.port.js';
 import { type TicketWork, TicketWorkError } from '../ports/TicketWork.port.js';
 import { postOnce } from './board-writes.js';
+import { settledTickets } from './candidate-history.js';
 import { connectionScopeProblems, type ScopeSources } from './connection-scope.js';
 import { planReminder, planTriage, type TriageConnectionView } from './plan-triage.js';
 import { reserveSubitem, type SubitemDeps } from './reserve-subitem.js';
@@ -53,7 +56,6 @@ const DAY_MS = 86_400_000;
 const SIBLING_LIMIT = 25;
 
 const DEFAULT_MAX_JUDGED = 10;
-const FATAL: ReadonlySet<TicketBoardFailure> = new Set(['no_token', 'refused']);
 
 export type TriageTicketOutcome =
   | 'triaged'
@@ -86,6 +88,11 @@ export interface TicketTriageDeps extends SubitemDeps {
   readonly store: TicketTriageStore;
   readonly failures: TicketTriageFailures;
   readonly judge: TicketTriageJudge;
+  readonly currentEvidence?: (
+    repositoryId: string,
+    revision: string,
+    paths: readonly string[],
+  ) => Promise<boolean>;
 
   readonly work: Pick<TicketWork, 'propose'>;
   readonly mirror: Pick<TicketStatusMirror, 'reconcile'>;
@@ -108,6 +115,7 @@ export class TriageFailure extends Error {
 
 function categoryOf(error: unknown): string {
   if (error instanceof TicketBoardError) return `board_${error.category}`;
+  if (error instanceof TicketBoardRefusedError) return error.code;
   if (error instanceof TicketWorkError) return `work_${error.code}`;
   if (error instanceof TriageFailure) return error.category;
   return 'unexpected';
@@ -269,7 +277,47 @@ export class TriagePass {
   private me = '';
   private openItems: Promise<DevItem[]> | null = null;
   private judged = 0;
+  private readonly deadline: number;
   private fatal = false;
+  private effects: readonly TriageOperation[] = [];
+
+  private effectSummary() {
+    return {
+      completed: this.effects.filter((op) => op.status === 'done').map((op) => op.id),
+      pending: this.effects.filter((op) => op.status === 'planned').map((op) => op.id),
+    };
+  }
+
+  manual<T>(ticketId: string, operation: 'preview' | 'apply', work: () => Promise<T>): Promise<T> {
+    const { id: connectionId, customerId, ticketsBoardId: boardId } = this.connection;
+    return withHistory(
+      { connectionId, customerId, boardId, ticketId, attemptId: randomUUID(), trigger: 'operator' },
+      async () => {
+        historyEvent({ stage: 'attempt', operation, result: 'started' });
+        try {
+          const result = await work();
+          historyEvent({
+            stage: 'attempt',
+            operation,
+            result: 'ok',
+            ...this.effectSummary(),
+            action: operation === 'preview' ? 'review' : 'none',
+          });
+          return result;
+        } catch (error) {
+          historyEvent({
+            stage: 'attempt',
+            operation,
+            result: 'failed',
+            cause: categoryOf(error),
+            ...this.effectSummary(),
+            action: 'operator',
+          });
+          throw error;
+        }
+      },
+    );
+  }
   private failures = new Map<string, TicketTriageFailure>();
 
   constructor(
@@ -277,6 +325,7 @@ export class TriagePass {
     readonly connection: TicketBoardConnection,
     private readonly signal: AbortSignal,
   ) {
+    this.deadline = this.now().getTime() + 59 * 60_000;
     this.boards = deps.boards;
     this.work = deps.work;
   }
@@ -286,11 +335,14 @@ export class TriagePass {
   }
 
   private get stopped(): boolean {
-    return this.fatal || this.signal.aborted;
+    return this.fatal || this.signal.aborted || this.now().getTime() >= this.deadline;
   }
 
   private get spent(): boolean {
-    return this.judged >= (this.deps.maxJudged ?? DEFAULT_MAX_JUDGED);
+    return (
+      this.deadline - this.now().getTime() < 30 * 60_000 ||
+      this.judged >= (this.deps.maxJudged ?? DEFAULT_MAX_JUDGED)
+    );
   }
 
   forgetOpenItems(): void {
@@ -317,6 +369,7 @@ export class TriagePass {
       for (const candidate of candidates.toSorted(
         (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
       )) {
+        if (this.stopped) break;
         await this.restartIfReset(candidate.id, candidate.status);
         await this.attempt(candidate.id, () => this.first(candidate.id));
       }
@@ -371,7 +424,7 @@ export class TriagePass {
 
   private failed(ticketId: string | null, error: unknown): void {
     const failure = categoryOf(error);
-    if (error instanceof TicketBoardError && FATAL.has(error.category)) this.fatal = true;
+    if (stopsBoard(error)) this.fatal = true;
     if (ticketId !== null) this.tickets.push({ ticketId, outcome: 'failed', failure });
     this.deps.log({
       connectionId: this.connection.id,
@@ -387,23 +440,82 @@ export class TriagePass {
     counted = false,
   ): Promise<void> {
     if (this.stopped) return;
-    try {
-      const outcome = await work();
-      if (outcome === null) return;
-      this.tickets.push({ ticketId, outcome });
-      this.deps.log({ connectionId: this.connection.id, ticketId, outcome });
-      if (counted) await this.forgetFailures(ticketId);
-    } catch (error) {
-      this.failed(ticketId, error);
-      if (counted) await this.noteFailure(ticketId, error);
-    }
+    const operation = counted ? 'triage' : 'completion';
+    this.effects = [];
+    const attemptId = randomUUID();
+    const attempt = (this.failures.get(ticketId)?.attempts ?? 0) + 1;
+    const { id: connectionId, customerId, ticketsBoardId: boardId } = this.connection;
+    await withHistory(
+      { connectionId, customerId, ticketId, boardId, attemptId, attempt },
+      async () => {
+        historyEvent({ stage: 'attempt', operation, result: 'started' });
+        try {
+          const outcome = await work();
+          if (outcome === null) {
+            historyEvent({
+              stage: 'attempt',
+              operation,
+              result: 'skipped',
+              cause: this.spent ? 'pass_limit' : 'no_change',
+              action: 'next_sweep',
+            });
+            return;
+          }
+          this.tickets.push({ ticketId, outcome });
+          this.deps.log({ connectionId, ticketId, outcome });
+          if (counted) await this.forgetFailures(ticketId);
+          historyEvent({
+            stage: 'attempt',
+            operation,
+            result: 'ok',
+            outcome,
+            ...this.effectSummary(),
+            action: 'none',
+          });
+        } catch (error) {
+          this.failed(ticketId, error);
+          if (counted) await this.noteFailure(ticketId, error);
+          const cause = categoryOf(error);
+          const failure = this.failures.get(ticketId);
+          historyEvent({
+            stage: 'attempt',
+            operation,
+            result: cause === 'stopped' ? 'cancelled' : 'failed',
+            cause,
+            ...this.effectSummary(),
+            retryCount: failure?.attempts ?? 0,
+            action: failure?.givenUpAt ? 'operator' : 'next_sweep',
+          });
+        }
+      },
+    );
   }
 
   private async settledCandidates() {
-    const found = await this.boards.candidates(this.connection, this.connection.triageFrom);
-    const minutes = await this.deps.waitAfterEditMinutes(this.connection.customerId);
-    const editedBefore = this.now().getTime() - minutes * 60_000;
-    return found.filter((candidate) => candidate.updatedAt.getTime() <= editedBefore);
+    try {
+      const found = await this.boards.candidates(this.connection, this.connection.triageFrom);
+      const minutes = await this.deps.waitAfterEditMinutes(this.connection.customerId);
+      return settledTickets(
+        this.boards,
+        this.connection,
+        found,
+        this.failures,
+        minutes,
+        this.now().getTime(),
+      );
+    } catch (error) {
+      historyEvent({
+        stage: 'poll',
+        operation: 'candidates',
+        result: 'failed',
+        cause: categoryOf(error),
+        connectionId: this.connection.id,
+        customerId: this.connection.customerId,
+        boardId: this.connection.ticketsBoardId,
+        action: 'next_sweep',
+      });
+      throw error;
+    }
   }
 
   private async attempt(
@@ -454,6 +566,7 @@ export class TriagePass {
         failure: failure.lastFailure,
       });
     } catch (error_) {
+      if (stopsBoard(error_)) this.fatal = true;
       this.deps.log({
         connectionId: this.connection.id,
         ticketId,
@@ -586,6 +699,16 @@ export class TriagePass {
       !first.ok && first.cause === 'invalid' && refused !== undefined
         ? await this.deps.judge.judge({ ...question, refused }, noted, this.signal)
         : first;
+    historyEvent({
+      stage: 'decision',
+      operation: 'validate',
+      result: reply.ok ? 'ok' : 'failed',
+      cause: reply.ok ? undefined : reply.cause,
+      submitted: reply.ok,
+      retry: reply === first ? 0 : 1,
+    });
+    if (this.stopped || (!reply.ok && reply.cause === 'stopped'))
+      throw new TriageFailure('stopped');
     if (reply.ok) return reply.verdict;
     if (reply.cause === 'code_unreadable')
       throw new TriageFailure(codeUnreadableFailure(reply.repositoryIds));
@@ -622,6 +745,7 @@ export class TriagePass {
     roundOverride?: number,
   ) {
     const judging = !record || record.outcome === 'unsorted';
+    if (judging && this.spent) return null;
     if (judging) this.judged += 1;
     const view: TriageConnectionView = {
       ...this.connection,
@@ -630,8 +754,9 @@ export class TriagePass {
     };
     const planOf = (verdict: TicketTriageVerdict | null) =>
       planTriage(question.ticket, verdict, record, view, reply, roundOverride);
+    const evaluation: NonNullable<TicketTriageQuestion['evaluation']> = { id: randomUUID() };
     const verdict = judging
-      ? await this.verdictOf(question, (candidate) => {
+      ? await this.verdictOf({ ...question, evaluation }, (candidate) => {
           const result = planOf(candidate);
           return result.ok ? null : result.refused;
         })
@@ -640,7 +765,16 @@ export class TriagePass {
     if (!result.ok) throw new TriageFailure('judge_invalid');
     const { plan } = result;
     if (plan === null) return null;
-    return { plan, verdict };
+    return {
+      plan,
+      verdict,
+      sources:
+        evaluation.findings?.map((f) => ({
+          repositoryId: f.repositoryId,
+          revision: f.revision,
+          paths: [...new Set(f.evidence.map((c) => c.path))],
+        })) ?? [],
+    };
   }
 
   async source(ticketId: string) {
@@ -677,6 +811,7 @@ export class TriagePass {
       document: withPlan(prior, prepared.plan, this.now()),
       resumed: false,
       verdict: prepared.verdict,
+      sources: prepared.sources,
     };
   }
 
@@ -698,11 +833,31 @@ export class TriagePass {
       document: withPlan(record, prepared.plan, this.now()),
       resumed: false,
       verdict: prepared.verdict,
+      sources: prepared.sources,
     };
+  }
+
+  private async recheck(preview: StoredTicketPreview) {
+    if (preview.verdict && !preview.sources)
+      throw new TicketBoardRefusedError(
+        'PREVIEW_STALE',
+        'Preview again to verify repository evidence.',
+      );
+    for (const source of preview.sources ?? []) {
+      if (
+        !this.connection.modules.some((m) => m.used && m.repositoryId === source.repositoryId) ||
+        !(await this.deps.currentEvidence?.(source.repositoryId, source.revision, source.paths))
+      )
+        throw new TicketBoardRefusedError(
+          'PREVIEW_STALE',
+          'The cited code changed. Preview this ticket again.',
+        );
+    }
   }
 
   async applyPreview(preview: StoredTicketPreview) {
     const { record, digest } = await this.source(preview.ticketId);
+    await this.recheck(preview);
     if (digest !== preview.digest)
       throw new TicketBoardRefusedError('PREVIEW_STALE', 'The ticket or its evidence changed.');
     const planned = await this.deps.store.change(
@@ -764,15 +919,41 @@ export class TriagePass {
     record: TicketTriageRecord,
     resumed: boolean,
   ): Promise<TicketTriageRecord> {
+    this.effects = record.operations;
     await this.readTicket(record.ticketId);
     let current = record;
     for (const operation of unfinishedOperations(record)) {
-      if (this.signal.aborted) throw new TriageFailure('stopped');
-      const result = await dispatch(this, current, operation, resumed);
+      if (this.stopped) throw new TriageFailure('stopped');
+      const fields = {
+        operationId: operation.id,
+        operation: operation.kind,
+        stage: 'effect',
+        ticketId: record.ticketId,
+        connectionId: this.connection.id,
+        customerId: this.connection.customerId,
+      };
+      historyEvent({ ...fields, result: 'started' });
+      const result = await withHistory({ operationId: operation.id }, () =>
+        dispatch(this, current, operation, resumed),
+      ).catch((error: unknown) => {
+        historyEvent({ ...fields, result: 'failed', cause: categoryOf(error) });
+        throw error;
+      });
+      historyEvent({
+        ...fields,
+        result: 'ok',
+        ...('devItemId' in result && { developmentItemId: result.devItemId }),
+        ...(result.kind === 'propose' && {
+          proposalId: result.proposalId,
+          workItemId: result.workItemId,
+        }),
+        ...(operation.kind === 'set_ticket_fields' && { moduleIds: operation.moduleItemIds }),
+      });
       const changed = await this.deps.store.change(this.connection.id, record.ticketId, (stored) =>
         stored === null ? null : withOperationDone(stored, operation.id, result),
       );
       current = changed ?? current;
+      this.effects = current.operations;
     }
     return current;
   }

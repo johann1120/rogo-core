@@ -181,6 +181,7 @@ export class AgentFeatureHeadlessRuns implements FeatureHeadlessRuns {
         // The checkouts' own `.claude/` settings are the governed repository's,
         // not this run's.
         settingSources: [],
+        onEvent: (event) => input.onEvent?.(event),
         correlationId: input.correlationId,
         onProgress: (evt: { turn: number; kind: string }) => {
           getActivityHeartbeat().beat({ turn: evt.turn, kind: evt.kind });

@@ -10,6 +10,7 @@
 // `usage_update` (context used / window size) and the prompt response's
 // `usage` when the agent sends one.
 
+import { isRecord } from '@rogo/api-schemas/primitives';
 import type { SessionUpdate } from './AcpClient.js';
 
 export interface FoldedToolCall {
@@ -28,6 +29,7 @@ export interface FoldedToolUpdate {
   readonly status: 'pending' | 'in_progress' | 'completed' | 'failed' | null;
   // The result's text, when the update carried content.
   readonly text: string | null;
+  readonly eventText: (name: string) => string | null;
 }
 
 export interface FoldedUsage {
@@ -46,6 +48,18 @@ export interface AcpFoldSink {
 
 function textOf(content: { type: string; text?: string } | undefined): string {
   return content?.type === 'text' ? (content.text ?? '') : '';
+}
+
+function mcpResultText(output: unknown): string | null {
+  if (!isRecord(output) || output['error'] != null) return null;
+  const result = output['result'];
+  if (!isRecord(result) || result['isError'] === true) return null;
+  const content = result['content'];
+  if (!Array.isArray(content) || content.length !== 1) return null;
+  const block: unknown = content[0];
+  return isRecord(block) && block['type'] === 'text' && typeof block['text'] === 'string'
+    ? block['text']
+    : null;
 }
 
 export function foldUpdate(update: SessionUpdate, sink: AcpFoldSink): void {
@@ -79,10 +93,16 @@ export function foldUpdate(update: SessionUpdate, sink: AcpFoldSink): void {
       const texts = (update.content ?? [])
         .map((c) => (c.type === 'content' ? textOf(c.content) : ''))
         .filter((t) => t.length > 0);
+      const text = texts.length > 0 ? texts.join('\n') : null;
       sink.onToolUpdate({
         id: update.toolCallId,
         status: update.status ?? null,
-        text: texts.length > 0 ? texts.join('\n') : null,
+        text,
+        eventText: (name) =>
+          text ??
+          (name === 'repository: read_file' && update.status === 'completed'
+            ? mcpResultText(update.rawOutput)
+            : null),
       });
       return;
     }

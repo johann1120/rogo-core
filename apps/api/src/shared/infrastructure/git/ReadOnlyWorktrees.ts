@@ -19,7 +19,7 @@
 // name, made one; each is checked to sit directly under its parent.
 /* eslint-disable security/detect-non-literal-fs-filename */
 
-import { chmod, lstat, mkdir, readdir, readFile, realpath, rm } from 'node:fs/promises';
+import { chmod, lstat, lutimes, mkdir, readdir, readFile, realpath, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { Logger } from 'pino';
@@ -210,6 +210,45 @@ export class ReadOnlyWorktrees {
     return this.serial(id, () => this.removeRoot(root, owner));
   }
 
+  heartbeat(id: string, intervalMs: number): () => void {
+    const root = this.rootOf(id);
+    const timer = setInterval(() => {
+      const now = new Date();
+      void lutimes(root, now, now).catch(fsFallback(undefined, { op: 'heartbeat', path: root }));
+    }, intervalMs);
+    timer.unref();
+    return () => {
+      clearInterval(timer);
+    };
+  }
+
+  async releaseIdle(id: string, cutoffMs: number): Promise<void> {
+    const root = this.rootOf(id);
+    const owner = this.options.owner(id);
+    await this.serial(id, async () => {
+      const idle = async () => {
+        const stat = await lstat(root).catch(
+          fsFallback(null, { op: 'releaseIdle.stat', path: root }),
+        );
+        return stat?.isDirectory() && stat.mtimeMs < cutoffMs;
+      };
+      if (!(await idle())) return;
+      const entries = await entriesOf(root);
+      const [name] = entries;
+      if (entries.length !== 1 || !name) return;
+      const dir = childOf(root, name);
+      const stat = await lstat(dir).catch(fsFallback(null, { op: 'releaseIdle.entry', path: dir }));
+      if (!stat?.isDirectory()) return;
+      const bare = await commonDir(dir, this.execution);
+      if (bare === null) return;
+      const registration = await registrationOf(bare, dir, this.execution).catch(
+        gitFallback(null, { op: 'releaseIdle.registration' }),
+      );
+      if (registration?.locked !== owner || !(await idle())) return;
+      await this.removeRoot(root, owner, true);
+    });
+  }
+
   // One run per id at a time, in call order. Enqueued synchronously.
   serial<T>(id: string, run: () => Promise<T>): Promise<T> {
     const previous = this.chains.get(id) ?? Promise.resolve();
@@ -342,17 +381,18 @@ export class ReadOnlyWorktrees {
 
   // The root and every checkout under it; a checkout another owner locked is
   // kept, and so is the root around it.
-  private async removeRoot(root: string, owner: string): Promise<void> {
+  private async removeRoot(root: string, owner: string, requireOwner = false): Promise<void> {
     const st = await lstat(root).catch(fsFallback(null, { op: 'removeRoot.lstat', path: root }));
     if (st === null) return;
     if (!st.isDirectory()) {
+      if (requireOwner) return;
       await rm(root, { force: true });
       return;
     }
     await chmodOne(root, writable);
     let kept = false;
     for (const entry of await entriesOf(root)) {
-      if (!(await this.removeEntry(path.join(root, entry), owner))) kept = true;
+      if (!(await this.removeEntry(path.join(root, entry), owner, requireOwner))) kept = true;
     }
     if (kept) {
       await chmodOne(root, readOnly);
@@ -365,26 +405,25 @@ export class ReadOnlyWorktrees {
   // one does not belong; false when it is a checkout locked by another owner,
   // or one whose bare could not list its worktrees — both left untouched. Write
   // permission comes back first: nothing in a read-only folder can be removed.
-  private async removeEntry(entry: string, owner: string): Promise<boolean> {
+  private async removeEntry(entry: string, owner: string, requireOwner = false): Promise<boolean> {
     const st = await lstat(entry).catch(fsFallback(null, { op: 'removeEntry.lstat', path: entry }));
     if (st === null) return true;
     if (!st.isDirectory()) {
+      if (requireOwner) return false;
       await rm(entry, { force: true });
       return true;
     }
     const bare = await commonDir(entry, this.execution);
     let lock: { locked: string | null } | null = null;
-    if (bare !== null) {
-      try {
-        lock = await registrationOf(bare, entry, this.execution);
-      } catch (error) {
-        // Unknown is not "not registered": another owner's checkout would be rm -rf'd.
-        this.logger.warn(
-          { path: entry, bare, owner, err: gitErrorForLog(error) },
-          'git.worktree.removal_refused',
-        );
-        return false;
-      }
+    try {
+      if (bare !== null) lock = await registrationOf(bare, entry, this.execution);
+    } catch (error) {
+      // Unknown is not "not registered": another owner's checkout would be rm -rf'd.
+      this.logger.warn(
+        { path: entry, bare, owner, err: gitErrorForLog(error) },
+        'git.worktree.removal_refused',
+      );
+      return false;
     }
     if (lock !== null && lock.locked !== null && lock.locked !== owner) {
       this.logger.warn(
@@ -393,6 +432,7 @@ export class ReadOnlyWorktrees {
       );
       return false;
     }
+    if (requireOwner && lock?.locked !== owner) return false;
     await chmodTree(entry, writable);
     if (bare !== null && lock !== null) {
       // A locked worktree needs `--force` twice; an unlocked one (made before

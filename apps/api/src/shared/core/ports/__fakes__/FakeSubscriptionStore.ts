@@ -53,6 +53,7 @@ export class FakeSubscriptionStore implements ISubscriptionStore {
       ...(patch.maxConcurrent !== undefined && { maxConcurrent: patch.maxConcurrent }),
       ...(patch.minPercentLeft !== undefined && { minPercentLeft: patch.minPercentLeft }),
       ...(patch.maxAnalysis !== undefined && { maxAnalysis: patch.maxAnalysis }),
+      ...(patch.maxQuestions !== undefined && { maxQuestions: patch.maxQuestions }),
       ...(patch.planPriceUsdMonthly !== undefined && {
         planPriceUsdMonthly: patch.planPriceUsdMonthly,
       }),
@@ -132,7 +133,10 @@ export class FakeSubscriptionStore implements ISubscriptionStore {
   // the judges against nothing.
   private countedWith(harness: HarnessId, kind: LeaseKind): number {
     return this.live(harness).filter(
-      (held) => held.kind !== 'judge' && (held.kind === 'analysis') === (kind === 'analysis'),
+      (held) =>
+        held.kind !== 'judge' &&
+        (held.kind === 'question') === (kind === 'question') &&
+        (held.kind === 'analysis') === (kind === 'analysis'),
     ).length;
   }
 
@@ -158,5 +162,6 @@ export class FakeSubscriptionStore implements ISubscriptionStore {
 }
 
 function capOf(row: SubscriptionRecord, kind: LeaseKind): number {
+  if (kind === 'question') return row.maxQuestions;
   return kind === 'analysis' ? row.maxAnalysis : row.maxConcurrent;
 }

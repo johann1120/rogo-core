@@ -446,6 +446,7 @@ model Subscription {
   // How many model analyses may hold an `analysis` lease at once, outside
   // `maxConcurrent` (_plans/cr-retro/run-analysis-service.md, 6.7).
   maxAnalysis         Int       @default(1) @map("max_analysis")
+  maxQuestions        Int       @default(4) @map("max_questions")
   // Not chosen until then (D7). The reason is exhausted | rate_limited |
   // unavailable | needs_login; a model, when set, cools that model only.
   cooldownUntil       DateTime? @map("cooldown_until") @db.Timestamptz
@@ -4180,22 +4181,23 @@ model ProductTicketPreview {
 }
 
 model ProductTicketWorkLink {
-  connectionId   String    @map("connection_id") @db.Uuid
-  key            String
-  createdAt      DateTime  @map("created_at") @db.Timestamptz
-  attemptedAt    DateTime? @map("attempted_at") @db.Timestamptz
-  parentItemId   String?   @map("parent_item_id")
-  groupId        String?   @map("group_id")
-  moduleItemId   String    @map("module_item_id")
-  ticketId       String?   @map("ticket_id")
-  devItemId      String?   @map("dev_item_id")
-  proposalId     String?   @map("proposal_id")
-  decision       String?
-  workItemId     String?   @map("work_item_id")
-  mirroredStatus String?   @map("mirrored_status")
-  linkPosted     Boolean   @map("link_posted")
-  needsOperator  Boolean   @map("needs_operator")
-  open           Boolean
+  connectionId      String    @map("connection_id") @db.Uuid
+  key               String
+  createdAt         DateTime  @map("created_at") @db.Timestamptz
+  attemptedAt       DateTime? @map("attempted_at") @db.Timestamptz
+  parentItemId      String?   @map("parent_item_id")
+  groupId           String?   @map("group_id")
+  moduleItemId      String    @map("module_item_id")
+  ticketId          String?   @map("ticket_id")
+  devItemId         String?   @map("dev_item_id")
+  proposalId        String?   @map("proposal_id")
+  decision          String?
+  workItemId        String?   @map("work_item_id")
+  mirroredStatus    String?   @map("mirrored_status")
+  statusOperationId String?   @map("status_operation_id") @db.Uuid
+  linkPosted        Boolean   @map("link_posted")
+  needsOperator     Boolean   @map("needs_operator")
+  open              Boolean
 
   connection ProductTicketBoardConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
 

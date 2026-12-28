@@ -101,6 +101,27 @@ async function run(params: Partial<RunParams>, script: FakeStep[]) {
   });
 }
 
+it('exposes only successful repository read results from Codex MCP output to the event listener', async () => {
+  const summaries: (string | undefined)[] = [];
+  const rawOutput = { result: { content: [{ type: 'text', text: 'pinned lines' }] }, error: null };
+  const read = { kind: 'toolCall', title: 'repository: read_file', rawOutput } as const;
+  await run(
+    {
+      onEvent(event) {
+        if (event.kind === 'tool.ended') summaries.push(event.summary);
+      },
+    },
+    [
+      read,
+      { ...read, title: 'repository: other' },
+      { ...read, outcome: 'failed' },
+      { ...read, rawOutput: { ...rawOutput, error: 'failed' } },
+      { kind: 'end', stopReason: 'end_turn' },
+    ],
+  );
+  expect(summaries).toEqual(['pinned lines', undefined, undefined, undefined]);
+});
+
 describe('the rejected-submit ceiling', () => {
   it('a typed carried-item defect stops at the third submit before the generic rejection cap', async () => {
     let calls = 0;

@@ -26,6 +26,7 @@ function turn(calls: { name: string; isError?: boolean; resultSummary?: string }
 
 describe('isSubmitCall', () => {
   it('matches the bare tool, and a `__` or `.` separator followed by the exact tool', () => {
+    expect(isSubmitCall(`repository: ${SUBMIT}`, SUBMIT)).toBe(true);
     expect(isSubmitCall(SUBMIT, SUBMIT)).toBe(true);
     expect(isSubmitCall(`mcp__rogo_design_review__${SUBMIT}`, SUBMIT)).toBe(true);
     expect(isSubmitCall(`mcp.rogo_design_review.${SUBMIT}`, SUBMIT)).toBe(true);

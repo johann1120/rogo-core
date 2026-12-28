@@ -58,6 +58,7 @@ export function describeTicketWorkLinks(name: string, factory: () => TicketWorkL
         decision: 'accepted',
         workItemId: 'work',
         mirroredStatus: 'Done',
+        statusOperationId: 'ca7b0377-f370-44ce-b87b-07286345e391',
         linkPosted: true,
         attemptedAt: at,
       };

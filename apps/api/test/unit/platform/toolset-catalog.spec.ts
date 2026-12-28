@@ -1,4 +1,5 @@
 import { PRODUCT_ACT_INPUTS, PRODUCT_READ_INPUTS } from '@rogo/api-schemas';
+import { repositoryQuestionTools } from '../../../src/models/features/repository-questions/tools.js';
 import { registerProductToolset } from '../../../src/product/features/agent-interface/tools.js';
 // The toolset catalog (_plans/mvp-rework/11-rogo-toolsets.md, R3): the four agent-interface
 // toolsets registered as the composition root registers them; every tool of each HTTP table has a
@@ -138,7 +139,7 @@ function registerAll(): void {
   registerWorkToolset();
   registerOperatorTools(OPERATOR_TOOLS);
   registerBotToolsets();
-  registerProductToolset();
+  registerProductToolset(repositoryQuestionTools());
 }
 
 beforeEach(() => {

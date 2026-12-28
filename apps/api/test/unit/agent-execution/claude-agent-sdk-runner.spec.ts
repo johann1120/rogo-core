@@ -184,6 +184,17 @@ describe('ClaudeAgentSdkRunner over recorded streams', () => {
     disallowedTools: READ_ONLY_DISALLOWED_TOOLS,
   };
 
+  it('restricts repository questions to the checkout and supplied servers', async () => {
+    let options: Record<string, unknown> = {};
+    await runnerOver('success', (o) => {
+      options = o;
+    }).run({ ...RECORDED, subscription: { holder: 'question', leaseKind: 'question' } });
+    expect(options).toMatchObject({
+      strictMcpConfig: true,
+      settings: { permissions: { blockReadsOutsideWorkingDirectories: true } },
+    });
+  });
+
   it('starts the SDK with the run’s model, effort, caps, tools and the appended system prompt', async () => {
     let options: Record<string, unknown> = {};
     await runnerOver('success', (o) => {

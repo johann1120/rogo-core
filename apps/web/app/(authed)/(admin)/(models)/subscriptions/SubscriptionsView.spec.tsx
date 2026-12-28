@@ -51,6 +51,7 @@ function subscription(over: Partial<Subscription> = {}): Subscription {
     maxConcurrent: 1,
     minPercentLeft: 10,
     maxAnalysis: 1,
+    maxQuestions: 4,
     planPriceUsdMonthly: null,
     cooldown: null,
     usage: null,

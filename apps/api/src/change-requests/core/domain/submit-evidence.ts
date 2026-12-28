@@ -57,6 +57,7 @@ export function isSubmitCall(toolName: string, submitTool: string): boolean {
   return (
     toolName === submitTool ||
     toolName.endsWith(`__${submitTool}`) ||
+    toolName.endsWith(`: ${submitTool}`) ||
     toolName.endsWith(`.${submitTool}`)
   );
 }

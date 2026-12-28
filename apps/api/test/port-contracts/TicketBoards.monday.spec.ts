@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import type { BoardAccess } from '../../src/product/core/ports/TicketBoards.port.js';
+import { getLogger } from '../../src/logger.js';
+import { type BoardAccess, stopsBoard } from '../../src/product/core/ports/TicketBoards.port.js';
 import {
   MONDAY_API_VERSION,
   MondayTicketBoards,
@@ -165,7 +166,8 @@ describe('MondayTicketBoards', () => {
         createdAt: new Date(T0.getTime() + (n - 2) * 60_000).toISOString(),
       });
     const found = await adapterOn(sim).candidates(conn, T0);
-    expect(found.map((ticket) => ticket.id)).toEqual(['503', '504', '505', '506']);
+    expect(found).toMatchObject({ pages: 3, truncated: false });
+    expect(found.candidates.map((ticket) => ticket.id)).toEqual(['503', '504', '505', '506']);
     expect(sim.requests.map((request) => request.operation)).toEqual([
       'RogoCandidates',
       'RogoCandidatesNext',
@@ -273,6 +275,93 @@ describe('MondayTicketBoards', () => {
     await expect(
       adapterOn(sim).setColumns(conn, '501', { on: 'ticket', status: 'Unknown' }, 'status'),
     ).rejects.toMatchObject({ category: 'rejected_value' });
+  });
+  it('retains only safe target metadata on a rejected status, then reads the accepted value back', async () => {
+    const sim = new MondaySimulator();
+    const port = adapterOn(sim);
+    sim.addItem({ id: '711', boardId: SIM.developmentBoard });
+    const info = vi.spyOn(getLogger(), 'info').mockReturnValue();
+    try {
+      const bad = await port
+        .setColumns(conn, '711', { on: 'devItem', status: 'Private label' }, 'op')
+        .catch((error: unknown) => error);
+      const details = {
+        operation: 'RogoSetValues',
+        operationId: 'op',
+        itemId: '711',
+        connectionId: conn.id,
+        boardId: SIM.developmentBoard,
+        columnIds: [SIM.columns.devStatus],
+        columnId: SIM.columns.devStatus,
+        providerRequestId: 'sim-status',
+        errorCode: 'InvalidStatusLabelException',
+      };
+      expect(bad).toMatchObject({ category: 'rejected_value', details });
+      expect(stopsBoard(bad)).toBe(false);
+      expect(info.mock.calls.at(-1)?.[0]).toMatchObject({
+        history: { ...details, result: 'failed' },
+      });
+      const emitted = JSON.stringify([bad, info.mock.calls]);
+      for (const value of [SIM.token, 'Private label', 'column_value', 'Rejected customer'])
+        expect(emitted).not.toContain(value);
+      expect(sim.textOf('711', SIM.columns.devStatus)).toBeNull();
+      await port.setColumns(conn, '711', { on: 'devItem', status: 'Done' }, 'op');
+      expect((await port.itemStatuses(conn, ['711'])).get('711')).toBe('Done');
+    } finally {
+      info.mockRestore();
+    }
+  });
+
+  it('keeps attempted columns separate from the provider-identified column on a multiple write', async () => {
+    const sim = new MondaySimulator();
+    sim.addItem({ id: '501', boardId: SIM.ticketsBoard });
+    await expect(
+      adapterOn(sim).setColumns(
+        conn,
+        '501',
+        { on: 'ticket', status: 'Bad label', severity: 'Major' },
+        'multi',
+      ),
+    ).rejects.toMatchObject({
+      details: {
+        columnIds: [SIM.columns.ticketStatus, SIM.columns.ticketSeverity],
+        columnId: SIM.columns.ticketStatus,
+      },
+    });
+    expect(sim.textOf('501', SIM.columns.ticketSeverity)).toBeNull();
+  });
+
+  it.each([
+    ['NewPrivateCode', 'invalid_reply', false],
+    ['ResourceNotFoundException', 'not_found', false],
+    ['ColumnValueException', 'rejected_value', false],
+    ['UserUnauthorizedException', 'refused', true],
+    ['COMPLEXITY_BUDGET_EXHAUSTED', 'rate_limited', true],
+    ['INTERNAL_SERVER_ERROR', 'unavailable', true],
+  ] as const)('classifies %s for an item operation', async (code, category, stop) => {
+    const sim = new MondaySimulator();
+    sim.replyNext(
+      Response.json(
+        {
+          errors: [
+            { message: 'private', extensions: { code, error_data: { column_id: 'private' } } },
+          ],
+        },
+        { headers: { 'x-request-id': 'request-9' } },
+      ),
+    );
+    const error = await adapterOn(sim)
+      .setColumns(conn, '711', { on: 'devItem', status: 'Done' }, 'op')
+      .catch((reason: unknown) => reason);
+    expect(stopsBoard(error)).toBe(stop);
+    expect(error).toMatchObject({
+      category,
+      details: {
+        errorCode: code === 'NewPrivateCode' ? 'unlisted' : code,
+        providerRequestId: 'request-9',
+      },
+    });
+    expect(JSON.stringify(error)).not.toMatch(/private/i);
   });
   it('can inspect an uncertain create after expiry without reissuing it', async () => {
     const sim = new MondaySimulator();

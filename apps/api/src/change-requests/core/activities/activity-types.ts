@@ -55,6 +55,7 @@ import { planReviewL1, planReviewL2, planReviewL3 } from './plan-review/definiti
 import { planningTriage } from './planning-triage/definition.js';
 import { previewDeploy } from './preview-deploy/definition.js';
 import { releasePlanner } from './release-plan/definition.js';
+import { repositoryQuestion } from './repository-question/definition.js';
 import { runAnalysis, runConversation } from './run-analysis/definition.js';
 import { solutionArchitect } from './solution-architect/definition.js';
 import { testDetermination } from './test-determination/definition.js';
@@ -109,6 +110,7 @@ export const ACTIVITY_TYPES: readonly ActivityTypeDefinition[] = [
   assist,
   claimVerifier,
   intakeNeeds,
+  repositoryQuestion,
   ...DEAD_ACTIVITY_TYPES,
 ];
 
@@ -291,6 +293,7 @@ const SEED_ORDER = [
   'test_determination',
   // Appended (_plans/core-architect-tries-and-asks.md, 2.1).
   'intake_needs',
+  'repository_question',
 ];
 
 // The rows seed.ts upserts into the Activity table, in seed order. Throws on

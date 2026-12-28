@@ -15,7 +15,14 @@ export const cooldownReasonSchema = z.enum([
 ]);
 export type CooldownReason = z.infer<typeof cooldownReasonSchema>;
 
-export const leaseKindSchema = z.enum(['headless', 'text', 'usage_probe', 'analysis', 'judge']);
+export const leaseKindSchema = z.enum([
+  'headless',
+  'text',
+  'usage_probe',
+  'analysis',
+  'judge',
+  'question',
+]);
 export type LeaseKind = z.infer<typeof leaseKindSchema>;
 
 export const usageWindowSchema = z.object({
@@ -62,6 +69,7 @@ export const subscriptionSchema = z.object({
   // Model analyses of runs at once, counted apart from `maxConcurrent`
   // (_plans/cr-retro/run-analysis-service.md, 6.7).
   maxAnalysis: z.number().int(),
+  maxQuestions: z.number().int(),
   // What the plan costs a month in USD, as an admin set it (tokens-and-cost-everywhere 6.2). Null:
   // no price set (a 0 reads the same).
   planPriceUsdMonthly: z.number().nonnegative().nullable(),
@@ -94,6 +102,7 @@ export const updateSubscriptionBodySchema = z
     maxConcurrent: z.number().int().min(1).max(MAX_SUBSCRIPTION_CONCURRENT).optional(),
     minPercentLeft: z.number().int().min(0).max(100).optional(),
     maxAnalysis: z.number().int().min(0).max(MAX_SUBSCRIPTION_CONCURRENT).optional(),
+    maxQuestions: z.number().int().min(0).max(MAX_SUBSCRIPTION_CONCURRENT).optional(),
     // A price sets it, null clears it, absent keeps it.
     planPriceUsdMonthly: planPriceUsdSchema.nullable().optional(),
   })

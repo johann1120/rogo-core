@@ -1,8 +1,10 @@
 // An editor act runs as the person, so the editor must ask before every catalog act. Reads do
 // not ask. Keep the tracked Claude Code rules exhaustive as the shared catalog grows.
+
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { registerCrToolset } from '../../../src/change-requests/features/agent-interface/mcp.routes.js';
+import { repositoryQuestionTools } from '../../../src/models/features/repository-questions/tools.js';
 import { registerOperatorTools } from '../../../src/organization/core/ports/OperatorTools.port.js';
 import { OPERATOR_TOOLS } from '../../../src/organization/features/identity/operator-tools.js';
 import {
@@ -91,7 +93,7 @@ beforeEach(() => {
   registerWorkToolset();
   registerOperatorTools(OPERATOR_TOOLS);
   registerBotToolsets();
-  registerProductToolset();
+  registerProductToolset(repositoryQuestionTools());
 });
 
 afterEach(() => {

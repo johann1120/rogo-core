@@ -190,6 +190,7 @@ describe('/api/model-uses', () => {
       ],
       ['ask.plan_fit_judge', 'Text model', 'Plan fit judge', [...TEXT_WIRES]],
       ['ask.review_follow_up_summary', 'Text model', 'Review follow-up summaries', [...TEXT_WIRES]],
+      ['ask.repository_answer', 'Text model', 'Repository answer', []],
       ['ask.ticket_triage', 'Text model', 'Ticket triage', []],
     ]);
     const [park] = uses;
@@ -207,6 +208,7 @@ describe('/api/model-uses', () => {
       { mode: 'shadow', actListed: false, thresholdModels: [] },
       { mode: 'shadow', actListed: false, thresholdModels: [] },
       // Ask uses carry no decide settings.
+      null,
       null,
       null,
       null,
@@ -497,6 +499,7 @@ describe("a decide use's candidates on the seeded rows, as today (Phase 0 baseli
           [QWEN, 'splash/incoai/Qwen3.8-27B-Splash'],
         ],
       ]),
+      ['ask.repository_answer', []],
       ['ask.ticket_triage', []],
     ]);
   });

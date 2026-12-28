@@ -9,6 +9,8 @@
 // `<name>.process.spec.ts`, listed here. Each entry says why the real thing is the subject.
 // Paths are relative to apps/api; `test/unit/real-process-specs.spec.ts` guards the list.
 export const REAL_PROCESS_SPEC_REASONS: Readonly<Record<string, string>> = {
+  'test/integration/question-history.process.spec.ts':
+    'the logs shell command with Python formatting and fixed Loki pages',
   'test/integration/activity-replay-subscriptions.process.spec.ts':
     'separate Node permission boundaries over replay session homes',
   'test/integration/activity-replay-checks.process.spec.ts':
@@ -48,6 +50,8 @@ export const REAL_PROCESS_SPEC_REASONS: Readonly<Record<string, string>> = {
     'the IntakeCheckouts contract against its git adapter',
   'test/integration/look-only-copy.int.spec.ts': 'a look-only checkout made and removed by git',
   'test/integration/prepare-redo.int.spec.ts': 'a redo resetting a real worktree to its base',
+  'test/integration/repository-question-checkouts.process.spec.ts':
+    'pinned question roots, checked copies, ownership and cleanup over a real bare repository',
   'test/integration/read-only-worktrees.int.spec.ts':
     'read-only worktrees of a real bare clone and their locks',
   'test/integration/simple-git-service.int.spec.ts': 'SimpleGitService itself',

@@ -55,6 +55,7 @@ function viewOf(row: SubscriptionRow & { leases: LeaseRow[] }): SubscriptionStat
     maxConcurrent: row.maxConcurrent,
     minPercentLeft: row.minPercentLeft,
     maxAnalysis: row.maxAnalysis,
+    maxQuestions: row.maxQuestions,
     planPriceUsdMonthly:
       row.planPriceUsdMonthly === null ? null : row.planPriceUsdMonthly.toNumber(),
     cooldown:
@@ -115,6 +116,7 @@ export class PrismaSubscriptionStore implements ISubscriptionStore {
           ...(patch.maxConcurrent !== undefined && { maxConcurrent: patch.maxConcurrent }),
           ...(patch.minPercentLeft !== undefined && { minPercentLeft: patch.minPercentLeft }),
           ...(patch.maxAnalysis !== undefined && { maxAnalysis: patch.maxAnalysis }),
+          ...(patch.maxQuestions !== undefined && { maxQuestions: patch.maxQuestions }),
           // Set, or cleared with null; absent keeps it (6.2).
           ...(patch.planPriceUsdMonthly !== undefined && {
             planPriceUsdMonthly:
@@ -168,18 +170,24 @@ export class PrismaSubscriptionStore implements ISubscriptionStore {
     lease: { kind: LeaseKind; holder: string; ttlMs: number },
   ): Promise<SubscriptionLease | null> {
     return await this.prisma.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw<{ max_concurrent: number; max_analysis: number }[]>`
-        SELECT max_concurrent, max_analysis FROM models.subscriptions WHERE harness = ${harness} FOR UPDATE`;
+      const locked = await tx.$queryRaw<
+        { max_concurrent: number; max_questions: number; max_analysis: number }[]
+      >`
+        SELECT max_concurrent, max_questions, max_analysis FROM models.subscriptions WHERE harness = ${harness} FOR UPDATE`;
       const row = locked.at(0);
       if (row === undefined) return null;
       const now = new Date();
       await tx.subscriptionLease.deleteMany({ where: { harness, expiresAt: { lte: now } } });
       if (lease.kind !== 'judge') {
-        const analysis = lease.kind === 'analysis';
+        const separate = lease.kind === 'analysis' || lease.kind === 'question';
         const live = await tx.subscriptionLease.count({
-          where: { harness, kind: analysis ? 'analysis' : { notIn: ['analysis', 'judge'] } },
+          where: {
+            harness,
+            kind: separate ? lease.kind : { notIn: ['analysis', 'judge', 'question'] },
+          },
         });
-        if (live >= (analysis ? row.max_analysis : row.max_concurrent)) return null;
+        const standard = lease.kind === 'analysis' ? row.max_analysis : row.max_concurrent;
+        if (live >= (lease.kind === 'question' ? row.max_questions : standard)) return null;
       }
       const created = await tx.subscriptionLease.create({
         data: {

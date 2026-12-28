@@ -81,7 +81,14 @@ export function describeTicketBoardsContract(
       h.seedTicket({ id: '504', createdAt: at(3), status: 'Triaged' });
       h.seedTicket({ id: '505', createdAt: at(4), status: 'Deferred' });
       h.seedTicket({ id: '506', createdAt: at(5), status: 'Withdrawn' });
-      expect(await h.port.candidates(h.conn, T0)).toEqual([
+      const result = await h.port.candidates(h.conn, T0);
+      expect(result.skipped).toEqual(
+        expect.arrayContaining([
+          { id: '501', updatedAt: at(-5), reason: 'before_cutoff' },
+          { id: '504', updatedAt: at(3), reason: 'status' },
+        ]),
+      );
+      expect(result.candidates).toEqual([
         { id: '503', createdAt: at(1), updatedAt: at(1), status: 'Not Started' },
         { id: '502', createdAt: at(2), updatedAt: at(2), status: null },
       ]);
@@ -90,7 +97,7 @@ export function describeTicketBoardsContract(
     it('gives each candidate the time it was last changed', async () => {
       const h = factory();
       h.seedTicket({ id: '501', createdAt: at(1), updatedAt: at(9) });
-      expect(await h.port.candidates(h.conn, T0)).toEqual([
+      expect((await h.port.candidates(h.conn, T0)).candidates).toEqual([
         { id: '501', createdAt: at(1), updatedAt: at(9), status: null },
       ]);
     });
@@ -171,7 +178,9 @@ export function describeTicketBoardsContract(
       h.seedTicket({ id: '510', name: 'Visuals', createdAt: at(1), childCount: 1 });
       h.seedTicket({ id: '511', createdAt: at(2), parentId: '510' });
       h.seedTicket({ id: '512', createdAt: at(3), parentChecked: true });
-      expect((await h.port.candidates(h.conn, T0)).map((item) => item.id)).toEqual(['511']);
+      expect((await h.port.candidates(h.conn, T0)).candidates.map((item) => item.id)).toEqual([
+        '511',
+      ]);
       expect((await h.port.ticket(h.conn, '510'))?.childCount).toBeGreaterThan(0);
       expect((await h.port.ticket(h.conn, '511'))?.parent).toEqual({ id: '510', name: 'Visuals' });
       expect(await h.port.ticket(h.conn, '512')).toMatchObject({ parentChecked: true });

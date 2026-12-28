@@ -6,7 +6,13 @@
 import { idParamSchema } from '@rogo/api-schemas';
 import { type Router as ExpressRouter, Router } from 'express';
 import { getLogger } from '../../../logger.js';
+import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import { AGENT_TRACE_RETENTION_DAYS } from '../../../platform/core/domain/settings/traces.js';
+import { getSettings } from '../../../platform/core/ports/Settings.port.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
+import { questionTraceOwnerId } from '../../../shared/core/domain/question-history.js';
+import { scrubValue } from '../../core/domain/agent-trace-redaction.js';
 import { getAgentTraceRepository } from '../../core/ports/AgentTraceRepository.port.js';
 
 import { authorizeTraceAccess } from './tenant-access.js';
@@ -120,3 +126,94 @@ agentToolCallsRouter.get(
     }
   },
 );
+
+export const questionTraceRouter: ExpressRouter = Router();
+
+const findingFields = new Set(['status', 'finding', 'uncertainty', 'evidence']);
+const detailFields = new Set([
+  'path',
+  'file_path',
+  'fromLine',
+  'toLine',
+  'offset',
+  'limit',
+  'pattern',
+  'query',
+  'startLine',
+  'endLine',
+  'lineCount',
+]);
+
+questionTraceRouter.get('/questions/:customerId', async (req, res, next) => {
+  try {
+    const { customerId } = req.params;
+    const sessionId = req.query['owner'];
+    if (sessionId === undefined) {
+      res.json({ data: { customerId } });
+      return;
+    }
+    if (typeof sessionId !== 'string' || !/^[a-z0-9-]{1,100}$/i.test(sessionId)) {
+      res.sendStatus(400);
+      return;
+    }
+    const repositoryId = req.query['repositoryId'];
+    const place =
+      typeof repositoryId === 'string'
+        ? await getOrgDirectory().placeOf('repository', repositoryId)
+        : null;
+    if (
+      typeof repositoryId !== 'string' ||
+      place?.customerId !== customerId ||
+      !(await viewerOf(res).can('work.view', place))
+    ) {
+      res.sendStatus(404);
+      return;
+    }
+    const turns = await getAgentTraceRepository().listTurnsByOwner(
+      'repository-question',
+      questionTraceOwnerId(sessionId, repositoryId),
+    );
+    const days = await getSettings().get(AGENT_TRACE_RETENTION_DAYS);
+    const before = Date.now() - days * 86_400_000;
+    const allowed =
+      turns.length > 0 &&
+      turns.every(
+        (turn) =>
+          turn.owner.customerId === customerId &&
+          (days === 0 || Date.parse(turn.startedAt) >= before),
+      );
+    getLogger().info(
+      { customerId, sessionId, allowed, action: 'question_calls' },
+      'agent_trace.access',
+    );
+    if (!allowed) {
+      res.sendStatus(404);
+      return;
+    }
+    res.json({
+      data: {
+        customerId,
+        turns: turns.map((turn) => ({
+          agentSessionId: turn.agentSessionId,
+          turnIndex: turn.turnIndex,
+          startedAt: turn.startedAt,
+          calls: turn.toolCalls.map((call) => ({
+            callId: call.toolUseId,
+            name: call.name,
+            isError: call.isError,
+            input: scrubValue(
+              null,
+              Object.fromEntries(
+                Object.entries(call.input).filter(([key]) =>
+                  (call.name.endsWith('submit_finding') ? findingFields : detailFields).has(key),
+                ),
+              ),
+            ),
+          })),
+        })),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});

@@ -66,6 +66,7 @@ import { getActivityHeartbeat } from '../../../../change-requests/core/ports/Act
 import { currentRunIds, type RunIds, withRunContext } from '../../../../run-context.js';
 import { DomainError } from '../../../../shared/core/domain/errors.js';
 import { isInsideRoot } from '../../../../shared/core/domain/fs-paths.js';
+import { historyEvent } from '../../../../shared/core/domain/question-history.js';
 import { SUBSCRIPTION_FAILOVER_CLASSES } from '../../../core/domain/providers/errors.js';
 import {
   type ChainLink,
@@ -160,7 +161,19 @@ export class SubscriptionGate implements IHeadlessAgentRunner {
     const anchored = links.find((l) => l.params.resume !== undefined);
     for (;;) {
       const asked = Date.now();
-      const { link, lease } = await this.takeSlot(store, remaining, params, skipped);
+      const { link, lease } = await this.takeSlot(store, remaining, params, skipped).catch(
+        (error: unknown) => {
+          if (params.subscription?.leaseKind === 'question')
+            historyEvent({
+              stage: 'session',
+              operation: 'lease',
+              result: params.signal?.aborted ? 'cancelled' : 'failed',
+              waitMs: Date.now() - asked,
+              cause: error instanceof SubscriptionsUnavailableError ? error.why : 'lease_failed',
+            });
+          throw error;
+        },
+      );
       this.config.logger.info(
         {
           harness: link.harness,
@@ -466,6 +479,15 @@ export class SubscriptionGate implements IHeadlessAgentRunner {
     params: RunParams,
     skipped: Map<number, SkippedLink>,
   ): Promise<{ link: RunLink; lease: SubscriptionLease }> {
+    const asked = Date.now();
+    const question = params.subscription?.leaseKind === 'question';
+    if (question)
+      historyEvent({
+        stage: 'session',
+        operation: 'lease',
+        result: 'started',
+        limitMs: params.subscription?.slotWaitMs,
+      });
     const usable = await this.usableOf(store, candidates, params, skipped);
     const taken = await acquireFirstSlot({
       store,
@@ -491,6 +513,17 @@ export class SubscriptionGate implements IHeadlessAgentRunner {
       this.config.logger.warn({ links: usable.map((l) => l.harness) }, 'subscription.all_busy');
       throw new SubscriptionsUnavailableError('all_busy', [...skipped.values()]);
     }
+    if (question)
+      historyEvent({
+        stage: 'session',
+        operation: 'lease',
+        result: 'ok',
+        operationId: taken.lease.id,
+        waitMs: Date.now() - asked,
+        model: taken.candidate.model,
+        harness: taken.candidate.harness,
+        fallback: taken.candidate.index > 0,
+      });
     return { link: taken.candidate, lease: taken.lease };
   }
 

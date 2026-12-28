@@ -71,6 +71,7 @@ module.exports = {
           String.raw`^apps/api/src/work-tracking/core/ports/(WorkItemReader|WorkItemCreator|WorkItemsInFlight|Attachments|AttachmentOwners|RepositoryFunctionalAreas|WorkItemOrders|RequestCancellation|FunctionalAreaSuggestions|WorkItemWaits|RequestReads|RecordedAuthors|RequestWrites|ForwardedQuestions|WorkStatus|WorkItemProposals)\.port\.ts$`,
           String.raw`^apps/api/src/dispatch/core/ports/(InFlightItems|RequestProgress|OwnerHolds)\.port\.ts$`,
           String.raw`^apps/api/src/change-requests/core/ports/(IntakeActions|BaseMoves)\.port\.ts$`,
+          String.raw`^apps/api/src/models/core/ports/RepositoryQuestions\.port\.ts$`,
           // The plan fit judge's adapter asks through Ask: there is no single Ask port (as dispatch).
           String.raw`^apps/api/src/models/core/ask/(ask|types)\.ts$`,
           String.raw`^apps/api/src/governance/core/ports/FunctionalAreaPublication\.port\.ts$`,

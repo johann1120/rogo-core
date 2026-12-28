@@ -174,6 +174,8 @@ export class MondaySimulator {
     const replay = key === undefined ? undefined : this.stored.get(key);
     if (replay && this.now().getTime() - replay.at < 30 * 60_000)
       return Response.json(replay.reply, { headers: { 'Idempotency-Replayed': 'true' } });
+    const rejection = operation === 'RogoSetValues' ? this.statusRejection(body.variables) : null;
+    if (rejection) return rejection;
     const reply = { data: this.run(operation, body.variables) };
     if (key !== undefined) this.stored.set(key, { reply, at: this.now().getTime() });
     if (body.query.startsWith('mutation') && this.lost > 0) {
@@ -182,6 +184,32 @@ export class MondaySimulator {
     }
     return Response.json(reply);
   };
+
+  private statusRejection(variables: Record<string, unknown>) {
+    const item = this.items.get(String(variables['item']));
+    const columns = this.boards.get(String(variables['board']))?.columns ?? [];
+    const values = jsonOf(variables['values']);
+    for (const [id, value] of Object.entries(values)) {
+      const column = columns.find((entry) => entry.id === id);
+      if (!item || column?.type !== 'status') continue;
+      const label =
+        typeof value === 'object' && value !== null && 'label' in value ? value.label : null;
+      if (typeof label !== 'string' || !column.labels.includes(label))
+        return Response.json({
+          extensions: { request_id: 'sim-status' },
+          errors: [
+            {
+              message: 'Rejected customer label ' + String(label),
+              extensions: {
+                code: 'InvalidStatusLabelException',
+                error_data: { column_id: id, column_value: value },
+              },
+            },
+          ],
+        });
+    }
+    return null;
+  }
 
   replyNext(...replies: (Response | (() => Response | Promise<Response>))[]): void {
     this.queued.push(

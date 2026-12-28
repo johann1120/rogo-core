@@ -10,6 +10,7 @@ export interface StoredTicketPreview {
   readonly verdict: TicketTriageVerdict | null;
   readonly document: TriageDocument;
   readonly resumed: boolean;
+  readonly sources?: { repositoryId: string; revision: string; paths: string[] }[];
 }
 export interface TicketPreviews {
   save(preview: StoredTicketPreview): Promise<void>;

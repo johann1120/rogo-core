@@ -4,6 +4,7 @@ import {
   AskToolImage,
   AskToolRefusedError,
 } from '../../../models/core/ask/types.js';
+import { historyEvent } from '../../../shared/core/domain/question-history.js';
 import type { TicketAttachment } from '../../core/ports/TicketBoards.port.js';
 import type { TicketTriageQuestion } from '../../core/ports/TicketTriageJudge.port.js';
 import { DOCUMENT_TYPES, documentText } from './attachment-text.js';
@@ -14,13 +15,15 @@ export const TRIAGE_ATTACHMENT_LIMITS = {
   textCharacters: 16_000,
 } as const;
 
-const IMAGE_TYPES: Readonly<Record<string, string>> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-};
+const IMAGE_TYPES = new Map(
+  Object.entries({
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    gif: 'image/gif',
+    webp: 'image/webp',
+  }),
+);
 
 const TEXT_TYPES = new Set([
   'txt',
@@ -49,7 +52,7 @@ const TEXT_TYPES = new Set([
 export type AttachmentKind = 'image' | 'text' | 'document' | 'unreadable';
 
 export function attachmentKind(attachment: TicketAttachment): AttachmentKind {
-  if (IMAGE_TYPES[attachment.extension] !== undefined)
+  if (IMAGE_TYPES.has(attachment.extension))
     return attachment.size !== null && attachment.size > TRIAGE_ATTACHMENT_LIMITS.imageBytes
       ? 'unreadable'
       : 'image';
@@ -61,11 +64,13 @@ export function listedAttachments(question: TicketTriageQuestion): TicketAttachm
   return question.ticket.attachments.slice(0, TRIAGE_ATTACHMENT_LIMITS.listed);
 }
 
-export function attachmentLines(question: TicketTriageQuestion): string[] {
+export function attachmentLines(question: TicketTriageQuestion, investigating = false): string[] {
   const listed = listedAttachments(question);
   if (listed.length === 0) return ['Attachments: (none)'];
   return [
-    'Attachments (open every readable one with ticket_attachment before you decide):',
+    investigating
+      ? 'Attachments (open every readable one with read_attachment before answering):'
+      : 'Attachments (open every readable one with ticket_attachment before you decide):',
     ...listed.map((attachment) => {
       const kind = attachmentKind(attachment);
       const how =
@@ -89,6 +94,8 @@ export function triageAttachmentTool(
     (attachment) => attachmentKind(attachment) !== 'unreadable',
   );
   if (read === undefined || listed.length === 0) return [];
+  const files = question.evaluation?.attachments ?? new Map<string, ReturnType<typeof read>>();
+  if (question.evaluation) question.evaluation.attachments = files;
   const texts = new Map<string, string>();
   const textOf = async (attachment: TicketAttachment, content: Buffer): Promise<string> => {
     const known = texts.get(attachment.id);
@@ -113,14 +120,31 @@ export function triageAttachmentTool(
         const attachment = listed.find((one) => one.id === id);
         if (attachment === undefined)
           throw new AskToolRefusedError(`No readable attachment ${id}. Use an id from the list.`);
-        const file = await read(id);
+        const cached = files.get(id);
+        historyEvent({
+          stage: 'attachment',
+          operation: 'read',
+          result: 'started',
+          attachmentId: id,
+          reused: cached !== undefined,
+        });
+        const loaded = cached ?? read(id);
+        files.set(id, loaded);
+        const file = await loaded;
+        historyEvent({
+          stage: 'attachment',
+          operation: 'read',
+          result: file ? 'ok' : 'refused',
+          attachmentId: id,
+          bytes: file?.content.length,
+        });
         if (file === null)
           throw new AskToolRefusedError(`Attachment ${id} is no longer on the ticket.`);
-        opened.add(id);
-        const mimeType = IMAGE_TYPES[attachment.extension];
+        const mimeType = IMAGE_TYPES.get(attachment.extension);
         if (mimeType !== undefined) {
           if (file.content.length > TRIAGE_ATTACHMENT_LIMITS.imageBytes)
             throw new AskToolRefusedError(`Attachment ${id} is too large to view.`);
+          opened.add(id);
           return new AskToolImage(
             `${attachment.name} (${mimeType})`,
             file.content.toString('base64'),
@@ -128,6 +152,7 @@ export function triageAttachmentTool(
           );
         }
         const text = await textOf(attachment, file.content);
+        opened.add(id);
         const from = Number(input['fromCharacter'] ?? 0);
         const end = Math.min(text.length, from + TRIAGE_ATTACHMENT_LIMITS.textCharacters);
         return {

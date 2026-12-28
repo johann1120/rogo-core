@@ -305,6 +305,7 @@ import {
   barePath,
   conversationOwnerReason,
   repoEnvFile,
+  repositoryQuestionOwnerReason,
   siblingsOwnerReason,
   worktreesRoot,
 } from '../change-requests/core/domain/worktree-layout.js';
@@ -794,6 +795,10 @@ import {
   registerProviderRegistry,
 } from '../models/core/ports/ProviderRegistry.port.js';
 import {
+  getRepositoryQuestions,
+  registerRepositoryQuestions,
+} from '../models/core/ports/RepositoryQuestions.port.js';
+import {
   hasSubscriptionLogin,
   registerSubscriptionLogin,
 } from '../models/core/ports/SubscriptionLogin.port.js';
@@ -806,6 +811,11 @@ import {
   resetSubscriptionUsageProbes,
 } from '../models/core/ports/SubscriptionUsageProbe.port.js';
 import { registerTextCompletion } from '../models/core/ports/TextCompletion.port.js';
+import { resolveQuestionScope } from '../models/core/repository-questions/scope.js';
+import { RepositoryQuestionService } from '../models/core/repository-questions/service.js';
+import { synthesize } from '../models/core/repository-questions/synthesis.js';
+import { repositoryQuestionTools } from '../models/features/repository-questions/tools.js';
+import { repositoryInvestigator } from '../models/infrastructure/agents/repository-questions/investigate.js';
 import {
   ASK_ACTIVITY,
   ASSIGNED_ROUTE,
@@ -840,6 +850,7 @@ import { PrismaProviderAdmin } from '../models/infrastructure/data/prisma/Prisma
 import { PrismaProviderRegistry } from '../models/infrastructure/data/prisma/PrismaProviderRegistry.js';
 import { PrismaSubscriptionStore } from '../models/infrastructure/data/prisma/PrismaSubscriptionStore.js';
 import { subscriptionHarnessesInUse } from '../models/infrastructure/data/prisma/subscription-use.js';
+import { GitRepositoryQuestionCheckouts } from '../models/infrastructure/git/GitRepositoryQuestionCheckouts.js';
 import { HttpProviderDiscovery } from '../models/infrastructure/HttpProviderDiscovery.js';
 import { FileRatesSnapshot } from '../models/infrastructure/providers/FileRatesSnapshot.js';
 import { ProviderCompletion } from '../models/infrastructure/providers/ProviderCompletion.js';
@@ -2632,6 +2643,41 @@ export async function wireSharedPorts(
     logger: log,
   });
 
+  const questionTrees = new ReadOnlyWorktrees({
+    execution: processGitExecution,
+    baseDir: path.join(env.DATA_DIR, 'worktrees', 'repository-questions'),
+    owner: (id) => repositoryQuestionOwnerReason(env.ROGO_STACK, id),
+    sourceRoot: env.SOURCE_ROOT,
+    resolveRepoRoot,
+    git: gitService,
+    repositories: new PrismaRepositoryService(prisma),
+    logger: log,
+  });
+
+  registerRepositoryQuestions(
+    new RepositoryQuestionService({
+      resolve: resolveQuestionScope,
+      synthesize,
+      run: repositoryInvestigator({
+        checkouts: new GitRepositoryQuestionCheckouts(questionTrees),
+        git: gitService,
+        runs: getFeatureHeadlessRuns,
+        agentFor: async (repositoryId) => {
+          const resolved = await getEffectiveAgentResolver().resolve({
+            activityType: 'repository_question',
+            repositoryId,
+          });
+          return resolved?.assignment.agentId ?? null;
+        },
+        engine: () => ({
+          persister: getArtifactPersister(),
+          comments: getStepCommentService(),
+          audit: getAuditEmitter(),
+          ...runToolsPorts(),
+        }),
+      }),
+    }),
+  );
   wireSimilarityIndex(prisma);
   log.info({ adapter: env.SIMILARITY_ADAPTER }, 'infrastructure.similarity.wired');
 
@@ -4886,7 +4932,7 @@ function wireAgentApprovals(prisma: PrismaClient, boot: BootValues): AgentApprov
   registerOperatorTools(OPERATOR_TOOLS);
   registerBotToolsets();
   registerProductActExecutors();
-  registerProductToolset();
+  registerProductToolset(repositoryQuestionTools());
   registerSiteAskReads(siteAskReads);
   registerSiteMessageLedger(new PrismaSiteMessageLedger(prisma));
   registerDocumentRenderer(new LibraryDocumentRenderer());
@@ -5087,19 +5133,7 @@ function wireTicketBoards(prisma: PrismaClient, systems: ISystemStore): TicketBo
   registerTicketTriageStore(store);
   const judge = new AskTicketTriageJudge({
     promptRoot: env.PROMPT_ROOT,
-    areas: getRepositoryFunctionalAreas(),
-    git: getGitService(),
-    codeHead: async (repositoryId) => {
-      const repository = await getRepositoryService().findById(repositoryId);
-      if (!repository) return null;
-      const git = getGitService();
-      try {
-        await git.ensureBareClone(repository.id, repository.repoUrl);
-      } catch (error) {
-        getLogger().warn({ repositoryId, err: error }, 'ticket_triage.code_fetch_failed');
-      }
-      return git.headSha(repository.id, `origin/${repository.defaultBranch}`);
-    },
+    questions: getRepositoryQuestions(),
   });
   registerTicketTriageJudge(judge);
   const scope = { directory: getOrgDirectory(), work };
@@ -5139,6 +5173,21 @@ function wireTicketBoards(prisma: PrismaClient, systems: ISystemStore): TicketBo
     logger: getLogger(),
   });
   const triage = new TicketTriageService({
+    currentEvidence: async (repositoryId, revision, paths) => {
+      const repo = await getRepositoryService().findById(repositoryId);
+      if (!repo?.isActive) return false;
+      const git = getGitService();
+      await git.ensureBareClone(repositoryId, repo.repoUrl);
+      const current = await git.headSha(repositoryId, `origin/${repo.defaultBranch}`);
+      if (!current) return false;
+      if (current === revision) return true;
+      for (const file of paths) {
+        const prior = await git.readFileAtSha(repositoryId, revision, file);
+        if (prior === null || prior !== (await git.readFileAtSha(repositoryId, current, file)))
+          return false;
+      }
+      return true;
+    },
     links,
     maxNewItemsPerDay,
     connections,

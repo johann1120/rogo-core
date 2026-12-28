@@ -728,6 +728,7 @@ export const subscriptionsList = typed(subscriptionsListResultSchema, {
       maxConcurrent: 2,
       minPercentLeft: 10,
       maxAnalysis: 1,
+      maxQuestions: 4,
       planPriceUsdMonthly: null,
       cooldown: null,
       usage: {
@@ -754,6 +755,7 @@ export const subscriptionsList = typed(subscriptionsListResultSchema, {
       maxConcurrent: 1,
       minPercentLeft: 10,
       maxAnalysis: 1,
+      maxQuestions: 4,
       planPriceUsdMonthly: null,
       cooldown: { until: '2026-10-19T02:00:00.000Z', reason: 'needs_login', model: null },
       usage: null,

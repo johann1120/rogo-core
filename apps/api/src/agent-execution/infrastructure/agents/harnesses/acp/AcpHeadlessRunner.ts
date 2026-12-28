@@ -1754,7 +1754,8 @@ function foldInto(
       pending.isError = update.status === 'failed';
       if (update.text !== null) pending.resultSummary = update.text.slice(0, 2000);
       acc.pending.delete(update.id);
-      const durationMs = toolEnded(acc, params, update.id, pending.isError, update.text);
+      const eventText = update.eventText(pending.name);
+      const durationMs = toolEnded(acc, params, update.id, pending.isError, eventText);
       logToolEnded(sink.logger, sink.fields, {
         toolUseId: update.id,
         tool: pending.name,

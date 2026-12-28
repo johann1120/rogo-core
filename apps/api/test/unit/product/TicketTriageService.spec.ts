@@ -430,7 +430,7 @@ describe('TicketTriageService.pass', () => {
         failure: 'judge_failed',
       },
     ]);
-    const written = JSON.stringify(h.logged);
+    const written = JSON.stringify(h.logged).replaceAll(h.connection.id, '');
     for (const secret of [SECRET_TEXT, REPORTER_EMAIL, REPORTER, 'v1:sealed', '4111'])
       expect(written).not.toContain(secret);
   });
@@ -492,6 +492,28 @@ describe('TicketTriageService.pass', () => {
     await h.pass();
     expect(h.judge.questions[0]?.openDevItems).toEqual([]);
     expect(h.judge.questions[1]?.openDevItems).toHaveLength(1);
+  });
+
+  it.each([
+    'no_token',
+    'rate_limited',
+    'unavailable',
+    'timeout',
+  ] as const)('stops on %s during a write without charging a ticket', async (category) => {
+    const h = await triageHarness();
+    h.boards.addTicket({ id: '501', createdAt: AFTER });
+    h.boards.addTicket({ id: '502', createdAt: AFTER });
+    h.judge.answer(validNew(), validNew());
+    vi.spyOn(h.boards, 'createItem').mockRejectedValueOnce(
+      new TicketBoardError(category, 'Connection interrupted'),
+    );
+    expect(await h.pass()).toEqual({
+      status: 'stopped',
+      tickets: [{ ticketId: '501', outcome: 'failed', failure: `board_${category}` }],
+    });
+    expect(await h.failures.list(h.connection.id)).toEqual([]);
+    expect(h.judge.questions).toHaveLength(1);
+    expect(h.boards.devItems.size).toBe(0);
   });
 
   it('stops the pass when Monday refuses the token, and when the pass is aborted', async () => {

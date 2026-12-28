@@ -182,10 +182,11 @@ const SITE_ONLY: ReadonlySet<string> = new Set([
   'site_proposal_decline',
 ]);
 
-export function registerProductToolset() {
+export function registerProductToolset(questionTools: readonly CatalogTool[]) {
   const acts = [...recordActs(), ...areaActs(), ...contentActs(), ...planActs(), ...siteActs()];
   const tools = [
     ...reads(),
+    ...questionTools,
     ...acts.map((entry) => {
       if (entry.tool.name === 'product_work_edit' || SITE_ONLY.has(entry.tool.name))
         return { ...entry.tool, siteOnly: true };

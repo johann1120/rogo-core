@@ -52,6 +52,7 @@ export function describeSubscriptionStoreContract(
         maxConcurrent: 6,
         minPercentLeft: 10,
         maxAnalysis: 1,
+        maxQuestions: 4,
         planPriceUsdMonthly: null,
         cooldown: null,
         usage: null,
@@ -179,6 +180,19 @@ export function describeSubscriptionStoreContract(
     });
 
     // run-analysis-service 6.7: an analysis is outside the slot count (operator decision).
+    it('counts questions independently of steps and analyses', async () => {
+      const harness = h.harness();
+      await h.port.ensure([harness]);
+      await h.port.updateSettings(harness, { maxConcurrent: 1, maxAnalysis: 1, maxQuestions: 1 });
+      for (const kind of ['analysis', 'headless', 'question'] as const) {
+        expect(
+          await h.port.acquireLease(harness, { kind, holder: kind, ttlMs: TTL }),
+        ).toMatchObject({ kind });
+      }
+      expect(
+        await h.port.acquireLease(harness, { kind: 'question', holder: 'second', ttlMs: TTL }),
+      ).toBeNull();
+    });
     it("counts an analysis apart: it never takes a step's slot, and maxAnalysis caps it alone", async () => {
       const harness = h.harness();
       await h.port.ensure([harness]);

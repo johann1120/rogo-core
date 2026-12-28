@@ -1,6 +1,7 @@
 // Only scheduling mechanics and explicitly scoped lease/run lifetimes may own intervals.
 // Process maintenance belongs to startSweep, whose stop/drain and execution frame are shared.
 const INTERVAL_OWNERS = new Map([
+  ['shared/infrastructure/git/ReadOnlyWorktrees.ts', 'One active checkout lease heartbeat.'],
   ['run-context.ts', 'The process SweepRunner timer adapter.'],
   [
     'platform/infrastructure/observability/NodeRuntimeSource.ts',

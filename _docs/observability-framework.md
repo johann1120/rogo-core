@@ -1335,3 +1335,29 @@ connections. A connection alone does not establish that a provider answered.
 The shared development database records slot leases. The disposable database
 receives trial cooldowns and usage updates. A capture failure emits `executor.replay.capture_gap` with the
 attempt identity. Keep prompts, session files and customer content out of operational logs.
+
+## Repository questions and ticket history
+
+Run `pnpm logs ticket 13875738020` or `pnpm logs question <id>` on Core.
+On a box use `rogo-deploy logs shyfox/rogo-core ticket <id>`. Substitute
+`board <id>` or `connection <id>` to find poll and provider errors before
+a ticket was observed. A shared board and overlapping times do not establish
+which ticket caused a failure. A board lookup includes both sides of a connection.
+
+Set `ROGO_API_TOKEN` for a signed-in stack. The operator needs customer-wide
+`work.view`. The command checks access against the selected stack's API before
+displaying a customer's events. With a project override, point `API_URL` at that
+project's API too. Add `--json` for structured output or `--expand` for retained
+session calls. A detail read checks each trace's owner customer and logs the access.
+Tool input follows the existing capture policy. A basename or byte count means
+the full input was redacted. Missing detail can also mean access was revoked,
+the provider did not report calls, or the trace expired.
+
+The lookup pages forward through the requested window, defaulting to 720 hours.
+Use `--since=24h` for a shorter one. Compare the reported UTC bounds with the
+stack's retention. An unobserved ID cannot distinguish missing access, expired
+logs or work that never ran. A missing terminal event can indicate work in progress
+or an interruption. Check the elapsed time, session and next scheduled sweep.
+Use the attempt ID to separate retries and the call ID to match starts and ends
+within each session. Sequence numbers belong to one stream. These fields are
+structured data in `repository.history` at info level, never Loki labels.

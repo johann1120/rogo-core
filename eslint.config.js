@@ -850,6 +850,7 @@ export default [
       'apps/api/scripts/activity-bench/bank.ts',
       'apps/api/src/shared/infrastructure/git/{workspace,workspace-lfs}.ts',
       'apps/api/test/integration/activity-replay-*.process.spec.ts',
+      'apps/api/test/integration/repository-question-checkouts.process.spec.ts',
     ],
     rules: { 'security/detect-non-literal-fs-filename': 'off' },
   },

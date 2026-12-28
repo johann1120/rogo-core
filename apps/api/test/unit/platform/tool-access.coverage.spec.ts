@@ -8,18 +8,17 @@
 import * as schemas from '@rogo/api-schemas';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-
 import {
   NOT_PEOPLE_KEYS,
   PERSON_BY_PARENTS,
   PERSON_KEYS,
 } from '../../../src/agent-execution/core/domain/model-redaction.js';
-
 import { registerCrToolset } from '../../../src/change-requests/features/agent-interface/mcp.routes.js';
 import {
   ACT_ALONE_TOOL_NAMES,
   GATED_TOOL_NAMES,
 } from '../../../src/change-requests/features/agent-interface/policy.js';
+import { repositoryQuestionTools } from '../../../src/models/features/repository-questions/tools.js';
 import { registerOperatorTools } from '../../../src/organization/core/ports/OperatorTools.port.js';
 import { OPERATOR_TOOLS } from '../../../src/organization/features/identity/operator-tools.js';
 import {
@@ -340,7 +339,7 @@ beforeAll(() => {
   registerWorkToolset();
   registerOperatorTools(OPERATOR_TOOLS);
   registerBotToolsets();
-  registerProductToolset();
+  registerProductToolset(repositoryQuestionTools());
 });
 
 afterAll(() => {

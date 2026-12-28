@@ -230,6 +230,7 @@ describe('globalDefaultPolicy', () => {
         "assist → runConversation",
         "claim_verifier → gptChain",
         "intake_needs → claudeChain",
+        "repository_question → gptChain",
       ]
     `);
   });

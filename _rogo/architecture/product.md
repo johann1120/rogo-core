@@ -512,5 +512,12 @@ Development items excluding the catch-all are Done and at least one qualifies. S
 - **Boundaries.** Product reaches work-tracking and change requests only through `TicketWork`.
   - `ComposedTicketWork` in the composition root implements it.
   - The judge asks through the `ticket_triage` Ask purpose.
-  - Its code evidence is the code map's functional areas from `RepositoryFunctionalAreas`, and
-    the likely code it names is marked as a hypothesis.
+  - Use the Models `RepositoryQuestions` port for verified findings at pinned revisions.
+    Keep placement, ticket attachments and board credentials under Product control.
+    Never pass board credentials to an investigation. Group module aliases sharing
+    one repository and reuse the findings for a corrected verdict. Refuse placement
+    on incomplete evidence and check cited files against current heads before applying
+    a preview. A stopped evaluation never consumes a ticket attempt.
+  - Persist the link post before the status write. Keep a rejected item open for
+    reconciliation with the same operation ID on retry. Stop the pass on lost access,
+    throttling, timeout or outage. Keep unrelated work moving after item errors.

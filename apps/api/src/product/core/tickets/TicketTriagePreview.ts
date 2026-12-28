@@ -59,23 +59,25 @@ export class TicketTriagePreview implements TicketBoardControls {
   }
   async of(connectionId: string, ticketId: string) {
     const pass = await this.pass(connectionId);
-    const prepared = await checked(pass.preview(ticketId));
-    if (!prepared)
-      throw new TicketBoardRefusedError('NOTHING_TO_DO', 'No pending work for this ticket.');
-    const previewId = randomUUID();
-    await this.previews.save({
-      ...prepared,
-      id: previewId,
-      connectionId,
-      ticketId,
-      createdAt: pass.now(),
+    return pass.manual(ticketId, 'preview', async () => {
+      const prepared = await checked(pass.preview(ticketId));
+      if (!prepared)
+        throw new TicketBoardRefusedError('NOTHING_TO_DO', 'No pending work for this ticket.');
+      const previewId = randomUUID();
+      await this.previews.save({
+        ...prepared,
+        id: previewId,
+        connectionId,
+        ticketId,
+        createdAt: pass.now(),
+      });
+      return {
+        previewId,
+        verdict: prepared.verdict,
+        outcome: prepared.document.outcome,
+        lines: describePlan(prepared.document),
+      };
     });
-    return {
-      previewId,
-      verdict: prepared.verdict,
-      outcome: prepared.document.outcome,
-      lines: describePlan(prepared.document),
-    };
   }
   async run({ connectionId, previewId, workItemId }: TicketBoardRunInput) {
     const key = ticketTriageLeaseKey(connectionId);
@@ -89,7 +91,11 @@ export class TicketTriagePreview implements TicketBoardControls {
       const preview = previewId ? await this.previews.get(connectionId, previewId) : null;
       if (!preview || pass.now().getTime() - preview.createdAt.getTime() >= TICKET_PREVIEW_TTL_MS)
         throw new TicketBoardRefusedError('PREVIEW_STALE', 'Preview this ticket again.');
-      return { outcome: await checked(pass.applyPreview(preview)) };
+      return {
+        outcome: await pass.manual(preview.ticketId, 'apply', () =>
+          checked(pass.applyPreview(preview)),
+        ),
+      };
     } finally {
       await this.leases.release(key, holder);
     }

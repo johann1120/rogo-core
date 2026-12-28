@@ -84,6 +84,7 @@ import {
   resetRequestProgress,
 } from '../../src/dispatch/core/ports/RequestProgress.port.js';
 import { ProductProgress } from '../../src/dispatch/core/product-progress/ProductProgress.js';
+import { repositoryQuestionTools } from '../../src/models/features/repository-questions/tools.js';
 import { SiteGrants } from '../../src/organization/core/grants/SiteGrants.js';
 import { StoredGrants } from '../../src/organization/core/grants/StoredGrants.js';
 import {
@@ -1648,7 +1649,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   registerOperatorTools(OPERATOR_TOOLS);
   registerBotToolsets();
   registerProductActExecutors();
-  registerProductToolset();
+  registerProductToolset(repositoryQuestionTools());
   registerSiteAskReads(siteAskReads);
   const siteMessages = new FakeSiteMessageLedger();
   registerSiteMessageLedger(siteMessages);

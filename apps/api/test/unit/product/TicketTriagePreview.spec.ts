@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { FakeTicketPreviews } from '../../../src/product/core/ports/__fakes__/FakeTicketPreviews.js';
 import { TicketTriagePreview } from '../../../src/product/core/tickets/TicketTriagePreview.js';
 import { FakeSweepLeases } from '../../../src/shared/core/ports/__fakes__/FakeSweepLeases.js';
@@ -108,4 +108,46 @@ it('describes text and placement and refuses a ticket that became a parent', asy
   await expect(h.run(result.previewId)).rejects.toThrow();
   await expect(h.preview()).rejects.toThrow();
   expect(h.boards.calls.filter((call) => call.operationId)).toEqual([]);
+});
+
+it.each([
+  true,
+  false,
+])('checks cited files at the current head before applying a preview (unchanged %s)', async (unchanged) => {
+  const h = await harness();
+  const judge = h.judge.judge.bind(h.judge);
+  vi.spyOn(h.judge, 'judge').mockImplementation((question, accept) => {
+    if (!question.evaluation) throw new Error('Missing evaluation');
+    question.evaluation.findings = [
+      {
+        repositoryId: h.ids.repository,
+        revision: 'a'.repeat(40),
+        aliases: ['Portal'],
+        sessionId: 'session',
+        responsibilities: 'Export',
+        finding: 'Export',
+        status: 'supported',
+        uncertainty: '',
+        evidence: [{ path: 'export.ts', fromLine: 1, toLine: 2 }],
+      },
+    ];
+    return judge(question, accept);
+  });
+  h.judge.answer(validNew());
+  const currentEvidence = vi.fn(() => Promise.resolve(unchanged));
+  const control = new TicketTriagePreview(
+    { ...h.service.deps, currentEvidence },
+    h.mirror,
+    h.previews,
+    new FakeSweepLeases(),
+  );
+  const { previewId } = await control.of(h.connectionId, '501');
+  const run = control.run({ connectionId: h.connectionId, previewId });
+  if (unchanged) await expect(run).resolves.toMatchObject({ outcome: 'triaged' });
+  else {
+    await expect(run).rejects.toMatchObject({ code: 'PREVIEW_STALE' });
+    expect(h.boards.calls.some((c) => c.operationId)).toBe(false);
+    expect(await h.store.get(h.connectionId, '501')).toBeNull();
+  }
+  expect(currentEvidence).toHaveBeenCalledWith(h.ids.repository, 'a'.repeat(40), ['export.ts']);
 });

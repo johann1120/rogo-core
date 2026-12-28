@@ -1,6 +1,9 @@
 import { type Router as ExpressRouter, Router } from 'express';
 import { activityAssignmentsRouter } from '../agent-execution/features/activity-assignments/activity-assignments.routes.js';
-import { agentToolCallsRouter } from '../agent-execution/features/agent-trace/agent-trace.routes.js';
+import {
+  agentToolCallsRouter,
+  questionTraceRouter,
+} from '../agent-execution/features/agent-trace/agent-trace.routes.js';
 import { agentsRouter } from '../agent-execution/features/agents/agents.routes.js';
 import { assistRouter } from '../agent-execution/features/assist/assist.routes.js';
 import { siteConversationsRouter } from '../agent-execution/features/assist/site.routes.js';
@@ -220,6 +223,7 @@ export function buildApiRouter(): ExpressRouter {
   mountPeople(router, '/change-requests', personAsksRouter);
   mountPeople(router, '/step-ins', stepInsRouter);
   mountPeople(router, '/change-requests', agentToolCallsRouter);
+  mountPeople(router, '/agent-trace', questionTraceRouter);
   // Stage 2 chunk 4e — change request intake: a work item shaped into the
   // change requests that do it.
   mountPeople(router, '/cr-intake', crIntakeRouter);

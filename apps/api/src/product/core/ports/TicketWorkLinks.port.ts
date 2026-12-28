@@ -14,6 +14,7 @@ export interface TicketWorkLink {
   readonly decision: TicketProposalDecision | null;
   readonly workItemId: string | null;
   readonly mirroredStatus: string | null;
+  readonly statusOperationId?: string | null;
   readonly linkPosted: boolean;
   readonly needsOperator: boolean;
   readonly open: boolean;

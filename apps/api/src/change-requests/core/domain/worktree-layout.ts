@@ -152,6 +152,10 @@ export function siblingsOwnerReason(stack: string, crId: string): string {
   return `rogo:${stack}:cr-siblings:${crId}`;
 }
 
+export function repositoryQuestionOwnerReason(stack: string, id: string): string {
+  return `rogo:${stack}:repository-question:${id}`;
+}
+
 export function intakeOwnerReason(stack: string, intakeId: string): string {
   return `rogo:${stack}:cr-intake:${intakeId}`;
 }

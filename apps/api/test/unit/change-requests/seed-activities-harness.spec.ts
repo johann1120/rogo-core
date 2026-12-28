@@ -13,12 +13,12 @@ const byName = (a: string, b: string) => a.localeCompare(b);
 describe("prisma/seed.ts's activities against the integration harness's", () => {
   const seeded = activitySeedRows().map((row) => row.activityType);
 
-  it('seeds 47 activity rows, each type once', () => {
-    expect(seeded).toHaveLength(47);
-    expect(new Set(seeded).size).toBe(47);
+  it('seeds 48 activity rows, each type once', () => {
+    expect(seeded).toHaveLength(48);
+    expect(new Set(seeded).size).toBe(48);
   });
 
-  it('the harness carries every seeded type but the six named here', () => {
+  it('the harness carries every seeded type but the seven named here', () => {
     const harness = new Set<string>(SEEDED_ACTIVITIES);
     // Seeded types no int spec reaches through the harness's store. A new seeded type lands in
     // this list (and fails here) until the harness's `SEEDED_ACTIVITIES` gains it too.
@@ -30,16 +30,17 @@ describe("prisma/seed.ts's activities against the integration harness's", () => 
         'development_resolver_l1',
         'intake_needs',
         'refutation',
+        'repository_question',
       ].toSorted(byName),
     );
   });
 
-  it('every live seeded type is in the harness, apart from `ask`, `claim_verifier` and `intake_needs`', () => {
+  it('every live seeded type is in the harness, apart from `ask`, `claim_verifier` , `intake_needs` and `repository_question`', () => {
     const harness = new Set<string>(SEEDED_ACTIVITIES);
     const liveMissing = activitySeedRows()
       .filter((row) => row.live && !harness.has(row.activityType))
       .map((row) => row.activityType)
       .toSorted(byName);
-    expect(liveMissing).toEqual(['ask', 'claim_verifier', 'intake_needs']);
+    expect(liveMissing).toEqual(['ask', 'claim_verifier', 'intake_needs', 'repository_question']);
   });
 });

@@ -221,6 +221,7 @@ function SettingsForm({
     problems.maxConcurrent !== undefined ||
     problems.minPercentLeft !== undefined ||
     problems.maxAnalysis !== undefined ||
+    problems.maxQuestions !== undefined ||
     problems.planPrice !== undefined;
   const typedMax = Number(draft.maxConcurrent);
   const warning = concurrencyWarning(
@@ -332,6 +333,31 @@ function SettingsForm({
           </FieldHint>
         </Field>
         <Field>
+          <Label htmlFor={`${ids}-questions`}>Max questions</Label>
+          <Input
+            id={`${ids}-questions`}
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={MAX_SUBSCRIPTION_CONCURRENT}
+            step={1}
+            value={draft.maxQuestions}
+            disabled={busy}
+            aria-invalid={problems.maxQuestions === undefined ? undefined : true}
+            aria-describedby={`${ids}-questions-hint`}
+            onChange={(event) => {
+              const maxQuestions = event.target.value;
+              setDraft((was) => ({ ...was, maxQuestions }));
+            }}
+          />
+          <FieldHint
+            id={`${ids}-questions-hint`}
+            tone={problems.maxQuestions === undefined ? 'muted' : 'error'}
+          >
+            {problems.maxQuestions ?? 'Repository questions it can run at once.'}
+          </FieldHint>
+        </Field>
+        <Field>
           <Label htmlFor={`${ids}-price`}>Monthly price (USD)</Label>
           <Input
             id={`${ids}-price`}
@@ -376,8 +402,9 @@ function SettingsForm({
 }
 
 function Leases({ subscription }: { readonly subscription: Subscription }) {
-  const { leases, maxConcurrent, maxAnalysis, displayName } = subscription;
+  const { leases, maxConcurrent, maxAnalysis, maxQuestions, displayName } = subscription;
   const slots = slotLeases(leases).length;
+  const questions = leases.filter((lease) => lease.kind === 'question').length;
   const analyses = leases.filter((lease) => lease.kind === 'analysis').length;
   return (
     <div className="flex flex-col gap-1.5">
@@ -389,6 +416,11 @@ function Leases({ subscription }: { readonly subscription: Subscription }) {
         {analyses > 0 ? (
           <span className="font-normal normal-case tracking-normal">
             · {analyses} of {maxAnalysis} run analyses
+          </span>
+        ) : null}
+        {questions > 0 ? (
+          <span className="font-normal normal-case tracking-normal">
+            · {questions} of {maxQuestions} repository questions
           </span>
         ) : null}
       </h3>
@@ -533,7 +565,7 @@ function SubscriptionCard({
         </div>
         <SettingsForm
           // A fresh draft once the page is read again with what was saved.
-          key={`${String(subscription.enabled)}:${String(subscription.maxConcurrent)}:${String(subscription.minPercentLeft)}:${String(subscription.maxAnalysis)}:${String(subscription.planPriceUsdMonthly)}`}
+          key={`${String(subscription.enabled)}:${String(subscription.maxConcurrent)}:${String(subscription.minPercentLeft)}:${String(subscription.maxAnalysis)}:${String(subscription.maxQuestions)}:${String(subscription.planPriceUsdMonthly)}`}
           subscription={subscription}
           busy={busy}
           onSave={(body) => {

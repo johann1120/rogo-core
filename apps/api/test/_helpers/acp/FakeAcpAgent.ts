@@ -57,6 +57,7 @@ export type FakeStep =
       locations?: string[];
       reported?: number;
       outcome?: 'failed';
+      rawOutput?: unknown;
     }
   // A call to one of the client's MCP tools, over HTTP, exactly as dsh does.
   // The agent then says the result's text (so a spec can read it back). `server` names the
@@ -264,7 +265,12 @@ export function createFakeAcpAgent(
       }
       // A cancel that landed while the ask was open ends the turn here.
       if (cancelled.has(sessionId)) return 'cancelled';
-      await send(sessionId, { sessionUpdate: 'tool_call_update', toolCallId, status });
+      await send(sessionId, {
+        sessionUpdate: 'tool_call_update',
+        toolCallId,
+        status,
+        ...(step.rawOutput !== undefined && { rawOutput: step.rawOutput }),
+      });
       if (status === 'failed') {
         await send(sessionId, {
           sessionUpdate: 'agent_message_chunk',

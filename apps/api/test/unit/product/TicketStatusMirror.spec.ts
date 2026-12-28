@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-
 import type { CrStatus, WorkItemStatus } from '@rogo/api-schemas';
-import { describe, expect, it } from 'vitest';
-
+import { describe, expect, it, vi } from 'vitest';
+import { TicketStatusConsumer } from '../../../src/infrastructure/ticket-status-consumer.js';
+import { TicketBoardError } from '../../../src/product/core/ports/TicketBoards.port.js';
 import type { TicketChangeRequest } from '../../../src/product/core/ports/TicketWork.port.js';
+import { TicketStatusMirror } from '../../../src/product/core/tickets/TicketStatusMirror.js';
 import { TRIAGE_FROM, triageHarness, validNew } from './ticket-triage.fixture.js';
 
 const AFTER = new Date(TRIAGE_FROM.getTime() + 60_000);
@@ -387,4 +388,150 @@ it('reserves one top-level item for direct work without a mapped parent', async 
     },
   ]);
   expect(await h.links.byWorkItem(id)).toMatchObject([{ parentItemId: null, groupId: 'new' }]);
+});
+
+function restart(h: Harness) {
+  return new TicketStatusMirror({
+    ...h,
+    report: vi.fn(),
+    maxNewItemsPerDay: () => Promise.resolve(h.settings.max),
+  });
+}
+
+it('a rejected event leaves only the status pending across restart and retries with the same key', async () => {
+  const h = await triageHarness();
+  const { proposalId, devItemId } = await triaged(h);
+  const workItemId = accept(h, proposalId);
+  const status = vi
+    .spyOn(h.boards, 'setColumns')
+    .mockRejectedValueOnce(new TicketBoardError('rejected_value', 'Rejected'));
+  const consumer = new TicketStatusConsumer({
+    mirror: h.mirror,
+    ordering: { proposalDecided: vi.fn() },
+    enabled: () => Promise.resolve(true),
+    workItemOfChangeRequest: () => Promise.resolve(null),
+    logger: { warn: vi.fn() },
+  });
+  await consumer.consume({
+    type: 'work.signal.proposal_decided',
+    eventId: 'signal',
+    correlationId: 'correlation',
+    occurredAt: AFTER.toISOString(),
+    changeRequestId: '',
+    data: { proposalId },
+  });
+  expect(await h.links.byProposal(proposalId)).toMatchObject({
+    linkPosted: true,
+    mirroredStatus: null,
+    workItemId,
+    open: true,
+  });
+  const reads = h.callsOf('updatesSince').length;
+  const mirror = restart(h);
+  expect(await mirror.reconcile(h.connection.id)).toBe(1);
+  expect(await mirror.reconcile(h.connection.id)).toBe(0);
+  expect(h.callsOf('updatesSince')).toHaveLength(reads);
+  expect(linkUpdates(h, devItemId)).toHaveLength(1);
+  expect(status).toHaveBeenCalledTimes(2);
+  expect(status.mock.calls[1]?.[3]).toBe(status.mock.calls[0]?.[3]);
+  expect(h.boards.devItems.get(devItemId)?.status).toBe('Queued');
+  move(h, workItemId, 'in_progress');
+  await mirror.workItemChanged(workItemId);
+  move(h, workItemId, 'todo');
+  await mirror.workItemChanged(workItemId);
+  expect(h.boards.devItems.get(devItemId)?.status).toBe('Queued');
+  expect(status.mock.calls[3]?.[3]).not.toBe(status.mock.calls[0]?.[3]);
+});
+
+it('a rejected update leaves the next link and completion eligible in this same sweep', async () => {
+  const h = await triageHarness();
+  const bad = await triaged(h);
+  h.boards.addTicket({ id: '502', createdAt: AFTER });
+  h.judge.answerFor('502', validNew());
+  await h.pass();
+  const rows = await h.links.open(h.connection.id);
+  const healthy = rows.find((row) => row.ticketId === '502');
+  if (!healthy?.proposalId || !healthy.devItemId) throw new Error('Missing proposal');
+  accept(h, bad.proposalId, 'done');
+  accept(h, healthy.proposalId, 'done');
+  vi.spyOn(h.boards, 'setColumns').mockRejectedValueOnce(
+    new TicketBoardError('rejected_value', 'Rejected'),
+  );
+  expect(await h.pass()).toEqual({
+    status: 'done',
+    tickets: [{ ticketId: '502', outcome: 'done' }],
+  });
+  expect(h.boards.devItems.get(healthy.devItemId)?.status).toBe('Done');
+  expect(h.boards.tickets.get('501')?.status).toBe('Triaged');
+  expect(await h.links.open(h.connection.id)).toMatchObject([
+    { devItemId: bad.devItemId, open: true, linkPosted: true },
+  ]);
+  expect(await h.failures.all()).toEqual([]);
+  expect(await h.pass()).toEqual({
+    status: 'done',
+    tickets: [{ ticketId: '501', outcome: 'done' }],
+  });
+  expect(await h.pass()).toEqual({ status: 'done', tickets: [] });
+  expect(linkUpdates(h, bad.devItemId)).toHaveLength(1);
+  expect(h.work.drafts).toHaveLength(2);
+});
+
+it('the next sweep finds a failed direct status even after paging past its work item', async () => {
+  const h = await directHarness();
+  h.settings.max = 50;
+  for (let i = 0; i < 25; i++) direct(h);
+  const id = direct(h);
+  vi.spyOn(h.boards, 'setColumns').mockRejectedValueOnce(
+    new TicketBoardError('rejected_value', 'Rejected'),
+  );
+  await h.pass();
+  const [link] = await h.links.byWorkItem(id);
+  expect(link).toMatchObject({ open: true, linkPosted: true, mirroredStatus: null });
+  expect(await h.cursors.get(`product.ticket-work:${h.connection.id}`)).toBeTruthy();
+  await restart(h).reconcile(h.connection.id);
+  expect(await h.links.byWorkItem(id)).toMatchObject([{ mirroredStatus: 'Queued' }]);
+  expect(h.callsOf('createSubitem')).toHaveLength(26);
+  expect(h.callsOf('comment')).toHaveLength(26);
+});
+
+it.each([
+  'refused',
+  'rate_limited',
+  'timeout',
+  'unavailable',
+] as const)('propagates %s from the mirror and keeps the link open', async (category) => {
+  const h = await triageHarness();
+  const { proposalId } = await triaged(h);
+  accept(h, proposalId);
+  vi.spyOn(h.boards, 'setColumns').mockRejectedValueOnce(new TicketBoardError(category, 'Failed'));
+  await expect(h.mirror.reconcile(h.connection.id)).rejects.toMatchObject({ category });
+  expect(await h.links.byProposal(proposalId)).toMatchObject({
+    open: true,
+    linkPosted: true,
+    mirroredStatus: null,
+  });
+});
+
+it('manual recovery reports rejected work and repairs only the missing status', async () => {
+  const h = await triageHarness();
+  const { devItemId, proposalId } = await triaged(h);
+  const id = accept(h, proposalId);
+  await h.mirror.proposalDecided(proposalId);
+  move(h, id, 'done');
+  vi.spyOn(h.boards, 'setColumns').mockRejectedValueOnce(
+    new TicketBoardError('rejected_value', 'Rejected'),
+  );
+  await expect(h.mirror.runOne(h.connection.id, id)).rejects.toMatchObject({
+    category: 'rejected_value',
+  });
+  expect(await h.links.byProposal(proposalId)).toMatchObject({
+    linkPosted: true,
+    mirroredStatus: 'Queued',
+    open: true,
+  });
+  expect(await h.mirror.runOne(h.connection.id, id)).toBe(1);
+  expect(await h.mirror.runOne(h.connection.id, id)).toBe(0);
+  expect(linkUpdates(h, devItemId)).toHaveLength(1);
+  expect(h.boards.devItems.get(devItemId)?.status).toBe('Done');
+  expect(h.work.drafts).toHaveLength(1);
 });

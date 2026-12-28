@@ -24,7 +24,14 @@ export interface SubscriptionFailoverSample {
   readonly reason: ErrorClass;
 }
 
-const LEASE_KINDS: readonly LeaseKind[] = ['headless', 'text', 'usage_probe', 'analysis', 'judge'];
+const LEASE_KINDS: readonly LeaseKind[] = [
+  'headless',
+  'text',
+  'usage_probe',
+  'analysis',
+  'judge',
+  'question',
+];
 
 const failovers = new Map<string, { sample: SubscriptionFailoverSample; count: number }>();
 

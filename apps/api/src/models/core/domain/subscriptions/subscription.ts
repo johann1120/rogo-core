@@ -23,7 +23,7 @@ export type CooldownReason = 'exhausted' | 'rate_limited' | 'unavailable' | 'nee
 // its slot. It is outside every count and never waits: on a harness at `maxConcurrent` 1 a judge
 // counted with the steps waits on the step that asked it, which waits on the judge. Its number is
 // bounded by the steps' — a step asks one judge at a time.
-export type LeaseKind = 'headless' | 'text' | 'usage_probe' | 'analysis' | 'judge';
+export type LeaseKind = 'headless' | 'text' | 'usage_probe' | 'analysis' | 'judge' | 'question';
 
 // One usage window as the vendor reports it: how much of it is used, in
 // percent, and when it resets. `model` when the window counts one model only
@@ -50,6 +50,7 @@ export interface SubscriptionSettings {
   readonly minPercentLeft: number;
   // How many model analyses may hold an `analysis` lease at once, outside `maxConcurrent`.
   readonly maxAnalysis: number;
+  readonly maxQuestions: number;
   // What the plan costs a month in USD, as an admin set it (tokens-and-cost-everywhere 6.2): the
   // plan value's denominator. Null — and 0 — read "no price set".
   readonly planPriceUsdMonthly: number | null;
@@ -83,6 +84,7 @@ export const DEFAULT_SUBSCRIPTION: SubscriptionSettings = {
   maxConcurrent: 6,
   minPercentLeft: 10,
   maxAnalysis: 1,
+  maxQuestions: 4,
   planPriceUsdMonthly: null,
 };
 

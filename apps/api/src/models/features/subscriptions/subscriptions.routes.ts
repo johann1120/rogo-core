@@ -55,6 +55,7 @@ export function serialiseSubscription(
     maxConcurrent: view.maxConcurrent,
     minPercentLeft: view.minPercentLeft,
     maxAnalysis: view.maxAnalysis,
+    maxQuestions: view.maxQuestions,
     planPriceUsdMonthly: view.planPriceUsdMonthly,
     cooldown:
       view.cooldown === null
@@ -158,6 +159,7 @@ subscriptionsRouter.patch(
       ...(body.maxConcurrent !== undefined && { maxConcurrent: body.maxConcurrent }),
       ...(body.minPercentLeft !== undefined && { minPercentLeft: body.minPercentLeft }),
       ...(body.maxAnalysis !== undefined && { maxAnalysis: body.maxAnalysis }),
+      ...(body.maxQuestions !== undefined && { maxQuestions: body.maxQuestions }),
       ...(body.planPriceUsdMonthly !== undefined && {
         planPriceUsdMonthly: body.planPriceUsdMonthly,
       }),

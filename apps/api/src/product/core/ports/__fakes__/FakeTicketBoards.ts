@@ -4,8 +4,6 @@ import {
   type DevItem,
   type DiscoveredBoard,
   type ItemValues,
-  isInitialStatus,
-  isLeafTicket,
   type LinkDelta,
   markerOf,
   type PostedComment,
@@ -17,8 +15,9 @@ import {
   TicketBoardError,
   type TicketBoardFailure,
   type TicketBoards,
-  type TicketCandidate,
+  type TicketCandidates,
   type TicketUpdate,
+  ticketCandidates,
   withMarker,
 } from '../TicketBoards.port.js';
 
@@ -147,24 +146,19 @@ export class FakeTicketBoards implements TicketBoards {
     return this.read(() => ({ id: this.meId }), conn);
   }
 
-  candidates(conn: BoardAccess, since: Date): Promise<TicketCandidate[]> {
+  candidates(conn: BoardAccess, since: Date): Promise<TicketCandidates> {
     this.calls.push({ method: 'candidates' });
     return this.read(
       () =>
-        [...this.tickets.values()]
-          .filter(
-            (ticket) =>
-              ticket.createdAt.getTime() > since.getTime() &&
-              isLeafTicket(ticket) &&
-              isInitialStatus(ticket.status),
-          )
-          .map((ticket) => ({
-            id: ticket.id,
-            createdAt: ticket.createdAt,
+        ticketCandidates(
+          [...this.tickets.values()].map((ticket) => ({
+            ...ticket,
             updatedAt: this.ticketUpdatedAt.get(ticket.id) ?? ticket.createdAt,
-            status: ticket.status,
-          }))
-          .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
+          })),
+          since,
+          1,
+          false,
+        ),
       conn,
     );
   }

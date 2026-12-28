@@ -1,8 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import type { Logger } from 'pino';
-
 import type { WorkflowEvent } from '../change-requests/core/domain/workflow.js';
 import type { WorkSignalMessage } from '../dispatch/infrastructure/events/RedisWorkSignal.js';
 import { Viewer } from '../shared/core/domain/access-scope.js';
+import { withHistory } from '../shared/core/domain/question-history.js';
 
 const ROGO = Viewer.rogo('ticket triage and work policy act on every product');
 
@@ -37,7 +38,18 @@ export interface TicketStatusConsumerDeps {
 export class TicketStatusConsumer {
   constructor(private readonly deps: TicketStatusConsumerDeps) {}
 
-  async consume(event: WorkflowEvent): Promise<void> {
+  consume(event: WorkflowEvent): Promise<void> {
+    return withHistory(
+      {
+        trigger: 'event',
+        eventId: event.eventId ?? event.correlationId,
+        changeRequestId: event.changeRequestId,
+      },
+      () => this.consumeEvent(event),
+    );
+  }
+
+  private async consumeEvent(event: WorkflowEvent): Promise<void> {
     try {
       if (!(await this.deps.enabled())) return;
       if (event.type === PROPOSAL_DECIDED) {
@@ -74,7 +86,14 @@ export class TicketStatusConsumer {
     }
   }
 
-  async signal(message: WorkSignalMessage): Promise<void> {
+  signal(message: WorkSignalMessage): Promise<void> {
+    return withHistory(
+      { trigger: 'signal', eventId: randomUUID(), customerId: message.customerId },
+      () => this.consumeSignal(message),
+    );
+  }
+
+  private async consumeSignal(message: WorkSignalMessage): Promise<void> {
     try {
       const { subject } = message;
       if (subject.type !== 'work_item' && subject.type !== 'change_request') return;

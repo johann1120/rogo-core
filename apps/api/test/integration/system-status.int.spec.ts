@@ -397,6 +397,15 @@ describe('system status', () => {
       id: 'intake-needs-global-row',
       activityType: 'intake_needs',
     });
+    harness.store.activities.set('repository_question', {
+      ...like,
+      activityType: 'repository_question',
+    });
+    harness.store.activityAgents.set('repository-question-global-row', {
+      ...likeRow,
+      id: 'repository-question-global-row',
+      activityType: 'repository_question',
+    });
     harness.store.activities.set('test_determination', {
       ...like,
       activityType: 'test_determination',

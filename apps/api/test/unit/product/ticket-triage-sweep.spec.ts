@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { getLogger } from '../../../src/logger.js';
 import { settingByKey } from '../../../src/platform/core/domain/settings/index.js';
 import {
   PRODUCT_TICKETS_ENABLED,
@@ -16,6 +17,7 @@ import {
   ticketTriageLeaseKey,
 } from '../../../src/product/infrastructure/sweeps/startTicketTriage.js';
 import { FakeSweepLeases } from '../../../src/shared/core/ports/__fakes__/FakeSweepLeases.js';
+import { triageHarness, validNew } from './ticket-triage.fixture.js';
 
 function connection(customerId = randomUUID()): TicketBoardConnection {
   return {
@@ -226,4 +228,75 @@ describe('TicketTriageSweep', () => {
     await h.sweep.tick();
     expect(h.passes).toEqual([one.id, one.id]);
   });
+});
+
+it('logs disabled, locked and not due without a pass', async () => {
+  const one = connection();
+  const h = harness([one]);
+  const info = vi.spyOn(getLogger(), 'info').mockReturnValue();
+  try {
+    h.state.enabled = false;
+    await h.sweep.tick();
+    h.state.enabled = true;
+    await h.leases.acquire(ticketTriageLeaseKey(one.id), 'another-process', 100);
+    await h.sweep.tick();
+    await h.sweep.tick();
+    const causes = info.mock.calls
+      .map(([row]) => (row as { history?: { cause?: string } }).history?.cause)
+      .filter(Boolean);
+    expect(causes).toEqual(['disabled', 'locked', 'not_due']);
+    expect(h.passes).toHaveLength(0);
+  } finally {
+    info.mockRestore();
+  }
+});
+
+it('counts every pass and logs only changes to candidate eligibility', async () => {
+  const h = await triageHarness({ waitAfterEditMinutes: 10 });
+  h.boards.addTicket({ id: '501', createdAt: h.clock.at });
+  h.judge.answerFor('501', validNew());
+  const info = vi.spyOn(getLogger(), 'info').mockReturnValue();
+  try {
+    await h.pass();
+    await h.pass();
+    h.advance(600_000);
+    await h.pass();
+    const events = info.mock.calls.map(
+      ([row]) => (row as { history?: { operation: string; cause?: string } }).history,
+    );
+    expect(
+      events.filter((event) => event?.operation === 'candidate').map((event) => event?.cause),
+    ).toEqual(['waiting_after_edit', 'eligible']);
+    expect(events.filter((event) => event?.operation === 'candidates')).toHaveLength(3);
+  } finally {
+    info.mockRestore();
+  }
+});
+
+it('reports an exhausted ticket once until the skip reason changes', async () => {
+  const h = await triageHarness();
+  h.boards.addTicket({ id: '501', createdAt: h.clock.at });
+  const time = h.clock.at;
+  await h.failures.save({
+    ticketId: '501',
+    connectionId: h.connection.id,
+    attempts: 3,
+    firstFailedAt: time,
+    lastFailedAt: time,
+    givenUpAt: time,
+    lastFailure: 'unavailable',
+    labelWritten: false,
+  });
+  const info = vi.spyOn(getLogger(), 'info').mockReturnValue();
+  try {
+    await h.pass();
+    await h.pass();
+    const events = info.mock.calls.map(
+      ([row]) => (row as { history?: { cause?: string } }).history,
+    );
+    expect(events.filter((event) => event?.cause === 'attempts_exhausted')).toHaveLength(1);
+    expect(h.work.drafts).toHaveLength(0);
+  } finally {
+    info.mockRestore();
+  }
 });

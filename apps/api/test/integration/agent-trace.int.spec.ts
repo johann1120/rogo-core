@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PersistableAgentTurn } from '../../src/agent-execution/core/domain/agent-trace.js';
 import { getChangeRequestService } from '../../src/change-requests/core/ports/ChangeRequestService.port.js';
 import { getRedoRequests } from '../../src/change-requests/core/ports/RedoRequests.port.js';
+import { FakeGrants } from '../../src/organization/core/ports/__fakes__/FakeGrants.js';
+import { registerGrants } from '../../src/organization/core/ports/Grants.port.js';
+import { questionTraceOwnerId } from '../../src/shared/core/domain/question-history.js';
 
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
@@ -198,5 +201,76 @@ describe('/api/change-requests/:id/activities/:activityRecordId/tool-calls', () 
       .set(auth);
     expect(res.status).toBe(200);
     expect(res.body.data.turns).toEqual([]);
+  });
+});
+
+describe('repository question detail', () => {
+  afterEach(resetAllPorts);
+  it('returns retained call metadata only in the owner customer', async () => {
+    const harness = buildTestApp();
+    const customerId = TEST_IDS.customerId;
+    const sessionId = TEST_IDS.repositoryId;
+    const url =
+      '/api/agent-trace/questions/' +
+      customerId +
+      '?owner=' +
+      sessionId +
+      '&repositoryId=' +
+      TEST_IDS.repositoryId;
+    await harness.agentTraces.recordTurns({
+      owner: {
+        kind: 'feature',
+        feature: 'repository-question',
+        id: questionTraceOwnerId(sessionId, TEST_IDS.repositoryId),
+        customerId,
+      },
+      agentSessionId: 'run',
+      correlationId: null,
+      turns: [
+        {
+          ...turn(1),
+          startedAt: new Date().toISOString(),
+          text: 'private',
+          toolCalls: [
+            {
+              toolUseId: 'call',
+              name: 'read',
+              input: { path: 'file', fromLine: 5, token: 'private' },
+              resultSummary: 'private',
+            },
+          ],
+        },
+      ],
+    });
+    const read = await request(harness.app).get(url).set(auth).expect(200);
+    expect(read.body.data.turns[0].calls[0]).toMatchObject({
+      callId: 'call',
+      input: { path: 'file', fromLine: 5 },
+    });
+    expect(read.text).not.toContain('private');
+    await request(harness.app)
+      .get(url.replace(customerId, TEST_IDS.clientId))
+      .set(auth)
+      .expect(404);
+    const grants = new FakeGrants().grant('tester', 'viewer', customerId);
+    registerGrants(grants);
+    await request(harness.app).get(url).set(auth).expect(200);
+    await harness.agentTraces.recordTurns({
+      owner: {
+        kind: 'feature',
+        feature: 'repository-question',
+        id: questionTraceOwnerId('expired', TEST_IDS.repositoryId),
+        customerId,
+      },
+      agentSessionId: 'old',
+      correlationId: null,
+      turns: [{ ...turn(1), startedAt: '2000-01-01T00:00:00.000Z' }],
+    });
+    await request(harness.app)
+      .get(url.replace('owner=' + sessionId, 'owner=expired'))
+      .set(auth)
+      .expect(404);
+    grants.revokeAll('tester');
+    await request(harness.app).get(url).set(auth).expect(404);
   });
 });

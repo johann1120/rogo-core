@@ -14,6 +14,7 @@ import {
 import { READ_ONLY_DISALLOWED_TOOLS } from '../../../src/change-requests/core/structured-contract/read-only-tools.js';
 import { SubscriptionsUnavailableError } from '../../../src/models/core/domain/subscriptions/errors.js';
 import type { LookOnlyCopyAccess } from '../../../src/models/core/domain/subscriptions/look-only-copy.js';
+import { FakeRepositoryQuestionCheckouts } from '../../../src/models/core/ports/__fakes__/FakeRepositoryQuestionCheckouts.js';
 import {
   registerSubscriptionLogin,
   resetSubscriptionLogins,
@@ -169,4 +170,22 @@ describe('a model analysis on the gate', () => {
     expect(opened).toHaveLength(1);
     expect(removed).toEqual(['/data/worktrees/run-analysis/an-1.look-only/c1']);
   });
+});
+
+it('chooses Codex for a repository question in its own checked repository root', async () => {
+  const { gate, calls } = await rig({ claude_code: exhausted });
+  const port = new FakeRepositoryQuestionCheckouts();
+  const checkout = await port.prepare('repository', 'a'.repeat(40));
+  const params = analysis({
+    leaseKind: 'question',
+    holder: 'repository-question:session',
+    lookOnlyCopy: checkout.lookOnlyCopy,
+  });
+  await gate.run({ ...params, cwd: checkout.cwd });
+  expect(calls.map((c) => c.harness)).toEqual(['claude_code', 'codex']);
+  expect(calls[1]?.cwd).toMatch(/^\/questions\/[^/]+\/repository$/);
+  expect(calls[1]?.cwd).not.toBe(checkout.cwd);
+  expect([...port.roots.keys()]).toEqual([checkout.cwd]);
+  await checkout.release();
+  expect(port.roots.size).toBe(0);
 });

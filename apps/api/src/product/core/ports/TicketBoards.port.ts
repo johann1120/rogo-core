@@ -23,14 +23,41 @@ export type TicketBoardFailure =
   | 'rejected_value'
   | 'not_found';
 
+export interface TicketBoardFailureDetails {
+  readonly operation?: string;
+  readonly operationId?: string;
+  readonly connectionId?: string;
+  readonly boardId?: string;
+  readonly itemId?: string;
+  readonly itemIds?: readonly string[];
+  readonly columnIds?: readonly string[];
+  readonly columnId?: string;
+  readonly providerRequestId?: string;
+  readonly errorCode?: string;
+  readonly retry?: number;
+}
+
 export class TicketBoardError extends DomainError {
   constructor(
     readonly category: TicketBoardFailure,
     message: string,
+    readonly details: TicketBoardFailureDetails = {},
   ) {
     super(message);
     this.name = 'TicketBoardError';
   }
+}
+
+export const boardFailures: ReadonlySet<TicketBoardFailure> = new Set([
+  'no_token',
+  'refused',
+  'rate_limited',
+  'unavailable',
+  'timeout',
+]);
+
+export function stopsBoard(error: unknown): boolean {
+  return error instanceof TicketBoardError && boardFailures.has(error.category);
 }
 
 export interface DiscoveredColumn {
@@ -63,6 +90,35 @@ export interface TicketCandidate {
   readonly updatedAt: Date;
 
   readonly status: string | null;
+}
+
+export interface TicketCandidates {
+  readonly candidates: TicketCandidate[];
+  readonly skipped: {
+    id: string;
+    updatedAt: Date;
+    reason: 'before_cutoff' | 'status' | 'parent';
+  }[];
+  readonly pages: number;
+  readonly truncated: boolean;
+}
+
+export function ticketCandidates(
+  items: readonly (TicketCandidate & Pick<Ticket, 'parentChecked' | 'childCount'>)[],
+  since: Date,
+  pages: number,
+  truncated: boolean,
+): TicketCandidates {
+  const report: TicketCandidates = { candidates: [], skipped: [], pages, truncated };
+  for (const item of items) {
+    const { id, updatedAt, createdAt, status } = item;
+    if (createdAt <= since) report.skipped.push({ id, updatedAt, reason: 'before_cutoff' });
+    else if (!isInitialStatus(status)) report.skipped.push({ id, updatedAt, reason: 'status' });
+    else if (isLeafTicket(item)) report.candidates.push({ id, updatedAt, createdAt, status });
+    else report.skipped.push({ id, updatedAt, reason: 'parent' });
+  }
+  report.candidates.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  return report;
 }
 
 export interface TicketField {
@@ -183,7 +239,7 @@ export interface PostedComment {
 export interface TicketBoards {
   discover(token: string, boardIds: readonly string[]): Promise<DiscoveredBoard[]>;
   me(conn: BoardAccess): Promise<{ id: string }>;
-  candidates(conn: BoardAccess, since: Date): Promise<TicketCandidate[]>;
+  candidates(conn: BoardAccess, since: Date): Promise<TicketCandidates>;
   ticket(conn: BoardAccess, id: string): Promise<Ticket | null>;
   ticketsUnder(conn: BoardAccess, parentId: string, limit: number): Promise<Ticket[]>;
   attachment(

@@ -12,6 +12,7 @@ import {
   type IOrgDirectory,
 } from '../../../organization/core/ports/OrgDirectory.port.js';
 import { getRepositoryService } from '../../../organization/core/ports/RepositoryService.port.js';
+import { historyEvent } from '../../../shared/core/domain/question-history.js';
 import { getGitService, type IGitService } from '../../../shared/core/ports/GitService.port.js';
 import {
   getRepositoryFunctionalAreas,
@@ -72,16 +73,20 @@ async function pin(
   )
     return null;
   const published = await deps.areas.of(repositoryId);
-  if (published?.status !== 'ok' || published.headSha !== revision) return null;
+  if (published?.headSha !== revision || (published.status !== 'ok' && published.status !== 'none'))
+    return null;
   const files = await deps.git.listFilesAtSha(repositoryId, revision, '');
+  if (files.length === 0) return null;
   const index = await compileAreaIndexFromFiles(files, (path) =>
     deps.git.readFileAtSha(repositoryId, revision, path),
   );
-  if (!hasCodeMap(index) || isInvalid(index) || index.errors.length > 0) return null;
+  const mapped = hasCodeMap(index);
+  if (isInvalid(index) || index.errors.length > 0 || mapped !== (published.status === 'ok'))
+    return null;
   const definitions = definitionsOf(index);
   const available = new Map(published.areas.map((area) => [area.id, area]));
   if (
-    definitions.length === 0 ||
+    (mapped && definitions.length === 0) ||
     available.size !== definitions.length ||
     definitions.some(({ id, name, purpose, parent }) => {
       const area = available.get(id);
@@ -89,6 +94,16 @@ async function pin(
     })
   )
     return null;
+  if (!mapped)
+    historyEvent({
+      stage: 'setup',
+      operation: 'code_map',
+      repositoryId,
+      revision,
+      result: 'skipped',
+      cause: 'no_code_map',
+      action: 'read_source',
+    });
   const aliases = [
     ...new Set(entries.flatMap(({ alias }) => (alias?.trim() ? [alias.trim()] : []))),
   ];
@@ -97,11 +112,13 @@ async function pin(
     ...entries.flatMap((entry) =>
       entry.description?.trim() ? [`${entry.alias ?? 'Module'}: ${entry.description.trim()}`] : [],
     ),
-    truncate(
-      definitions.map(({ id, name, purpose }) => `${id} ${name}: ${purpose}`).join('\n'),
-      4000,
-      { noting: true },
-    ),
+    mapped
+      ? truncate(
+          definitions.map(({ id, name, purpose }) => `${id} ${name}: ${purpose}`).join('\n'),
+          4000,
+          { noting: true },
+        )
+      : 'No code map. Verify responsibilities from the pinned source. Module names alone are not evidence.',
   ].join('\n');
   return { repositoryId, product, revision, aliases, responsibilities };
 }
@@ -190,7 +207,21 @@ export async function resolveQuestionScope(
     }
     const interrupted = interruption(request);
     if (interrupted) return interrupted;
-    const repositories = await Promise.all(selected.map((selection) => pin(selection, deps)));
+    const repositories = await Promise.all(
+      selected.map(async (selection) => {
+        const repository = await pin(selection, deps);
+        if (!repository)
+          historyEvent({
+            stage: 'setup',
+            operation: 'pin',
+            repositoryId: selection.repositoryId,
+            result: 'failed',
+            cause: 'revision_or_map_unavailable',
+            action: 'review',
+          });
+        return repository;
+      }),
+    );
     const complete = repositories.filter((result) => result !== null);
     return (
       interruption(request) ??

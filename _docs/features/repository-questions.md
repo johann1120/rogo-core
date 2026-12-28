@@ -25,7 +25,10 @@ when that process restarts. Operational history follows log retention separately
 ## How the answer is built
 
 Models groups aliases by repository, refreshes the functional area map and checks
-it against the selected revision. Each distinct repository gets a separate
+it against the selected revision. When both the catalog and the pinned file listing
+confirm a repository has no code map, the investigator reads the source directly.
+Stale or invalid maps and unreadable file listings still stop the investigation.
+Each distinct repository gets a separate
 `repository_question` assignment and a read-only checkout. Claude Code uses
 Read, Grep and Glob. Codex uses the working-tree tools on its own disposable copy.
 A citation needs both a successful read of those lines and a match against the

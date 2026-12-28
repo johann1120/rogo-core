@@ -45,13 +45,19 @@ function fixture() {
     .withAreas('profiles', ['preferences'], sha)
     .withAreas('billing', ['accounts'], sha);
   const refresh = vi.fn((_id: string): Promise<string | null> => Promise.resolve(sha));
+  const withoutMap = new Set<string>();
   const deps = {
     directory,
     areas,
     refresh,
     repository: () => Promise.resolve({ isActive: true, projectId: 'customer', description: null }),
     git: {
-      listFilesAtSha: () => Promise.resolve(['_rogo/functional-area-list.yaml', 'src/store.ts']),
+      listFilesAtSha: (id: string) =>
+        Promise.resolve(
+          withoutMap.has(id)
+            ? ['src/store.ts']
+            : ['_rogo/functional-area-list.yaml', 'src/store.ts'],
+        ),
       readFileAtSha: (id: string) => {
         const area = id === 'profiles' ? 'preferences' : 'accounts';
         return Promise.resolve(
@@ -92,6 +98,9 @@ function fixture() {
   const synthesize = vi.fn(() => Promise.resolve('Profiles stores the language.'));
   return {
     request,
+    withoutMap,
+    git: deps.git,
+    directory,
     refresh,
     areas,
     resolve: (input: RepositoryQuestion) => resolveQuestionScope(input, deps),
@@ -145,6 +154,65 @@ export function describeRepositoryQuestions(
           failure: 'forbidden',
         });
       expect(f.refresh).not.toHaveBeenCalled();
+      expect(f.run).not.toHaveBeenCalled();
+    });
+    it('investigates all four repositories when two have no code map and one has two module aliases', async () => {
+      const f = fixture();
+      const ids = ['kiosk', 'admin'];
+      for (const id of ids) {
+        f.directory.tree.repositories.push({
+          id,
+          name: id,
+          projectId: 'customer',
+          defaultBranch: 'main',
+        });
+        f.withoutMap.add(id);
+        f.areas.set(id, { status: 'none', headSha: 'a'.repeat(40), areas: [], messages: [] });
+      }
+      const result = await create(f).investigate({
+        ...f.request,
+        repositories: [
+          { repositoryId: 'profiles' },
+          { repositoryId: 'billing' },
+          { repositoryId: 'kiosk', alias: 'Kiosk' },
+          { repositoryId: 'kiosk', alias: 'UI' },
+          { repositoryId: 'admin' },
+        ],
+      });
+      expect(result.failure).toBeUndefined();
+      expect(f.run).toHaveBeenCalledTimes(4);
+      expect(result.answers).toHaveLength(4);
+      expect(result.answers.find((r) => r.repositoryId === 'kiosk')).toMatchObject({
+        aliases: ['Kiosk', 'UI'],
+        revision: 'a'.repeat(40),
+        responsibilities: expect.stringContaining('No code map'),
+      });
+    });
+    it.each([
+      'stale',
+      'present',
+      'invalid',
+      'unexpected_areas',
+    ])('rejects a %s map when the catalog and pinned source cannot confirm absence', async (reason) => {
+      const f = fixture();
+      if (reason !== 'present') f.withoutMap.add('billing');
+      f.areas.set('billing', {
+        status: reason === 'invalid' ? 'invalid' : 'none',
+        headSha: (reason === 'stale' ? 'b' : 'a').repeat(40),
+        areas:
+          reason === 'unexpected_areas'
+            ? [{ id: 'area', name: 'Area', purpose: 'Area', parent: null }]
+            : [],
+        messages: [],
+      });
+      expect((await create(f).investigate(f.request)).failure).toBe('unavailable');
+      expect(f.run).not.toHaveBeenCalled();
+    });
+    it('does not mistake an unreadable tree for a repository without a map', async () => {
+      const f = fixture();
+      f.areas.set('profiles', { status: 'none', headSha: 'a'.repeat(40), areas: [], messages: [] });
+      vi.spyOn(f.git, 'listFilesAtSha').mockResolvedValueOnce([]);
+      expect((await create(f).investigate(f.request)).failure).toBe('unavailable');
       expect(f.run).not.toHaveBeenCalled();
     });
     it('leaves synthesis to the investigator’s caller', async () => {

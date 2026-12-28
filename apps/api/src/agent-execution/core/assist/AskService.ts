@@ -410,12 +410,15 @@ export class AskService {
         })
       : NOTHING_MOUNTED;
     const confines = readsDirectories(config.harness);
-    // The kind's code, checked out read-only by the base and mounted on a harness that reads extra
-    // directories (conversations.md Constraint 9).
+    // The kind's code, checked out read-only by the base and mounted where the session can read
+    // it (conversations.md Constraint 9).
     const workspace = workspacesWired()
-      ? await mountWorkspace({ conversation, viewer, readsDirectories: confines }, (error) => {
-          this.deps.logger.warn({ id: view.id, err: error }, 'conversation.workspace.failed');
-        })
+      ? await mountWorkspace(
+          { conversation, viewer, readsDirectories: policy.readsCode(confines) },
+          (error) => {
+            this.deps.logger.warn({ id: view.id, err: error }, 'conversation.workspace.failed');
+          },
+        )
       : NO_WORKSPACE;
     try {
       const opened = await this.deps.host().open({

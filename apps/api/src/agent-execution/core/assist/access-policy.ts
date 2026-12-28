@@ -22,6 +22,7 @@ export interface AskAccessPolicy {
   readonly cardEveryAct: boolean;
   readonly ownerOnly: boolean;
   readonly announcesNoCode: boolean;
+  readsCode(readsDirectories: boolean): boolean;
   readonly tools?: readonly ToolRef[];
   readonly actLine: string;
   readonly voiceLines?: readonly string[];
@@ -42,6 +43,7 @@ const POLICIES: Readonly<Record<AskAccess, AskAccessPolicy>> = {
     cardEveryAct: false,
     ownerOnly: false,
     announcesNoCode: true,
+    readsCode: () => true,
     actLine:
       'When the person wants something done, call the act tool. This Ask has full access: acts run immediately and are audited. Actions reserved to a person, including accepting a check, still need their approval card. Never claim an act happened until its tool says it was done.',
     sessionParams: (_readsDirectories, roots) => ({
@@ -59,6 +61,7 @@ const POLICIES: Readonly<Record<AskAccess, AskAccessPolicy>> = {
     cardEveryAct: false,
     ownerOnly: false,
     announcesNoCode: true,
+    readsCode: (readsDirectories) => readsDirectories,
     actLine:
       'When the person wants something done, call the act tool: every act shows them a card with the call in words and your reason, and nothing happens until they approve it there. Never claim an act happened until its tool says it was approved and done.',
     sessionParams: (readsDirectories) => ({
@@ -77,6 +80,7 @@ const POLICIES: Readonly<Record<AskAccess, AskAccessPolicy>> = {
     cardEveryAct: true,
     ownerOnly: true,
     announcesNoCode: false,
+    readsCode: (readsDirectories) => readsDirectories,
     tools: SITE_ASK_TOOLS,
     actLine:
       'When the person wants something changed, call the tool for it: every change shows them a card in product words, and nothing happens until they accept it there. Never claim a change happened until its tool says it was accepted and done.',

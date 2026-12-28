@@ -206,3 +206,49 @@ describe('Ask session params before the access switch (confined baseline)', () =
     }
   }
 });
+
+describe('an Ask on Codex, whose harness reads no extra directories', () => {
+  it.each([
+    ['full', true],
+    ['confined', false],
+  ] as const)('%s access: code mounted %s', async (mode, mounted) => {
+    await getSettings().set('ask.access', { level: 'global', id: null }, mode, 'spec');
+    const host = new RecordingSessionHost();
+    const store = new FakeConversationStore();
+    const workspaces = new FakeConversationWorkspaces();
+    workspaces.next = { readDirs: [DIR], promptLine: `Read-only code: ${DIR} @ main 0123456` };
+    registerConversationWorkspaces(workspaces);
+    const at = new Date('2026-01-01T00:00:00.000Z');
+    const agent = mapAgent({
+      id: AGENT,
+      description: 'headless-codex-gpt-6-3-astra',
+      type: 'model',
+      family: 'openai',
+      ...agentProfileFields('headless-codex-gpt-6-3-astra'),
+      modelEntryId: null,
+      modelEntry: null,
+      configuration: { parameters: {} },
+      isActive: true,
+      createdAt: at,
+      updatedAt: at,
+    });
+    const service = new AskService({
+      store: () => store,
+      host: () => host,
+      access: () =>
+        ({ canOpen: () => Promise.resolve({ ok: true }) }) as unknown as IConversationAccess,
+      starts: kinds(),
+      agentFor: () => Promise.resolve(AGENT),
+      agentOf: () => Promise.resolve(agent),
+      folderOf: (id) => Promise.resolve(`/data/assist/${id}`),
+      logger: pino({ level: 'silent' }),
+      newId: () => 'conv-codex',
+    });
+    const view = await service.open({ kind: 'cr', subjectId: 'cr-18' }, 'auth0|ada');
+    const { params } = host.lastOpen(view.sessionKey);
+    const prompt = params.systemPromptAppend ?? '';
+    expect(prompt.includes(DIR)).toBe(mounted);
+    expect(prompt.includes('No repository code is mounted')).toBe(!mounted);
+    expect(workspaces.mounts).toHaveLength(mounted ? 1 : 0);
+  });
+});

@@ -62,8 +62,8 @@ export interface MountWorkspaceInput {
   readonly conversation: ConversationView;
   // Who the session acts for: the purpose's needs are held to what this viewer may read.
   readonly viewer: Viewer;
-  // Whether the session's harness reads extra directories (`readsDirectories`, 1.7): false mounts
-  // nothing — a harness that would not read the folders is not handed them.
+  // Whether the session can read the folders: its harness reads extra directories
+  // (`readsDirectories`, 1.7), or it has full access. False mounts nothing.
   readonly readsDirectories: boolean;
 }
 
@@ -164,7 +164,7 @@ export function withWorkspace<
   if (mounted.readDirs.length === 0) return params;
   const promptLine =
     policy.access === 'full'
-      ? `${mounted.promptLine ?? ''}\nThis Ask has full access; the folders above locate the code and are not a read-only access fence.`
+      ? `${mounted.promptLine ?? ''}\nThis Ask has full access; the folders above locate the code and are not a read-only access fence. Read them with the file or shell tools you have.`
       : mounted.promptLine;
   return {
     ...params,
@@ -183,8 +183,8 @@ export function withWorkspace<
   };
 }
 
-// The workspace for a conversation, or nothing where none is registered, the harness reads no
-// extra directories, or the checkout fails: code never stops a session from opening (the person
+// The workspace for a conversation, or nothing where none is registered, the session
+// cannot read them, or the checkout fails: code never stops a session from opening (the person
 // still talks to it; it reads no code). The caller logs a failure (`conversation.workspace.failed`)
 // through `onError`; with none of its own, the default logs that line with `err` (run-logging 9.3).
 export async function mountWorkspace(

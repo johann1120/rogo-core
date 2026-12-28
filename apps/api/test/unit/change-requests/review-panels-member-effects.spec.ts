@@ -54,6 +54,7 @@ import {
 import { memberArtifacts } from '../../../src/change-requests/core/structured-contract/panel/member-artifacts.js';
 import { emptyValidationRecord } from '../../../src/change-requests/core/structured-contract/validation-record.js';
 import { completionWorkspaceFor } from '../../../src/change-requests/infrastructure/agents/execution/completion-workspace.js';
+import type { KnownFactsEnginePort } from '../../../src/governance/core/known-facts/engine-port.js';
 import {
   registerCoChangeIndex,
   resetCoChangeIndex,
@@ -390,6 +391,33 @@ describe('a member’s approval promotes nothing (3.7)', () => {
       { verdict: 'approve', note: 'sound' },
     );
     expect(outcome.artifacts.map((a) => a.relativePath)).toContain(DECISION_FILE);
+  });
+});
+
+describe('an approval’s known facts (10.0)', () => {
+  const FACTS_FILE = '_rogo/facts/visual-ui.md';
+  const knownFacts: KnownFactsEnginePort = {
+    forVerifier: () => Promise.resolve([]),
+    forRun: () => Promise.reject(new Error('unused')),
+    propose: () => Promise.reject(new Error('unused')),
+    handOff: () => Promise.resolve([doc(FACTS_FILE)]),
+  };
+
+  it('are written into the worktree before the host is told to commit them', async () => {
+    const outcome = await createEngine({
+      ...specRunTools(),
+      persister,
+      comments,
+      audit,
+      knownFacts,
+    }).runActivity(
+      { contract: contract(), activityRole: 'reviewer' },
+      createFinalizeHost({ verdict: 'approve', note: 'sound' }),
+      context(),
+    );
+    if (!outcome.delivered) throw new Error(`not delivered: ${outcome.message}`);
+    expect(outcome.artifacts.map((a) => a.relativePath)).toContain(FACTS_FILE);
+    expect(persister.writtenArtifacts.map((w) => w.artifact.relativePath)).toContain(FACTS_FILE);
   });
 });
 

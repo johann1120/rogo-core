@@ -2944,7 +2944,7 @@ function proposeRefutedFacts(
 // touches to it (10.0): their `_rogo/facts/<area>.md` written on its branch in the approval's
 // commit, the way a decision and a map proposal are. The port never throws.
 async function handOffKnownFacts(
-  ports: Pick<EnginePorts, 'knownFacts' | 'functionalAreaLists'>,
+  ports: Pick<EnginePorts, 'persister' | 'knownFacts' | 'functionalAreaLists'>,
   spec: ActivitySpec,
   context: CrRunContext,
   output: StructuredOutput,
@@ -2960,12 +2960,14 @@ async function handOffKnownFacts(
     date: context.today,
   };
   if (!approvedDesignReview(trigger)) return [];
-  return await ports.knownFacts.handOff({
+  const artifacts = await ports.knownFacts.handOff({
     changeRequestId: context.changeRequestId,
     ...(context.repositoryId !== undefined && { repositoryId: context.repositoryId }),
     worktreePath: context.worktreePath,
     areas: await crAreasOfRun(ports.functionalAreaLists, context),
   });
+  await writeArtifacts(ports.persister, context, artifacts);
+  return artifacts;
 }
 
 // The change request's areas, as every reader takes them (`crFunctionalAreasOf`).

@@ -73,7 +73,7 @@ park, and the same rules for who may write.
 | Questions, answers, hold and flush | Its own tools and their checks (`accept`) |
 | The one inbound path, REST and socket | Which toolsets it may offer |
 | The check point for who may read and write | The scope it lives in (customer, CR, work item) |
-| The workspace: checking code out read-only, mounting it on a harness that reads extra directories, releasing it | Which code it reads (`workspace`: repositories and branches) |
+| The workspace: checking code out read-only, mounting it where the session can read it, releasing it | Which code it reads (`workspace`: repositories and branches) |
 
 A purpose (`ConversationPurpose`) is registered from the composition root by its id and session
 key prefix: `target_chat` (`target-chat:<id>`), `cr_step` (a key with no prefix: the ticket id, no
@@ -213,8 +213,9 @@ transcript). What differs between them is data, never code (`agent-execution/cor
      `withWorkspace`.
    - The base checks it out read-only under `$DATA_DIR/worktrees/conversations/<id>/`, locked
      `rogo:<stack>:conversation:<id>`.
-   - It mounts it only on a harness that reads extra directories (`readsDirectories`), with reads
-     confined to `cwd` plus those folders.
+   - It mounts it on a harness that reads extra directories (`readsDirectories`), with reads
+     confined to `cwd` plus those folders. An Ask with full access mounts it on every harness:
+     its reads are not confined, and the prompt names the folders.
    - It releases it on `close` after the session is gone, on a park other than `shutdown`, at boot
      for the sessions the api stopped under, and by a sweep of this stack's closed rows.
    - A failed open releases it, except when the session is already open

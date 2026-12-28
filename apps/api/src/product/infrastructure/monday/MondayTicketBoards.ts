@@ -149,6 +149,12 @@ const itemDetailsSchema = z.object({
   items: z.array(
     z.object({
       id,
+      state: z
+        .string()
+        .nullish()
+        .transform((state) =>
+          state === 'active' || state === 'archived' || state === 'deleted' ? state : 'unavailable',
+        ),
       board: z.object({ id }),
       parent_item: z.object({ id }).nullable(),
       column_values: z.array(columnValue),
@@ -210,7 +216,7 @@ const QUERIES = {
   links:
     'query RogoItemLinks($ids: [ID!], $cols: [String!]) { items(ids: $ids) { id column_values(ids: $cols) { id ... on BoardRelationValue { linked_item_ids } } } }',
   itemDetails:
-    'query RogoItemDetails($ids:[ID!],$cols:[String!]) {items(ids:$ids){id board{id} parent_item{id} column_values(ids:$cols){id text}}}',
+    'query RogoItemDetails($ids:[ID!],$cols:[String!]) {items(ids:$ids){id state board{id} parent_item{id} column_values(ids:$cols){id text}}}',
   recent: `query RogoRecent($board:[ID!],$limit:Int!){boards(ids:$board){items_page(limit:$limit,query_params:{order_by:[{column_id:"__creation_log__",direction:desc}]}){cursor items{${RECENT_FIELDS}}}}}`,
   recentNext: `query RogoRecentNext($cursor:String!,$limit:Int!){next_items_page(cursor:$cursor,limit:$limit){cursor items{${RECENT_FIELDS}}}}`,
   createItem:
@@ -732,11 +738,16 @@ export class MondayTicketBoards implements TicketBoards {
     });
     return data.items.filter((item) => item.board.id === conn.developmentBoardId);
   }
+  async developmentItemState(conn: BoardAccess, id: string) {
+    const items = await this.itemDetails(conn, [id]);
+    return items.find((item) => item.id === id)?.state ?? 'unavailable';
+  }
   async itemStatuses(conn: BoardAccess, ids: readonly string[]) {
     const statuses = new Map<string, string | null>();
     for (let i = 0; i < ids.length; i += PAGE) {
       for (const item of await this.itemDetails(conn, ids.slice(i, i + PAGE)))
-        statuses.set(item.id, textOf(item.column_values, conn.columns.devStatus));
+        if (item.state === 'active')
+          statuses.set(item.id, textOf(item.column_values, conn.columns.devStatus));
     }
     return statuses;
   }
@@ -747,7 +758,7 @@ export class MondayTicketBoards implements TicketBoards {
     operationId: string,
   ): Promise<{ id: string }> {
     const [parent] = await this.itemDetails(conn, [parentItemId]);
-    if (parent?.id !== parentItemId || parent.parent_item)
+    if (parent?.id !== parentItemId || parent.state !== 'active' || parent.parent_item)
       throw new TicketBoardError('rejected_value', 'Choose a top-level Development item.');
     const data = await this.call(conn, createdSubitemSchema, {
       boardId: conn.developmentBoardId,

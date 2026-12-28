@@ -505,7 +505,9 @@ Development items excluding the catch-all are Done and at least one qualifies. S
   remove the key and clear the override.
 - **The mirror.** `TicketStatusMirror` posts the work link once as an update and writes
   changed labels from `developmentStatusOf` through `statusLabels`. Unmapped states leave
-  Status alone. Serialize writes per link. Reconcile open work and page through direct work
+  Status alone. Require an active item on the configured Development board before a link
+  post or status write. Keep inactive links pending and exclude inactive items from completion.
+  Serialize writes per link. Reconcile open work and page through direct work
   using the durable sweep cursor. Direct mirroring requires `mirrorWorkFrom`, work created
   at or after it and exactly one matching Rogo-built module. A ticket proposal or a filing
   operation awaiting its proposal link never creates a second Development item.

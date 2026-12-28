@@ -276,6 +276,29 @@ describe('MondayTicketBoards', () => {
       adapterOn(sim).setColumns(conn, '501', { on: 'ticket', status: 'Unknown' }, 'status'),
     ).rejects.toMatchObject({ category: 'rejected_value' });
   });
+  it('a deleted item still exposes its old label but cannot complete a ticket', async () => {
+    const sim = new MondaySimulator();
+    const port = adapterOn(sim);
+    const item = sim.addItem({
+      id: '711',
+      boardId: SIM.developmentBoard,
+      state: 'deleted',
+      values: { [SIM.columns.devStatus]: { label: 'Done' } },
+    });
+    await expect(
+      port.setColumns(conn, '711', { on: 'devItem', status: 'Done' }, 'old'),
+    ).rejects.toMatchObject({
+      category: 'rejected_value',
+      details: { errorCode: 'ColumnValueException', columnId: SIM.columns.devStatus },
+    });
+    expect(await port.itemStatuses(conn, ['711'])).toEqual(new Map());
+    expect(sim.requests.at(-1)?.query).toContain('state');
+    expect(await port.developmentItemState(conn, '711')).toBe('deleted');
+    item.state = 'active';
+    await port.setColumns(conn, '711', { on: 'devItem', status: 'Done' }, 'restored');
+    expect((await port.itemStatuses(conn, ['711'])).get('711')).toBe('Done');
+  });
+
   it('retains only safe target metadata on a rejected status, then reads the accepted value back', async () => {
     const sim = new MondaySimulator();
     const port = adapterOn(sim);

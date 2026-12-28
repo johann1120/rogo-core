@@ -5,6 +5,9 @@ import { TicketStatusConsumer } from '../../../src/infrastructure/ticket-status-
 import { TicketBoardError } from '../../../src/product/core/ports/TicketBoards.port.js';
 import type { TicketChangeRequest } from '../../../src/product/core/ports/TicketWork.port.js';
 import { TicketStatusMirror } from '../../../src/product/core/tickets/TicketStatusMirror.js';
+import { MondayTicketBoards } from '../../../src/product/infrastructure/monday/MondayTicketBoards.js';
+import { SecretBox } from '../../../src/shared/core/domain/secrets.js';
+import { MondaySimulator, SIM } from '../../port-contracts/monday-simulator.js';
 import { TRIAGE_FROM, triageHarness, validNew } from './ticket-triage.fixture.js';
 
 const AFTER = new Date(TRIAGE_FROM.getTime() + 60_000);
@@ -398,6 +401,76 @@ function restart(h: Harness) {
   });
 }
 
+it('checks the actual Monday item before posting or updating and recovers only after restoration', async () => {
+  const h = await triageHarness();
+  const { proposalId, devItemId } = await triaged(h);
+  const workItemId = accept(h, proposalId, 'done');
+  const sim = new MondaySimulator();
+  const secrets = new SecretBox('fixture for the Monday status mirror');
+  const boards = new MondayTicketBoards({ secrets, fetch: sim.fetch });
+  const connection = {
+    ...h.connection,
+    tokenSealed: secrets.seal(SIM.token),
+    developmentBoardId: SIM.developmentBoard,
+    columns: SIM.columns,
+  };
+  h.connections.put(connection);
+  const mirror = new TicketStatusMirror({
+    ...h,
+    boards,
+    report: vi.fn(),
+    maxNewItemsPerDay: () => Promise.resolve(10),
+  });
+  const item = sim.addItem({
+    id: devItemId,
+    boardId: SIM.developmentBoard,
+    state: 'deleted',
+    values: { [SIM.columns.devStatus]: { label: 'Requirements' } },
+  });
+  expect(await mirror.proposalDecided(proposalId)).toBe(0);
+  item.state = 'archived';
+  expect(await mirror.workItemChanged(workItemId)).toBe(0);
+  expect(sim.requests.map((r) => r.operation)).toEqual(['RogoItemDetails', 'RogoItemDetails']);
+  expect(await h.links.byProposal(proposalId)).toMatchObject({
+    open: true,
+    linkPosted: false,
+    mirroredStatus: null,
+  });
+  item.state = 'active';
+  expect(await mirror.reconcile(connection.id)).toBe(1);
+  expect((await boards.itemStatuses(connection, [devItemId])).get(devItemId)).toBe('Done');
+  expect(await mirror.reconcile(connection.id)).toBe(0);
+  expect(
+    sim.requests.filter((r) => r.query.startsWith('mutation')).map((r) => r.operation),
+  ).toEqual(['RogoComment', 'RogoSetValues']);
+});
+
+it('skips a deleted target across events and restart, then mirrors once after restoration', async () => {
+  const h = await triageHarness();
+  const { proposalId, devItemId } = await triaged(h);
+  const workItemId = accept(h, proposalId);
+  await h.mirror.proposalDecided(proposalId);
+  const item = h.boards.devItems.get(devItemId);
+  if (!item) throw new Error('Missing fixture');
+  h.boards.devItems.set(devItemId, { ...item, state: 'deleted' });
+  move(h, workItemId, 'done');
+  expect(await h.mirror.workItemChanged(workItemId)).toBe(0);
+  const mirror = restart(h);
+  expect(await mirror.reconcile(h.connection.id)).toBe(0);
+  expect(mirrorWrites(h, devItemId)).toHaveLength(1);
+  expect(await h.links.byProposal(proposalId)).toMatchObject({
+    open: true,
+    linkPosted: true,
+    mirroredStatus: 'Queued',
+  });
+  h.boards.devItems.set(devItemId, item);
+  expect(await mirror.reconcile(h.connection.id)).toBe(1);
+  expect(await mirror.reconcile(h.connection.id)).toBe(0);
+  expect(mirrorWrites(h, devItemId).slice(1)).toEqual([{ on: 'devItem', status: 'Done' }]);
+  expect(linkUpdates(h, devItemId)).toHaveLength(1);
+  expect(h.work.drafts).toHaveLength(1);
+});
+
 it('a rejected event leaves only the status pending across restart and retries with the same key', async () => {
   const h = await triageHarness();
   const { proposalId, devItemId } = await triaged(h);
@@ -443,7 +516,10 @@ it('a rejected event leaves only the status pending across restart and retries w
   expect(status.mock.calls[3]?.[3]).not.toBe(status.mock.calls[0]?.[3]);
 });
 
-it('a rejected update leaves the next link and completion eligible in this same sweep', async () => {
+it.each([
+  new TicketBoardError('rejected_value', 'Rejected'),
+  new Error('Unexpected item failure'),
+])('a failed update leaves the next link and completion eligible in this same sweep (%s)', async (failure) => {
   const h = await triageHarness();
   const bad = await triaged(h);
   h.boards.addTicket({ id: '502', createdAt: AFTER });
@@ -454,9 +530,7 @@ it('a rejected update leaves the next link and completion eligible in this same 
   if (!healthy?.proposalId || !healthy.devItemId) throw new Error('Missing proposal');
   accept(h, bad.proposalId, 'done');
   accept(h, healthy.proposalId, 'done');
-  vi.spyOn(h.boards, 'setColumns').mockRejectedValueOnce(
-    new TicketBoardError('rejected_value', 'Rejected'),
-  );
+  vi.spyOn(h.boards, 'setColumns').mockRejectedValueOnce(failure);
   expect(await h.pass()).toEqual({
     status: 'done',
     tickets: [{ ticketId: '502', outcome: 'done' }],

@@ -5,6 +5,7 @@ export interface SimColumn {
   labels: string[];
 }
 export interface SimItem {
+  state?: 'active' | 'deleted' | 'archived';
   parentId?: string;
   groupId?: string;
   childCount?: number;
@@ -192,6 +193,10 @@ export class MondaySimulator {
     for (const [id, value] of Object.entries(values)) {
       const column = columns.find((entry) => entry.id === id);
       if (!item || column?.type !== 'status') continue;
+      if (item.state === 'deleted')
+        return Response.json({
+          errors: [{ extensions: { code: 'ColumnValueException', error_data: { column_id: id } } }],
+        });
       const label =
         typeof value === 'object' && value !== null && 'label' in value ? value.label : null;
       if (typeof label !== 'string' || !column.labels.includes(label))
@@ -347,6 +352,7 @@ export class MondaySimulator {
     return {
       id: item.id,
       name: item.name,
+      state: item.state ?? 'active',
       board: { id: item.boardId },
       group: { id: item.groupId ?? 'topics' },
       subitems:

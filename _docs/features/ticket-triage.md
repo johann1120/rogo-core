@@ -119,6 +119,13 @@ label changes. Suggested mappings are Queued → Not Started, Designing → Requ
 Building → In progress, In review → Review, Waiting on someone → On Hold and Done → Done.
 Leave Canceled unmapped to preserve the board value.
 
+Before posting a work link or writing a changed status, the mirror reads the linked
+Development item on its configured board. Deleted, archived and unavailable items
+stay pending. Their old labels cannot complete a ticket. For `check_development_item`,
+check the item ID and board in the history. If a board owner restores the original
+item, the next sweep can finish the missing update. Rogo never restores, replaces or
+relinks the item automatically.
+
 Direct work is off by default. Set `mirrorWork` on connect to include work created from
 that time in exactly one matching Rogo-built module. Direct work goes under the mapped module item when present and into the configured group otherwise. Proposal filings wait for their
 own links. Events trigger a fresh status read. The pass reconciles open links and
@@ -141,7 +148,10 @@ checks one page of 25 direct work items per pass, saving the cursor between pass
 A lost update response is reconciled by its operation marker. Monday can replay a create
 for [30 minutes](https://developer.monday.com/api-reference/docs/idempotency). After that,
 an uncertain create requires operator review (`needs_operator`). Inspect the parent's children or recent top-level items in the reserved group before acting. Rogo never adopts one by matching its name.
-A rejected value leaves that item pending. Lost access, throttling after retries,
+A rejected value or an unexpected failure on one link leaves that link pending.
+The pass continues with later links and ticket completions. If clearing an old
+failure fails, that ticket keeps its retry record while other tickets proceed.
+Lost access, throttling after retries,
 timeouts and outages stop the pass. The mirror saves a successful link post before
 writing Status. A retry reads the current work state and reuses the operation ID
 for the same pending transition. Open links remain eligible after the cursor advances.

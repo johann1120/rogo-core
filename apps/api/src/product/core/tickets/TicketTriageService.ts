@@ -529,7 +529,23 @@ export class TriagePass {
   private async restartIfReset(ticketId: string, status: string | null): Promise<void> {
     const failure = this.failures.get(ticketId);
     if (!failure?.givenUpAt || !failure.labelWritten || !isInitialStatus(status)) return;
-    await this.forgetFailures(ticketId);
+    try {
+      await this.forgetFailures(ticketId);
+    } catch (error) {
+      this.failed(ticketId, error);
+      historyEvent({
+        stage: 'attempt',
+        operation: 'reset',
+        ticketId,
+        connectionId: this.connection.id,
+        customerId: this.connection.customerId,
+        boardId: this.connection.ticketsBoardId,
+        result: 'failed',
+        cause: categoryOf(error),
+        action: 'next_sweep',
+      });
+      return;
+    }
     this.deps.log({ connectionId: this.connection.id, ticketId, outcome: 'restarted' });
   }
 

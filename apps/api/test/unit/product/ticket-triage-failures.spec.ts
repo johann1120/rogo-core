@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { TicketTriageFailuresCheck } from '../../../src/infrastructure/ticket-triage-failures-check.js';
 import { FakeTicketTriageFailures } from '../../../src/product/core/ports/__fakes__/FakeTicketTriageFailures.js';
 import type { TicketTriageFailure } from '../../../src/product/core/ports/TicketTriageFailures.port.js';
@@ -7,7 +7,7 @@ import {
   codeUnreadableFailure,
   nextFailure,
 } from '../../../src/product/core/tickets/triage-failures.js';
-import { TRIAGE_FROM, triageHarness } from './ticket-triage.fixture.js';
+import { TRIAGE_FROM, triageHarness, validNew } from './ticket-triage.fixture.js';
 
 const AFTER = new Date(TRIAGE_FROM.getTime() + 60_000);
 const AT = new Date('2026-12-21T10:00:00Z');
@@ -77,6 +77,23 @@ describe('nextFailure', () => {
 });
 
 describe('the pass and a failing ticket', () => {
+  it('continues to the next ticket if resetting a past failure throws', async () => {
+    const h = await withFailedLabel();
+    h.boards.addTicket({ id: '501', createdAt: AFTER, status: 'Not Started' });
+    h.boards.addTicket({ id: '502', createdAt: new Date(AFTER.getTime() + 1000) });
+    await h.failures.save({ ...given('501'), connectionId: h.connection.id });
+    vi.spyOn(h.failures, 'clear').mockRejectedValueOnce(new Error('Reset failed'));
+    h.judge.answerFor('502', validNew());
+    const pass = await h.pass();
+    expect(pass.tickets).toEqual([
+      { ticketId: '501', outcome: 'failed', failure: 'unexpected' },
+      { ticketId: '502', outcome: 'triaged' },
+    ]);
+    expect(await h.failures.list(h.connection.id)).toMatchObject([
+      { ticketId: '501', attempts: 3 },
+    ]);
+  });
+
   it('gives up after the attempts, sets the mapped failed label once and stops judging it', async () => {
     const h = await withFailedLabel();
     h.boards.addTicket({ id: '501', createdAt: AFTER });

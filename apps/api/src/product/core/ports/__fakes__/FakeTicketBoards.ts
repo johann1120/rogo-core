@@ -1,6 +1,7 @@
 import {
   type BoardAccess,
   changedLinks,
+  type DevelopmentItemState,
   type DevItem,
   type DiscoveredBoard,
   type ItemValues,
@@ -22,6 +23,7 @@ import {
 } from '../TicketBoards.port.js';
 
 export interface FakeDevItem extends DevItem, Subitem {
+  readonly state?: DevelopmentItemState;
   readonly description: string;
   readonly productItemId: string | null;
   readonly groupId: string | null;
@@ -283,13 +285,20 @@ export class FakeTicketBoards implements TicketBoards {
       return { id };
     });
   }
+  developmentItemState(conn: BoardAccess, id: string) {
+    this.calls.push({ method: 'developmentItemState', itemId: id });
+    return this.read(() => {
+      const item = this.devItems.get(id);
+      return item ? (item.state ?? 'active') : ('unavailable' as const);
+    }, conn);
+  }
   itemStatuses(conn: BoardAccess, ids: readonly string[]) {
     this.calls.push({ method: 'itemStatuses' });
     return this.read(
       () =>
         new Map(
           [...this.devItems.values()]
-            .filter((item) => ids.includes(item.id))
+            .filter((item) => ids.includes(item.id) && (item.state ?? 'active') === 'active')
             .map((item) => [item.id, item.status]),
         ),
       conn,

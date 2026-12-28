@@ -236,7 +236,10 @@ export interface PostedComment {
   readonly createdAt: Date;
 }
 
+export type DevelopmentItemState = 'active' | 'archived' | 'deleted' | 'unavailable';
+
 export interface TicketBoards {
+  developmentItemState(conn: BoardAccess, id: string): Promise<DevelopmentItemState>;
   discover(token: string, boardIds: readonly string[]): Promise<DiscoveredBoard[]>;
   me(conn: BoardAccess): Promise<{ id: string }>;
   candidates(conn: BoardAccess, since: Date): Promise<TicketCandidates>;

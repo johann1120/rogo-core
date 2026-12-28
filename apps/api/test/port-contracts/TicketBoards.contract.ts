@@ -248,6 +248,8 @@ export function describeTicketBoardsContract(
       h.seedDevItem({ id: '603', status: 'Done' });
       h.seedDevItem({ id: '604', status: 'Canceled' });
       h.seedDevItem({ id: '605', status: 'Building' });
+      expect(await h.port.developmentItemState(h.conn, '603')).toBe('active');
+      expect(await h.port.developmentItemState(h.conn, '999')).toBe('unavailable');
       expect(await h.port.itemStatuses(h.conn, ['603', '604', '999'])).toEqual(
         new Map([
           ['603', 'Done'],

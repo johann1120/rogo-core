@@ -24,6 +24,7 @@ export interface TicketStatusMirrorDeps extends SubitemDeps {
   readonly connections: Pick<TicketBoardConnections, 'get' | 'ofCustomer'>;
   readonly boards: Pick<
     TicketBoards,
+    | 'developmentItemState'
     | 'createSubitem'
     | 'subitemsOf'
     | 'itemsCreatedSince'
@@ -198,19 +199,39 @@ export class TicketStatusMirror {
         try {
           return await run();
         } catch (error) {
-          if (!(error instanceof TicketBoardError) || stopsBoard(error)) throw error;
+          if (stopsBoard(error)) throw error;
+          const boardError = error instanceof TicketBoardError ? error : undefined;
           historyEvent({
             stage: 'mirror',
             operation: 'retry',
             result: 'pending',
-            cause: error.category,
+            cause: boardError?.category ?? 'unexpected',
             action: 'next_sweep',
-            ...error.details,
+            ...boardError?.details,
           });
           return 0;
         }
       },
     );
+  }
+
+  private async writable(
+    connection: TicketBoardConnection,
+    itemId: string,
+    operation: 'post_link' | 'set_status',
+  ) {
+    const state = await this.deps.boards.developmentItemState(connection, itemId);
+    if (state === 'active') return true;
+    historyEvent({
+      stage: 'mirror',
+      operation,
+      itemId,
+      result: 'pending',
+      cause: `development_item_${state}`,
+      action: 'check_development_item',
+      pending: [operation],
+    });
+    return false;
   }
 
   private async sync(connection: TicketBoardConnection, target: TicketWorkLink): Promise<boolean> {
@@ -246,6 +267,8 @@ export class TicketStatusMirror {
         JSON.stringify([connection.id, current.key, current.createdAt.toISOString()]),
       );
       const itemId = current.devItemId;
+      if (!(await this.writable(connection, itemId, 'post_link')))
+        return { ...current, open: true };
       await withHistory(
         {
           linkId: current.key,
@@ -315,6 +338,8 @@ export class TicketStatusMirror {
           columnIds: [connection.columns.devStatus],
         },
         async () => {
+          if (!(await this.writable(connection, itemId, 'set_status')))
+            return { ...current, open: true };
           historyEvent({ stage: 'mirror', operation: 'set_status', result: 'started' });
           try {
             await this.deps.boards.setColumns(

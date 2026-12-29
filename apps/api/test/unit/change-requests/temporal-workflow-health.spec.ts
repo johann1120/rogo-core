@@ -21,13 +21,14 @@ import {
 
 import {
   DESCRIBE_DEADLINE_MS,
+  LAST_FAILURE_DEADLINE_MS,
   TemporalWorkflowEngine,
 } from '../../../src/shared/infrastructure/temporal/TemporalWorkflowEngine.js';
 
 const client = vi.hoisted(() => ({
   executeUpdate: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
   describe: vi.fn<() => Promise<unknown>>(),
-  fetchHistory: vi.fn<() => Promise<unknown>>(),
+  historyReverse: vi.fn<(request: unknown) => Promise<unknown>>(),
   terminate: vi.fn<(reason?: string) => Promise<unknown>>(),
   handles: [] as { workflowId: string; runId: string | undefined }[],
   deadlines: [] as number[],
@@ -42,11 +43,11 @@ vi.mock('@temporalio/client', async (importOriginal) => {
         return {
           executeUpdate: client.executeUpdate,
           describe: client.describe,
-          fetchHistory: client.fetchHistory,
           terminate: client.terminate,
         };
       },
     };
+    readonly workflowService = { getWorkflowExecutionHistoryReverse: client.historyReverse };
     withDeadline<R>(deadline: number, fn: () => Promise<R>): Promise<R> {
       client.deadlines.push(deadline);
       return fn();
@@ -84,7 +85,7 @@ function engine(): TemporalWorkflowEngine {
 beforeEach(() => {
   client.executeUpdate.mockReset();
   client.describe.mockReset();
-  client.fetchHistory.mockReset();
+  client.historyReverse.mockReset();
   client.terminate.mockReset();
   client.handles.length = 0;
   client.deadlines.length = 0;
@@ -317,14 +318,62 @@ describe('TemporalWorkflowEngine.health — the pending activity', () => {
         4,
       ),
     );
-    client.fetchHistory.mockResolvedValue({
-      events: [{ workflowTaskFailedEventAttributes: { failure: { message: 'nondeterminism' } } }],
+    client.historyReverse.mockResolvedValue({
+      history: {
+        events: [{ workflowTaskFailedEventAttributes: { failure: { message: 'nondeterminism' } } }],
+      },
+      nextPageToken: new Uint8Array([1]),
     });
 
     const health = await engine().health('cr-1');
 
     expect(health).toMatchObject({ stuck: true, attempt: 4, reason: 'nondeterminism' });
     expect(health.pending?.state).toBe('scheduled');
+  });
+
+  it('reads the reason from the newest events, a page at a time, and stops when it finds it', async () => {
+    client.describe.mockResolvedValue(described([], 4));
+    client.historyReverse
+      .mockResolvedValueOnce({
+        history: { events: [{ workflowExecutionSignaledEventAttributes: {} }] },
+        nextPageToken: new Uint8Array([7]),
+      })
+      .mockResolvedValueOnce({
+        history: {
+          events: [
+            { workflowTaskFailedEventAttributes: { failure: { message: 'newest' } } },
+            { workflowTaskFailedEventAttributes: { failure: { message: 'older' } } },
+          ],
+        },
+        nextPageToken: new Uint8Array([8]),
+      });
+
+    await expect(engine().health('cr-1')).resolves.toMatchObject({ stuck: true, reason: 'newest' });
+
+    const request = {
+      namespace: 'default',
+      execution: { workflowId: 'cr-1', runId: 'run-1' },
+      maximumPageSize: 10,
+    };
+    expect(client.historyReverse.mock.calls).toEqual([
+      [request],
+      [{ ...request, nextPageToken: new Uint8Array([7]) }],
+    ]);
+  });
+
+  it('a history that never answers ends at the deadline, still stuck, with no reason', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-09-28T12:00:00.000Z') });
+    client.describe.mockResolvedValue(described([], 4));
+    client.historyReverse.mockReturnValue(
+      new Promise(() => {
+        /* never settles */
+      }),
+    );
+
+    const health = engine().health('cr-1');
+    await vi.advanceTimersByTimeAsync(LAST_FAILURE_DEADLINE_MS);
+
+    await expect(health).resolves.toMatchObject({ stuck: true, attempt: 4, reason: null });
   });
 });
 
@@ -484,7 +533,7 @@ describe('TemporalWorkflowEngine.health — what a failed describe logs', () => 
 
   it('a stuck workflow whose history cannot be read: warn, and the reason is null', async () => {
     client.describe.mockResolvedValue(described([], 3));
-    client.fetchHistory.mockRejectedValue(new Error('history unavailable'));
+    client.historyReverse.mockRejectedValue(new Error('history unavailable'));
     const capture = captureLines();
     let health: WorkflowHealth | undefined;
     try {

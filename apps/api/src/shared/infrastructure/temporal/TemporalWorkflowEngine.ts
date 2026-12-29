@@ -52,6 +52,8 @@ export interface TemporalWorkflowEngineOptions {
 // when Temporal is down, which is when that page matters most
 // (_plans/initiatives-and-epics/detailed-design-stage3.md, 6a).
 export const DESCRIBE_DEADLINE_MS = 2000;
+export const LAST_FAILURE_DEADLINE_MS = 2000;
+const LAST_FAILURE_PAGE_EVENTS = 10;
 
 export class TemporalWorkflowEngine implements IWorkflowEngine {
   private readonly client: Client;
@@ -222,7 +224,13 @@ export class TemporalWorkflowEngine implements IWorkflowEngine {
     const pending = pendingActivityOf(description.raw.pendingActivities ?? []);
     const runId = description.runId;
     if (attempt <= 1) return { stuck: false, attempt, reason: null, pending, runId };
-    return { stuck: true, attempt, reason: await this.lastTaskFailure(workflowId), pending, runId };
+    return {
+      stuck: true,
+      attempt,
+      reason: await this.lastTaskFailure(workflowId, runId),
+      pending,
+      runId,
+    };
   }
 
   // The latest run, under the same deadline as `health`. Unknown is null; anything else that
@@ -262,22 +270,20 @@ export class TemporalWorkflowEngine implements IWorkflowEngine {
   // the timer is what holds the answer to `ms` whatever the transport does —
   // the client's retry interceptor can be asleep between two attempts when
   // the deadline passes, and only wakes to find it gone.
-  private async describeWithin(
-    workflowId: string,
-    ms: number,
-  ): Promise<WorkflowExecutionDescription> {
+  private describeWithin(workflowId: string, ms: number): Promise<WorkflowExecutionDescription> {
     const handle = this.client.workflow.getHandle(workflowId);
+    return this.answerWithin(`describe ${workflowId}`, ms, () => handle.describe());
+  }
+
+  private async answerWithin<T>(what: string, ms: number, ask: () => Promise<T>): Promise<T> {
     let timer: NodeJS.Timeout | undefined;
     const late = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
-        reject(new Error(`describe ${workflowId}: no answer within ${String(ms)} ms`));
+        reject(new Error(`${what}: no answer within ${String(ms)} ms`));
       }, ms);
     });
     try {
-      return await Promise.race([
-        this.client.withDeadline(Date.now() + ms, () => handle.describe()),
-        late,
-      ]);
+      return await Promise.race([this.client.withDeadline(Date.now() + ms, ask), late]);
     } finally {
       clearTimeout(timer);
     }
@@ -287,14 +293,29 @@ export class TemporalWorkflowEngine implements IWorkflowEngine {
   // so it has to be read out of the history's last `WorkflowTaskFailed`.
   // Fetched only once a workflow is already known to be stuck, so the cost
   // lands on the rare path rather than on every status poll.
-  private async lastTaskFailure(workflowId: string): Promise<string | null> {
+  private async lastTaskFailure(workflowId: string, runId: string): Promise<string | null> {
+    const until = Date.now() + LAST_FAILURE_DEADLINE_MS;
     try {
-      const history = await this.client.workflow.getHandle(workflowId).fetchHistory();
-      const events = history.events ?? [];
-      for (let i = events.length - 1; i >= 0; i--) {
-        const failed = events.at(i)?.workflowTaskFailedEventAttributes;
-        if (failed) return failed.failure?.message ?? String(failed.cause ?? 'unknown');
-      }
+      let nextPageToken: Uint8Array | undefined;
+      do {
+        const token = nextPageToken;
+        const page = await this.answerWithin(
+          `history of ${workflowId}`,
+          Math.max(1, until - Date.now()),
+          () =>
+            this.client.workflowService.getWorkflowExecutionHistoryReverse({
+              namespace: this.options.namespace,
+              execution: { workflowId, runId },
+              maximumPageSize: LAST_FAILURE_PAGE_EVENTS,
+              ...(token === undefined ? {} : { nextPageToken: token }),
+            }),
+        );
+        for (const event of page.history?.events ?? []) {
+          const failed = event.workflowTaskFailedEventAttributes;
+          if (failed) return failed.failure?.message ?? String(failed.cause ?? 'unknown');
+        }
+        nextPageToken = page.nextPageToken.length > 0 ? page.nextPageToken : undefined;
+      } while (nextPageToken !== undefined);
       return null;
     } catch (error) {
       getLogger().warn({ workflowId, err: error }, 'temporal.health.history_failed');

@@ -158,7 +158,6 @@ case "$ROGO_ENV" in
     ROGO_API_SERVICE=api
     ROGO_WORKER_SERVICE=worker
     ROGO_WEB_SERVICE=web
-    ROGO_BUILD_SERVICES="api web proxy"
     ROGO_UP_SERVICES="api worker web proxy loki alloy tempo prometheus grafana temporal-ui backup"
     case ",$(env_key COMPOSE_PROFILES)," in *,site,*) ROGO_UP_SERVICES="$ROGO_UP_SERVICES site-tailnet" ;; esac
     # The origin Caddy serves web AND api on, inside the box. Every verify talks
@@ -196,7 +195,6 @@ case "$ROGO_ENV" in
     ROGO_API_SERVICE=api-develop
     ROGO_WORKER_SERVICE=worker-develop
     ROGO_WEB_SERVICE=web-develop
-    ROGO_BUILD_SERVICES="api-develop web-develop"
     ROGO_UP_SERVICES="api-develop worker-develop web-develop"
     # No Caddy: develop publishes web and api on two loopback ports, and web
     # does NOT proxy /api (no rewrites in next.config.mjs), so one origin
@@ -458,8 +456,9 @@ workflow_version_at() {
 #
 # Every way this can fall short — no refs handed over (a hand-typed deploy, no
 # passed build), a ref or an ID that is not one, an ID without its ref, local
-# images that carry neither proof — is one warning line and today's path: check
-# here, build here. Never a refusal.
+# images that carry neither proof — is one warning line, and `pnpm check` runs
+# here. The images themselves are never built here: `images_required` refuses a
+# deploy whose two images are not on this box.
 ROGO_API_IMAGE="rogo-core-api:$DEPLOY_SHA"
 ROGO_WEB_IMAGE="rogo-core-web:$DEPLOY_SHA"
 # 1 once both local images are the admin's passed build (images_resolve).
@@ -488,10 +487,6 @@ image_proof() {  # image_proof <local image> <ref> [<image id>]
 
 images_resolve() {
   IMAGES_CHECKED=0
-  if [ "${REBUILD:-0}" -eq 1 ]; then
-    echo "rogo: --rebuild — no handed-over images are used; both images are built here and pnpm check runs"
-    return 0
-  fi
   local api_ref="${ROGO_API_IMAGE_REF:-}" web_ref="${ROGO_WEB_IMAGE_REF:-}"
   local api_id="${ROGO_API_IMAGE_ID:-}" web_id="${ROGO_WEB_IMAGE_ID:-}"
   # An ID proves a ref, never stands in for one.
@@ -499,22 +494,22 @@ images_resolve() {
   [ -z "$api_id" ] || [ -n "$api_ref" ] || orphan="ROGO_API_IMAGE_ID"
   [ -z "$web_id" ] || [ -n "$web_ref" ] || orphan="${orphan:+$orphan / }ROGO_WEB_IMAGE_ID"
   if [ -n "$orphan" ]; then
-    echo "rogo: WARNING $orphan was handed over without its image reference — an image ID is not a build; pnpm check and the build run here" >&2
+    echo "rogo: WARNING $orphan was handed over without its image reference — an image ID is not a build; pnpm check runs here" >&2
     return 0
   fi
   if [ -z "$api_ref" ] && [ -z "$web_ref" ]; then
-    echo "rogo: WARNING no passed build of $DEPLOY_SHA was handed over (ROGO_API_IMAGE_REF / ROGO_WEB_IMAGE_REF) — pnpm check and the build run here" >&2
+    echo "rogo: WARNING no passed build of $DEPLOY_SHA was handed over (ROGO_API_IMAGE_REF / ROGO_WEB_IMAGE_REF) — pnpm check runs here" >&2
     return 0
   fi
   if ! printf '%s' "$api_ref" | grep -qE '^[A-Za-z0-9.-]+(:[0-9]+)?/rogo-core-api@sha256:[0-9a-f]{64}$' ||
      ! printf '%s' "$web_ref" | grep -qE '^[A-Za-z0-9.-]+(:[0-9]+)?/rogo-core-web@sha256:[0-9a-f]{64}$'; then
-    echo "rogo: WARNING the handed-over images for $DEPLOY_SHA are not two <registry>/rogo-core-{api,web}@sha256:<digest> references — pnpm check and the build run here" >&2
+    echo "rogo: WARNING the handed-over images for $DEPLOY_SHA are not two <registry>/rogo-core-{api,web}@sha256:<digest> references — pnpm check runs here" >&2
     return 0
   fi
   local id
   for id in "$api_id" "$web_id"; do
     [ -z "$id" ] || printf '%s' "$id" | grep -qxE 'sha256:[0-9a-f]{64}' || {
-      echo "rogo: WARNING the handed-over image IDs for $DEPLOY_SHA are not sha256:<64 hex> (ROGO_API_IMAGE_ID / ROGO_WEB_IMAGE_ID) — pnpm check and the build run here" >&2
+      echo "rogo: WARNING the handed-over image IDs for $DEPLOY_SHA are not sha256:<64 hex> (ROGO_API_IMAGE_ID / ROGO_WEB_IMAGE_ID) — pnpm check runs here" >&2
       return 0
     }
   done
@@ -523,7 +518,7 @@ images_resolve() {
   if ! api_proof="$(image_proof "$ROGO_API_IMAGE" "$api_ref" "$api_id")" ||
      ! web_proof="$(image_proof "$ROGO_WEB_IMAGE" "$web_ref" "$web_id")"; then
     local also=""; [ -z "$api_id$web_id" ] || also=" or image IDs"
-    echo "rogo: WARNING $ROGO_API_IMAGE / $ROGO_WEB_IMAGE do not carry the handed-over digests$also — pnpm check and the build run here" >&2
+    echo "rogo: WARNING $ROGO_API_IMAGE / $ROGO_WEB_IMAGE do not carry the handed-over digests$also — pnpm check runs here" >&2
     return 0
   fi
   IMAGES_CHECKED=1
@@ -531,12 +526,25 @@ images_resolve() {
   echo "rogo: $ROGO_WEB_IMAGE is $web_ref ($web_proof)"
 }
 
+images_required() {
+  if [ "${REBUILD:-0}" -eq 1 ]; then
+    echo "rogo: REFUSING — --rebuild: a deploy never builds; the admin's build box builds every image." >&2
+    refused "--rebuild: a deploy never builds images"
+    return 1
+  fi
+  if ! image_present "$ROGO_API_IMAGE" || ! image_present "$ROGO_WEB_IMAGE"; then
+    echo "rogo: REFUSING — $ROGO_API_IMAGE and $ROGO_WEB_IMAGE are not both on this box, and a deploy never builds them." >&2
+    echo "rogo: deploy through the admin, which waits for the build and brings its images: rogo-admin deploy <instance> $DEPLOY_SHA" >&2
+    refused "no images of $DEPLOY_SHA on this box"
+    return 1
+  fi
+}
+
 # ── preflight ───────────────────────────────────────────────────────────────
 
 preflight() {
-  # First, so the skip below can fire. Never a refusal: anything it cannot do
-  # leaves today's check and build.
-  images_resolve || { IMAGES_CHECKED=0; echo "rogo: WARNING reading the handed-over images failed — pnpm check and the build run here" >&2; }
+  # First, so the skip below can fire. Never a refusal of its own.
+  images_resolve || { IMAGES_CHECKED=0; echo "rogo: WARNING reading the handed-over images failed — pnpm check runs here" >&2; }
 
   # The box's own state, before anything is touched: prod's secrets.
   [ -f "$SECRETS_FILE" ] || {
@@ -559,6 +567,8 @@ preflight() {
     refused "$SECRETS_FILE lacks $(printf '%s' "$missing" | tr '\n' ' ')"
     return 1
   fi
+
+  images_required || return 1
 
   # The test gate. It runs against the BOX's checkout, which must be at exactly
   # the SHA being deployed and clean — otherwise `pnpm check` tests something
@@ -685,18 +695,8 @@ preflight() {
 
 build() {
   compose_pin
-  # Both images already here — the admin's, pulled by its agent before this
-  # deploy, or an earlier build of this same commit — are reused: an image is named after its commit,
-  # so there is nothing a second build could change. `--rebuild` builds anyway.
-  if [ "${REBUILD:-0}" -ne 1 ] && image_present "$ROGO_API_IMAGE" && image_present "$ROGO_WEB_IMAGE"; then
-    echo "rogo: $ROGO_API_IMAGE and $ROGO_WEB_IMAGE are on this box — reusing them, nothing to build"
-    return 0
-  fi
-  # Nothing environment-specific is a build input: `web` reads its
-  # browser-facing URLs (BROWSER_API_URL, BROWSER_GRAFANA_URL) at run time, so
-  # changing one is a restart, not a rebuild. develop has no `proxy` to build.
-  # shellcheck disable=SC2086 # a deliberate word split: the service list.
-  docker compose build $ROGO_BUILD_SERVICES
+  images_required || return 1
+  echo "rogo: $ROGO_API_IMAGE and $ROGO_WEB_IMAGE are on this box — nothing to build"
 }
 
 # ── migrate ─────────────────────────────────────────────────────────────────
@@ -744,9 +744,9 @@ up() {
   # Compose's own healthchecks are the gate — ten minutes, no hand-rolled poll.
   # On prod, postgres, redis and temporal come up as dependencies rather than
   # being named; on develop they are local's and already running.
-  # `--no-build`: build() made or kept the images; an `up` that found one
-  # missing would otherwise build it behind that decision. (The one-shots above
-  # have no build, and neither has anything they depend on.)
+  # `--no-build`: an `up` that found an image missing would otherwise build it
+  # here. (The one-shots above have no build, and neither has anything they
+  # depend on.)
   echo "rogo: the stack"
   # shellcheck disable=SC2086 # a deliberate word split: the service list.
   docker compose up -d --wait --wait-timeout 600 --no-build $ROGO_UP_SERVICES
@@ -868,7 +868,7 @@ verify() {
 #
 # Images are named after commits, so they pile up one pair per deploy. This
 # removes, on this daemon, the images labelled `rogo.image=rogo` — what
-# compose builds here (docker-compose.prod.yml / .develop.yml `build.labels`)
+# compose gives an image (docker-compose.prod.yml / .develop.yml `build.labels`)
 # and what the admin's build box builds and its agent pulls here — by image ID,
 # never by name (_docs/environments.md, "Ownership — labels and locks, never
 # names"). It keeps every image that carries the SHA of:
@@ -882,7 +882,7 @@ verify() {
 # and `<registry>/rogo-core-api@<digest>` — and the daemon refuses an unforced
 # removal of either by ID; it still refuses, `-f` or not, an image a running
 # container uses, and that refusal is left standing (`|| true`).
-ROGO_IMAGE_KEEP=5
+ROGO_IMAGE_KEEP=1
 
 prune() {
   local keep=" " f sha n=0 id refs ref tag line kept=0 removed=0

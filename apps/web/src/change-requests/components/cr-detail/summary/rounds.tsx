@@ -23,11 +23,14 @@ import type {
   SnapshotCheckpoint,
 } from '@/change-requests/lib/snapshotTypes';
 import { Banner, type BannerTone } from '@/shared/components/ui/banner';
+import { Disclosure } from '@/shared/components/ui/disclosure';
 import { Pill } from '@/shared/components/ui/pill';
 import { reviewTurnChip } from '@/shared/lib/status';
 import {
   agentLabelOf,
   capitalized,
+  correctedByReviewer,
+  deferredComments,
   flowLabel,
   flowVerdictWords,
   levelWords,
@@ -40,6 +43,7 @@ import {
   revisionTurnOf,
   turnHeadline,
 } from '../review/reviewFlowModel';
+import { fixesOf } from '../review/whatItFixed';
 import { Outcome } from './blocks';
 import { CheckpointDiffView, ConcernChanges, RaisedConcerns } from './CheckpointView';
 import { checkpointOfRound, readsConcerns } from './checkpoints';
@@ -415,11 +419,19 @@ function label(type: string): string {
   return LABELS.get(type) ?? type.replaceAll('_', ' ');
 }
 
-function verdictOf(record: ActivityRecordRow): {
+function verdictOf(
+  record: ActivityRecordRow,
+  isLast: boolean,
+): {
   word: string;
   tone: 'good' | 'bad' | 'warn' | 'neutral';
 } {
   if (record.status === 'failed') return { word: 'Did not finish', tone: 'bad' };
+  if (record.reviewTurn?.role === 'review' && record.status === 'in_progress') {
+    return isLast
+      ? { word: 'In review', tone: 'neutral' }
+      : { word: 'The review did not finish', tone: 'warn' };
+  }
   const turned = turnHeadline(record);
   if (turned !== null) return { word: turned, tone: 'neutral' };
   if (record.activityType === 'local_verification') {
@@ -469,61 +481,65 @@ export function ReviewFlowSummary({
   const path: ReviewFlowPath | null = reviewFlowPath(records, findRecord);
   if (path === null) return null;
   return (
-    <section
-      className="flex min-w-0 flex-col gap-2 rounded-lg border px-4 py-3 text-sm"
+    <Disclosure
+      className="min-w-0 rounded-lg border px-4 py-3 text-sm"
       data-testid="review-flow"
       data-verdict={path.verdict}
-    >
-      <h4 className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-          {flowLabel(path.flow)}
+      summary={
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            {flowLabel(path.flow)}
+          </span>
+          <Pill
+            className={reviewTurnChip(FLOW_TONE.get(path.verdict) ?? 'none')}
+            data-testid="review-flow-verdict"
+          >
+            {flowVerdictWords(path.verdict, path.words)}
+          </Pill>
         </span>
-        <Pill
-          className={reviewTurnChip(FLOW_TONE.get(path.verdict) ?? 'none')}
-          data-testid="review-flow-verdict"
-        >
-          {flowVerdictWords(path.verdict, path.words)}
-        </Pill>
-      </h4>
-      <dl className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
-        <div className="flex gap-1.5">
-          <dt className="text-muted-foreground">Draft by</dt>
-          <dd data-testid="review-flow-draft">
-            {path.draft === null ? 'not in this view' : agentNameOf(path.draft)}
-          </dd>
-        </div>
-        <div className="flex gap-1.5">
-          <dt className="text-muted-foreground">Reviewer revisions</dt>
-          <dd data-testid="review-flow-revisions">{path.reviewerRevisions}</dd>
-        </div>
-        <div className="flex gap-1.5">
-          <dt className="text-muted-foreground">{capitalized(path.words.doer)} send-backs</dt>
-          <dd data-testid="review-flow-send-backs">{path.sendBacks}</dd>
-        </div>
-      </dl>
-      <ol className="flex flex-col gap-1 text-xs">
-        {path.turns.map((turn) => (
-          <li key={turn.review.id} className="min-w-0 break-words" data-testid="review-flow-turn">
-            <span className="text-muted-foreground">Turn {turn.turn}: </span>
-            {agentNameOf(turn.review)} reviewed {reviewedWords(path, turn)} and{' '}
-            {outcomeWords(turn.outcome, turn.review.status, path.words)}.
-            {turn.outcome === 'revised' && (
-              <span className="text-muted-foreground">
-                {' '}
-                {turn.publication === null
-                  ? 'Its reviewer revision is not published yet.'
-                  : `Published as a reviewer revision, with no separate ${path.words.doer} session.`}
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
-      {path.approval !== null && (
-        <p className="text-xs" data-testid="review-flow-approval">
-          Approved by {agentNameOf(path.approval.review)} in turn {path.approval.turn}.
-        </p>
-      )}
-    </section>
+      }
+    >
+      <div className="mt-2 flex min-w-0 flex-col gap-2">
+        <dl className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
+          <div className="flex gap-1.5">
+            <dt className="text-muted-foreground">Draft by</dt>
+            <dd data-testid="review-flow-draft">
+              {path.draft === null ? 'not in this view' : agentNameOf(path.draft)}
+            </dd>
+          </div>
+          <div className="flex gap-1.5">
+            <dt className="text-muted-foreground">Reviewer revisions</dt>
+            <dd data-testid="review-flow-revisions">{path.reviewerRevisions}</dd>
+          </div>
+          <div className="flex gap-1.5">
+            <dt className="text-muted-foreground">{capitalized(path.words.doer)} send-backs</dt>
+            <dd data-testid="review-flow-send-backs">{path.sendBacks}</dd>
+          </div>
+        </dl>
+        <ol className="flex flex-col gap-1 text-xs">
+          {path.turns.map((turn) => (
+            <li key={turn.review.id} className="min-w-0 break-words" data-testid="review-flow-turn">
+              <span className="text-muted-foreground">Turn {turn.turn}: </span>
+              {agentNameOf(turn.review)} reviewed {reviewedWords(path, turn)} and{' '}
+              {outcomeWords(turn.outcome, turn.review.status, path.words)}.
+              {turn.outcome === 'revised' && (
+                <span className="text-muted-foreground">
+                  {' '}
+                  {turn.publication === null
+                    ? 'Its reviewer revision is not published yet.'
+                    : `Published as a reviewer revision, with no separate ${path.words.doer} session.`}
+                </span>
+              )}
+            </li>
+          ))}
+        </ol>
+        {path.approval !== null && (
+          <p className="text-xs" data-testid="review-flow-approval">
+            Approved by {agentNameOf(path.approval.review)} in turn {path.approval.turn}.
+          </p>
+        )}
+      </div>
+    </Disclosure>
   );
 }
 
@@ -569,6 +585,109 @@ function WhyBox({ why }: { readonly why: WhyRound }) {
   );
 }
 
+function SinceRound({
+  number,
+  ran,
+}: {
+  readonly number: number;
+  readonly ran: readonly ActivityRecordRow[];
+}) {
+  if (ran.length === 0) return null;
+  return (
+    <div
+      className="flex flex-col gap-2 rounded-lg border bg-muted/40 px-4 py-3 text-sm"
+      data-testid="since-round"
+    >
+      <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        Since round {number}
+      </span>
+      {ran.map((r) => (
+        <DoneAbout key={r.id} record={r} />
+      ))}
+    </div>
+  );
+}
+
+function reviewShownBy(record: ActivityRecordRow, find: RecordFinder): ActivityRecordRow | null {
+  const turn = record.reviewTurn;
+  if (turn === undefined || turn.outcome === 'sent_back') return null;
+  if (turn.role === 'review') return record;
+  return turn.revisionOf === null ? null : find(turn.revisionOf);
+}
+
+function issueOfText(key: string, text: string, severity: string | null): Issue {
+  const what = firstSentence(text) ?? text;
+  const rest = text.startsWith(what) ? text.slice(what.length).trim() : '';
+  return {
+    key,
+    severity,
+    what,
+    more: rest === '' ? [] : [rest],
+    toHold: null,
+    at: null,
+    files: [],
+  };
+}
+
+function failedChecksOf(round: StepRoundRecords | undefined): Issue[] {
+  const check = recordOfRound(round, 'local_verification');
+  return check === undefined ? [] : issuesOf(check);
+}
+
+function TurnIssues({
+  review,
+  round,
+  isLast,
+  find,
+}: {
+  readonly review: ActivityRecordRow;
+  readonly round: StepRoundRecords | undefined;
+  readonly isLast: boolean;
+  readonly find: RecordFinder;
+}) {
+  const designs = levelWords(review.reviewTurn).compares === 'designs';
+  const fixed = fixesOf(review, find).map((line, i) =>
+    issueOfText(`fixed:${String(i)}`, line, null),
+  );
+  const decided = (review.reviewTurn?.outcome ?? null) !== null;
+  const open = [
+    ...issuesOf(review),
+    ...(decided ? [] : failedChecksOf(round)),
+    ...deferredComments(review).map((c) => issueOfText(`left:${c.id}`, c.commentText, null)),
+  ];
+  const undecided =
+    isLast && review.status === 'in_progress' ? 'Not reviewed yet.' : 'The review did not finish.';
+  const noneFixed = correctedByReviewer(review)
+    ? 'The reviewer did not say what it fixed.'
+    : 'Nothing needed fixing.';
+  return (
+    <div className="grid grid-cols-2 gap-4" data-testid="turn-issues">
+      <IssueColumn
+        title={designs ? 'Corrected' : 'Found and fixed'}
+        items={fixed}
+        tone="text-success"
+        empty={decided ? noneFixed : undecided}
+        testId="issues-fixed"
+      />
+      <IssueColumn
+        title="Still open"
+        items={open}
+        tone="text-warning"
+        empty={decided ? 'Nothing left open.' : undecided}
+        testId="issues-open"
+      />
+    </div>
+  );
+}
+
+function ranBesidesTheFix(ran: readonly ActivityRecordRow[]): ActivityRecordRow[] {
+  return ran.filter(
+    (r) =>
+      r.reviewTurn?.role !== 'publish' &&
+      (r.activityType !== 'local_verification' || issuesOf(r).length > 0),
+  );
+}
+
 // Against the round before: fixed (or no longer raised, when nothing ran), still open, new.
 function Changes({
   rounds,
@@ -594,16 +713,7 @@ function Changes({
   const nothingRan = ran.length === 0;
   return (
     <>
-      {!nothingRan && (
-        <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 px-4 py-3 text-sm">
-          <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            Since round {index}
-          </span>
-          {ran.map((r) => (
-            <DoneAbout key={r.id} record={r} />
-          ))}
-        </div>
-      )}
+      <SinceRound number={index} ran={ran} />
       {readsConcerns(checkpoint) && checkpoint.diff !== null ? (
         <ConcernChanges checkpoint={checkpoint} />
       ) : (
@@ -633,16 +743,51 @@ export function RoundTab(props: RoundProps) {
   const record = recordOfRound(rounds.at(index), activityType);
   if (record === undefined) return null;
   const prev = index > 0 ? recordOfRound(rounds.at(index - 1), activityType) : undefined;
-  const v = verdictOf(record);
+  const isLast = index === rounds.length - 1;
+  const v = verdictOf(record, isLast);
+  const find = props.findRecord ?? (() => null);
+  const review = reviewShownBy(record, find);
   const why = whyRound(props, index);
   const checkpoint = checkpointOfRound(props.gateCheckpoints, [
     record.id,
     ...(rounds.at(index)?.records ?? []).map((seat) => seat.record.id),
   ]);
+  const checkpointView =
+    checkpoint === null ? null : (
+      <CheckpointDiffView
+        checkpoint={checkpoint}
+        revised={revisedPartsOf(recordIn(rounds, checkpoint.recordId))}
+      />
+    );
+  const details = (
+    <>
+      <ReviewFlowSummary
+        records={recordsOfRounds(rounds)}
+        agentNameOf={props.agentNameOf}
+        findRecord={props.findRecord}
+      />
+      {checkpointView !== null &&
+        (review === null ? (
+          checkpointView
+        ) : (
+          <Disclosure
+            summary="Checkpoint"
+            summaryClassName="w-fit text-xs text-muted-foreground"
+            data-testid="round-checkpoint"
+          >
+            <div className="mt-2">{checkpointView}</div>
+          </Disclosure>
+        ))}
+    </>
+  );
   return (
     <>
       {why !== null && <WhyBox why={why} />}
-      <Outcome tone={v.tone} sub={firstSentence(str(summaryOf(record)))} subFromAgent>
+      <Outcome
+        tone={v.tone}
+        sub={correctedByReviewer(record) ? null : firstSentence(str(summaryOf(record)))}
+        subFromAgent
+      >
         Round {index + 1} of {rounds.length}: {v.word}
       </Outcome>
       {record.reviewTurn?.role === 'publish' && (
@@ -652,17 +797,7 @@ export function RoundTab(props: RoundProps) {
           {levelWords(record.reviewTurn).doer} session ran.
         </p>
       )}
-      <ReviewFlowSummary
-        records={recordsOfRounds(rounds)}
-        agentNameOf={props.agentNameOf}
-        findRecord={props.findRecord}
-      />
-      {checkpoint !== null && (
-        <CheckpointDiffView
-          checkpoint={checkpoint}
-          revised={revisedPartsOf(recordIn(rounds, checkpoint.recordId))}
-        />
-      )}
+      {review === null && details}
       {prev === undefined &&
         v.word === 'Sent back' &&
         (readsConcerns(checkpoint) && checkpoint.raised.length > 0 ? (
@@ -675,7 +810,19 @@ export function RoundTab(props: RoundProps) {
             empty="It named nothing to change."
           />
         ))}
-      {prev !== undefined && (
+      {review !== null && (
+        <>
+          <TurnIssues review={review} round={rounds.at(index)} isLast={isLast} find={find} />
+          {readsConcerns(checkpoint) && checkpoint.previous.length > 0 && (
+            <ConcernChanges checkpoint={checkpoint} />
+          )}
+          {prev !== undefined && (
+            <SinceRound number={index} ran={ranBesidesTheFix(between(rounds, prev, record))} />
+          )}
+          {details}
+        </>
+      )}
+      {review === null && prev !== undefined && (
         <Changes
           rounds={rounds}
           index={index}

@@ -17,14 +17,12 @@
 // `ChatTarget` stays target chat's own port under this purpose, never the base's.
 
 import { z } from 'zod';
-import { personTools } from '../../../agent-execution/core/assist/person-tools.js';
 import { PICTURE_EVENTS } from '../../../agent-execution/core/assist/picture-events.js';
 
 import type {
   ConversationPurpose,
   ConversationScope,
   PurposeAccess,
-  ToolRef,
 } from '../../../agent-execution/core/ports/ConversationPurposes.port.js';
 import type { ConversationView } from '../../../agent-execution/core/ports/Conversations.port.js';
 import type { SessionHost } from '../../../agent-execution/core/ports/SessionHost.port.js';
@@ -64,26 +62,6 @@ export const TARGET_CHAT_ACCESS: PurposeAccess = {
   others: NOT_OPENER,
 };
 
-// The Rogo tools a target chat reads through (11, "Offered by" T): a form's or a work item's chat
-// reads the work items and their chain (its own `similar_work` is the target's, not doubled); a
-// merge conflict's chat reads its CR and the conflict. Reads only (`chat-proposes-never-writes`).
-const WORK_TARGET_TOOLS: readonly ToolRef[] = [
-  'list_work_items',
-  'explain_work_item',
-  'work_chain',
-].map((tool) => ({ toolset: 'rogo-work', tool }));
-const CONFLICT_TARGET_TOOLS: readonly ToolRef[] = [
-  'explain_cr',
-  'cr_changes',
-  'cr_documents',
-  'conflict_status',
-].map((tool) => ({ toolset: 'rogo-cr', tool }));
-
-export function targetChatToolsets(conv: ConversationView): readonly ToolRef[] {
-  if (conv.type === 'work_item') return personTools();
-  return conv.type === MERGE_CONFLICT ? CONFLICT_TARGET_TOOLS : WORK_TARGET_TOOLS;
-}
-
 export function buildTargetChatPurpose(
   service: TargetChatService,
   host: () => SessionHost,
@@ -111,8 +89,6 @@ export function buildTargetChatPurpose(
     },
 
     access: { ...TARGET_CHAT_ACCESS, subjectPlace: (scope) => service.placeOf(scope) },
-
-    toolsets: targetChatToolsets,
 
     // The code its target names (_plans/chats-read-code.md 2.1), read with the latest state; the
     // base checks it out, mounts it and releases it (conversations.md Constraint 9).

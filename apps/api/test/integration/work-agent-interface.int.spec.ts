@@ -467,6 +467,22 @@ describe('the work tracking agent interface', () => {
     expect(again['workItem']).toEqual(body['workItem']);
   });
 
+  it('explain_work_item: what is needed and the proposed approach, in full', async () => {
+    const item = await create({
+      kind: 'request',
+      title: 'Show the VAT number',
+      description: 'Every invoice shows the VAT number.',
+      guidance: 'Add the column first, then the invoice template.',
+    });
+    const body = await read('explain_work_item', { customerId, id: item.id });
+    expect(body['sections']).toEqual(
+      expect.arrayContaining([
+        { label: "What's needed", text: 'Every invoice shows the VAT number.' },
+      ]),
+    );
+    expect(body['guidance']).toBe('Add the column first, then the invoice template.');
+  });
+
   it('explain_work_item: the proposal it was filed from', async () => {
     const system = await h.systems.add({
       name: 'Models bot',

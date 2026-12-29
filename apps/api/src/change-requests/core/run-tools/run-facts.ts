@@ -5,6 +5,10 @@
 // request, worktree or phase, so a tool that needs one is refused on it at bind time.
 
 import type {
+  RogoToolDescription,
+  RogoToolSummary,
+} from '../../../agent-execution/core/ports/RogoTools.port.js';
+import type {
   SessionToolContext,
   SessionToolResponseLimit,
 } from '../../../agent-execution/core/ports/session-tools.js';
@@ -31,6 +35,12 @@ import type { PanelMemberView } from '../structured-contract/panel/disposition.j
 import type { RunCheckFacts } from '../verification/check-runs.js';
 import type { Experiments, Screens } from '../verification/experiment-workspace.js';
 import type { VerificationFacts } from '../verification/verification-facts.js';
+
+export interface RunRogoTools {
+  list(): Promise<readonly RogoToolSummary[]>;
+  describe(tools: readonly string[]): Promise<readonly RogoToolDescription[]>;
+  call(tool: string, args: Record<string, unknown>): Promise<unknown>;
+}
 
 export interface CrRunFacts extends GitRunFacts, GovernanceRunFacts, ContractStepFacts {
   // Whose run this is: an activity's (a change request's step) or a feature's (an intake).
@@ -103,6 +113,7 @@ export interface CrRunFacts extends GitRunFacts, GovernanceRunFacts, ContractSte
   // A merge conflict's run (9.1): its conflicts, a proposal composed and typechecked. Handed by the
   // run's owner (`ConflictProposer`) on a merge resolution's feature run.
   readonly mergeResolution?: MergeResolutionRunFacts;
+  readonly rogoTools?: RunRogoTools;
 }
 
 // The facts `K` of a change request's run, each present.

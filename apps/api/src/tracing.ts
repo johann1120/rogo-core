@@ -29,6 +29,7 @@ import { PrismaInstrumentation } from '@prisma/instrumentation';
 import { env } from './env.js';
 import { correlationStore, getLogger } from './logger.js';
 import { CustomerBaggageSpanProcessor } from './platform/infrastructure/otel/customerContext.js';
+import { TraceNoiseSampler } from './platform/infrastructure/otel/TraceNoiseSampler.js';
 
 export const otelEnabled = env.OTEL_ENABLED;
 
@@ -67,7 +68,10 @@ if (otelEnabled) {
     resource,
     // ParentBased so a sampled parent (HTTP/workflow) keeps its whole subtree;
     // the ratio only decides for roots. 1 in dev keeps everything.
-    sampler: new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(env.OTEL_SAMPLE_RATIO) }),
+    sampler: new TraceNoiseSampler(
+      new ParentBasedSampler({ root: new TraceIdRatioBasedSampler(env.OTEL_SAMPLE_RATIO) }),
+      () => correlationStore.getStore()?.sweep !== undefined,
+    ),
     // The customer-baggage processor runs first (tags spans at start), then the
     // batch exporter ships them.
     spanProcessors: [new CustomerBaggageSpanProcessor(), spanProcessor],

@@ -68,7 +68,7 @@ module.exports = {
           '^apps/api/src/product/',
           '^apps/api/src/shared/core/',
           String.raw`^apps/api/src/organization/core/ports/(OrgDirectory|OrgWrites|SiteCallers)\.port\.ts$`,
-          String.raw`^apps/api/src/work-tracking/core/ports/(WorkItemReader|WorkItemCreator|WorkItemsInFlight|Attachments|AttachmentOwners|RepositoryFunctionalAreas|WorkItemOrders|RequestCancellation|FunctionalAreaSuggestions|WorkItemWaits|RequestReads|RecordedAuthors|RequestWrites|ForwardedQuestions|WorkStatus|WorkItemProposals)\.port\.ts$`,
+          String.raw`^apps/api/src/work-tracking/core/ports/(WorkItemReader|WorkItemCreator|WorkItemsInFlight|Attachments|AttachmentOwners|RepositoryFunctionalAreas|WorkItemOrders|WorkItemEdits|RequestCancellation|FunctionalAreaSuggestions|WorkItemWaits|RequestReads|RecordedAuthors|RequestWrites|ForwardedQuestions|WorkStatus|WorkItemProposals)\.port\.ts$`,
           String.raw`^apps/api/src/dispatch/core/ports/(InFlightItems|RequestProgress|OwnerHolds)\.port\.ts$`,
           String.raw`^apps/api/src/change-requests/core/ports/(IntakeActions|BaseMoves)\.port\.ts$`,
           String.raw`^apps/api/src/models/core/ports/RepositoryQuestions\.port\.ts$`,
@@ -84,7 +84,7 @@ module.exports = {
           String.raw`^apps/api/src/platform/features/mcp/(catalog-tool|stateless-server)\.ts$`,
           String.raw`^apps/api/src/platform/core/ports/PersonPreferences\.port\.ts$`,
           '^apps/api/src/platform/features/middleware/',
-          String.raw`^apps/api/src/platform/features/agent-interface/person-card-act\.ts$`,
+          String.raw`^apps/api/src/platform/features/agent-interface/act-tool\.ts$`,
           '^apps/api/src/shared/features/_shared/',
           String.raw`^apps/api/src/logger\.ts$`,
           RUN_CONTEXT,
@@ -443,7 +443,7 @@ module.exports = {
     {
       name: 'cr-intake-imports-only-its-ports',
       comment:
-        "From the rest of the api, change request intake imports the contract engine (core/structured-contract/) and the run tool table it is handed (core/run-tools/registry.ts, model-step-tools 1.1), the code map (core/governance/code-map-driven-governance/), the assessment rules intake always had (core/intake/assessment/) and the acceptance-criterion numbering every intake shares (core/intake/acceptance-criteria.ts, model-step-tools 2.2), core/domain/, and the published ports it uses — the CR workflow through ChangeRequestGateway, the work items through WorkItemReader and WorkItemChangeRequests, the session host, a feature's headless run, and the engine's own ports; from stage 3 (detailed-design-stage3.md, 6b) the IntakesInFlight it implements for the Dashboard and the WorkSignal its store sends; from stage 4 (9b) what a rework reads, BaseMoves (what landed since the plan) and ProducedDocumentRepository (a started change request's documents); and Attachments, the work item's files it writes beside the code (_plans/target-chat-and-attachments.md, 2.5); and IntakeActions, the operations it implements for the change request agent interface (_plans/change-request-agent-interface.md, 4.8); and the question rules every judge of a question to a person shares (core/human-loop/asks/ask-rules.ts, _plans/mvp-rework/05-asking-the-person.md). Its adapters add the git and repository ports they implement over, the readiness guard its launcher starts behind, and the worker bundle's two barrels. Since it is a purpose of the base conversation (_plans/mvp-rework/03-move-chats-onto-base.md, 1.2, 4.2), it also reaches the base's ports (Conversations, ConversationPurposes, ConversationStore), and the toolsets its session mounts (ConversationToolsets, _plans/mvp-rework/11-rogo-toolsets.md, R5). FeatureExperiments gives its analyst the checks and experiments, and RunQuestions what earlier runs did.",
+        "From the rest of the api, change request intake imports the contract engine (core/structured-contract/) and the ports it is handed (core/engine-ports.ts), the code map (core/governance/code-map-driven-governance/), the assessment rules intake always had (core/intake/assessment/) and the acceptance-criterion numbering every intake shares (core/intake/acceptance-criteria.ts, model-step-tools 2.2), core/domain/, and the published ports it uses — the CR workflow through ChangeRequestGateway, the work items through WorkItemReader and WorkItemChangeRequests, the session host, a feature's headless run, and the engine's own ports; from stage 3 (detailed-design-stage3.md, 6b) the IntakesInFlight it implements for the Dashboard and the WorkSignal its store sends; from stage 4 (9b) what a rework reads, BaseMoves (what landed since the plan) and ProducedDocumentRepository (a started change request's documents); and Attachments, the work item's files it writes beside the code (_plans/target-chat-and-attachments.md, 2.5); and IntakeActions, the operations it implements for the change request agent interface (_plans/change-request-agent-interface.md, 4.8); and the question rules every judge of a question to a person shares (core/human-loop/asks/ask-rules.ts, _plans/mvp-rework/05-asking-the-person.md). Its adapters add the git and repository ports they implement over, the readiness guard its launcher starts behind, and the worker bundle's two barrels. Since it is a purpose of the base conversation (_plans/mvp-rework/03-move-chats-onto-base.md, 1.2, 4.2), it also reaches the base's ports (Conversations, ConversationPurposes, ConversationStore), and the toolsets its session mounts (ConversationToolsets, _plans/mvp-rework/11-rogo-toolsets.md, R5). FeatureExperiments gives its analyst the checks and experiments, and RunQuestions what earlier runs did.",
       severity: 'error',
       from: {
         path: [`${API}(core|features)/cr-intake/`, `${API}infrastructure/.+/cr-intake/`],
@@ -456,8 +456,7 @@ module.exports = {
           `${API}infrastructure/.+/cr-intake/`,
           `${API}core/domain/`,
           `${API}core/structured-contract/`,
-          // The run tool table the engine is handed (model-step-tools 1.1).
-          String.raw`${API}core/run-tools/registry\.ts$`,
+          String.raw`${API}core/engine-ports\.ts$`,
           // The acceptance criteria every intake numbers alike (model-step-tools 2.2).
           String.raw`${API}core/intake/acceptance-criteria\.ts$`,
           `${GOVERNANCE}code-map-driven-governance/`,

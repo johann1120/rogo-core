@@ -15,8 +15,6 @@ import {
   documentProfileSchema,
   parseDocumentsProfile,
 } from '../../../governance/core/document-driven-governance/profile.js';
-import { knownFactsEnginePorts } from '../../../governance/core/known-facts/engine-port.js';
-import { getAuditEmitter } from '../../../platform/core/ports/AuditEmitter.port.js';
 import { getFrozenSettings } from '../../../platform/core/ports/FrozenSettings.port.js';
 import { getGitService } from '../../../shared/core/ports/GitService.port.js';
 import { resolvePlanPhaseId } from '../activities/plan-phase-id.js';
@@ -26,6 +24,7 @@ import type { PanelRunContext } from '../domain/activity-panel.js';
 import type { ActivityRecordRow } from '../domain/activity-record.js';
 import { contextRequirementsSchema } from '../domain/context-requirement-schema.js';
 import { activityOwner } from '../domain/run-owner.js';
+import { inspectionPorts } from '../engine-ports.js';
 import { stageOfActivity } from '../levels/levels.js';
 import { getActivityCatalog } from '../ports/ActivityCatalog.port.js';
 import { getArtifactPersister } from '../ports/ArtifactPersister.port.js';
@@ -33,17 +32,13 @@ import { getChangeRequestService } from '../ports/ChangeRequestService.port.js';
 import { getCrStore } from '../ports/CrStore.port.js';
 import { getPhaseService } from '../ports/PhaseService.port.js';
 import { getPlanFileStore } from '../ports/PlanFileStore.port.js';
-import { getStepCommentService } from '../ports/StepCommentService.port.js';
 import {
   collectPriorOutputForRun,
-  functionalAreaListPorts,
   priorOutputsOfRun,
   reviewProtocolPorts,
   runFactsOf,
 } from '../review-protocol/engine-ports.js';
 import { reviseOf } from '../review-protocol/revise-base.js';
-import { runToolsPorts } from '../run-tools/registry.js';
-import { runReadsPorts } from '../scope/run-reads.js';
 import { DraftState } from '../structured-contract/draft-state.js';
 import { contractForRun, createEngine, createFinalizeHost } from '../structured-contract/index.js';
 import { carriedAnswersOf } from '../structured-contract/revise-carry.js';
@@ -145,50 +140,44 @@ export async function prepareRecordDiagnosis(record: ActivityRecordRow) {
   if (typeof stepKey !== 'string')
     throw new RecordDiagnosisRefused('This record has no stored step key.');
   const panel = await panelOf(record);
-  const prepared = await createEngine({
-    inspection: true,
-    persister,
-    comments: getStepCommentService(),
-    audit: getAuditEmitter(),
-    ...reviewProtocolPorts(),
-    ...functionalAreaListPorts(),
-    ...knownFactsEnginePorts(),
-    ...runToolsPorts(),
-    ...runReadsPorts(),
-  }).prepare({ contract, activityRole: activity.role }, createFinalizeHost(null), {
-    owner: activityOwner(record.id, cr.id),
-    activityRecordId: record.id,
-    changeRequestId: cr.id,
-    phaseId: record.phaseId,
-    activityType: record.activityType,
-    crNumber: cr.crNumber,
-    crSlug: cr.slug,
-    crTitle: cr.title,
-    repositoryId: cr.repositoryId,
-    worktreePath,
-    crDocsDir,
-    stepKey,
-    priorOutputs,
-    stepParameters: await persister.readStepParameters(record.id),
-    documents: await profileOf(record, cr.repositoryId, cr.crNumber, cr.slug),
-    planPhaseId: await resolvePlanPhaseId(
-      { phaseId: record.phaseId, worktreePath, crDocsDir },
-      {
-        readPhase: (id) => getPhaseService().findById(id),
-        readLegacyPlan: (root, docs) => getPlanFileStore().read(root, docs, cr.id),
-      },
-      facts,
-    ),
-    today: new Date().toISOString().slice(0, 10),
-    agentId: record.agentId,
-    ...(facts.designCorrection === undefined ? {} : { designCorrection: facts.designCorrection }),
-    ...(facts.reviewedDeliveries === undefined
-      ? {}
-      : { reviewedDeliveries: facts.reviewedDeliveries }),
-    ...(facts.upstream === undefined ? {} : { upstream: facts.upstream }),
-    ...(facts.reviewed === undefined ? {} : { reviewed: facts.reviewed }),
-    ...(panel === undefined ? {} : { panel }),
-  });
+  const prepared = await createEngine(inspectionPorts()).prepare(
+    { contract, activityRole: activity.role },
+    createFinalizeHost(null),
+    {
+      owner: activityOwner(record.id, cr.id),
+      activityRecordId: record.id,
+      changeRequestId: cr.id,
+      phaseId: record.phaseId,
+      activityType: record.activityType,
+      crNumber: cr.crNumber,
+      crSlug: cr.slug,
+      crTitle: cr.title,
+      repositoryId: cr.repositoryId,
+      worktreePath,
+      crDocsDir,
+      stepKey,
+      priorOutputs,
+      stepParameters: await persister.readStepParameters(record.id),
+      documents: await profileOf(record, cr.repositoryId, cr.crNumber, cr.slug),
+      planPhaseId: await resolvePlanPhaseId(
+        { phaseId: record.phaseId, worktreePath, crDocsDir },
+        {
+          readPhase: (id) => getPhaseService().findById(id),
+          readLegacyPlan: (root, docs) => getPlanFileStore().read(root, docs, cr.id),
+        },
+        facts,
+      ),
+      today: new Date().toISOString().slice(0, 10),
+      agentId: record.agentId,
+      ...(facts.designCorrection === undefined ? {} : { designCorrection: facts.designCorrection }),
+      ...(facts.reviewedDeliveries === undefined
+        ? {}
+        : { reviewedDeliveries: facts.reviewedDeliveries }),
+      ...(facts.upstream === undefined ? {} : { upstream: facts.upstream }),
+      ...(facts.reviewed === undefined ? {} : { reviewed: facts.reviewed }),
+      ...(panel === undefined ? {} : { panel }),
+    },
+  );
   return { contract, prepared, worktreePath };
 }
 

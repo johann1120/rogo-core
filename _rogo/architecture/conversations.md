@@ -71,7 +71,7 @@ park, and the same rules for who may write.
 | The transcript (`agent_session_events`, by session key) | Its own records (proposals, decisions, deliverables) |
 | The person's message landing at once, the live state | Context added to each turn (target chat's `<target-state>`) |
 | Questions, answers, hold and flush | Its own tools and their checks (`accept`) |
-| The one inbound path, REST and socket | Which toolsets it may offer |
+| The one inbound path, REST and socket; the Rogo tools, the same for every purpose (`personTools`) | |
 | The check point for who may read and write | The scope it lives in (customer, CR, work item) |
 | The workspace: checking code out read-only, mounting it where the session can read it, releasing it | Which code it reads (`workspace`: repositories and branches) |
 
@@ -113,9 +113,9 @@ transcript). What differs between them is data, never code (`agent-execution/cor
   at open and reopen, limit repository mounts to the visible projects and check each tool call.
   An earlier transcript with broader access stays separate. A grant change leaves any context
   already loaded into a running model in memory.
-- A confined Ask starts with the tools available to a person (`personTools`, derived from the
-  catalog), narrowed by the person's grants; every act is a card the clicker approves with their
-  own grants. A new kind is one registry entry and an `AskButton` — no service, route, purpose,
+- Every conversation reaches the same Rogo tools through one guard, and its acts are cards:
+  `rule.conversation-toolsets-one-guard`; how it works is `_docs/features/agent-interface.md` §12.
+  A new kind is one registry entry and an `AskButton` — no service, route, purpose,
   activity, page or tool list of its own.
 - `agent-execution/core/assist/pictures.ts` selects picture tools for each conversation and
   builds Core guidance from the mounted names. Full and confined Core Asks can draw Mermaid

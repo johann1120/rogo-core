@@ -20,9 +20,15 @@ import {
   type WorkItemCreator,
   WorkItemProblemsError,
 } from '../../../work-tracking/core/ports/WorkItemCreator.port.js';
+import {
+  type WorkItemChanges,
+  WorkItemEditRefusedError,
+  type WorkItemEdits,
+} from '../../../work-tracking/core/ports/WorkItemEdits.port.js';
 import type { WorkItemOrders } from '../../../work-tracking/core/ports/WorkItemOrders.port.js';
 import type { WorkItemReader } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
 import { productChange } from '../activity/changed.js';
+import type { ProductWorkLink } from '../domain/types.js';
 import type { IAreaStore } from '../ports/AreaStore.port.js';
 import type { IFeatureLinkStore, ProductAreaLinkWrite } from '../ports/FeatureLinkStore.port.js';
 import type { IProductReceipts } from '../ports/ProductReceipts.port.js';
@@ -41,7 +47,19 @@ export interface ProductWorkCreate extends WorkCreate {
   projectId: string;
   areaIds: string[];
 }
+export interface ProductWorkUpdate {
+  customerId: string;
+  productId: string;
+  projectId: string;
+  workItemId: string;
+  areaIds: string[];
+  opId: string;
+  by: PersonActor;
+  changes: WorkItemChanges;
+  request: { title: string; text: string };
+}
 export interface ProductWorkServiceDeps {
+  edits: () => WorkItemEdits;
   cancellation: RequestCancellation;
   orders: () => WorkItemOrders;
   org: IOrgDirectory;
@@ -196,6 +214,60 @@ export class ProductWorkService {
           : command.draft,
     };
     return this.linkMember(input, () => this.reserve(input, viewer), viewer);
+  }
+  async updateAndLink(input: ProductWorkUpdate, viewer: Viewer) {
+    const { customerId, productId, projectId, workItemId, opId } = input;
+    await this.requireScope(customerId, productId, viewer, projectId);
+    const item = await this.deps.reader.detail(customerId, workItemId, viewer);
+    if (item === null) throw new ProductError('NOT_FOUND', 'Work item not found');
+    if ((await this.deps.receipts.get(customerId, opId)) !== null) return item;
+    const link = await this.deps.links.getAreas(customerId, workItemId);
+    if (
+      !item.projectIds.includes(projectId) ||
+      (link !== null && (link.productId !== productId || link.projectId !== projectId))
+    )
+      throw new ProductError('NOT_FOUND', 'Work item is outside this execution context');
+    await this.edited(input, item.updatedAt, viewer);
+    const request = await this.ownRequest(link, input, viewer);
+    await productChange(
+      customerId,
+      this.deps.links.replaceAreas({
+        customerId,
+        productId,
+        projectId,
+        workItemId,
+        areaIds: input.areaIds,
+        opId,
+        by: input.by.sub,
+        baseVersion: link?.version ?? 0,
+        ...(request && { request }),
+      }),
+    );
+    return item;
+  }
+  private async ownRequest(link: ProductWorkLink | null, input: ProductWorkUpdate, viewer: Viewer) {
+    if (link?.requestTitle == null) return null;
+    const requests = await new ProductRequests(this.deps.links).membership(
+      input.customerId,
+      input.productId,
+      viewer,
+    );
+    return requests.members(link.workItemId).length === 1
+      ? { id: link.requestId, ...input.request }
+      : null;
+  }
+  private async edited(input: ProductWorkUpdate, updatedAt: string, viewer: Viewer) {
+    try {
+      await this.deps
+        .edits()
+        .edit(input.customerId, input.workItemId, input.changes, updatedAt, viewer);
+    } catch (error) {
+      if (!(error instanceof WorkItemEditRefusedError)) throw error;
+      throw new ProductError(
+        error.refusal === 'DELIVERY_STARTED' ? 'PLAN_CHANGED' : error.refusal,
+        error.message,
+      );
+    }
   }
   private linkMember(
     input: ProductWorkCreate,

@@ -2514,6 +2514,14 @@ digest reads it only when it is there, so editing it after intake read the item 
 intake back to its analyst (see "Intake follows its work item" below) while a work item without one
 keeps its digest. No section when there is none.
 
+### Writing to the analyst after a submit
+
+A message to a hosted analyst leaves the submitted proposal `submitted`, so it can still be approved.
+It goes back to `drafting` when the analyst revises it (`update_proposal`, `record_decision`,
+`record_owner_shape`) or asks a new batch, and when the person comments on a part, changes an answer
+or decides the shape. On a headless intake every write runs the analyst again, so a message sends it
+back too.
+
 ### Intake follows its work item
 
 An open intake keeps the reading it worked from: the work item's digest (its sections, "Done when"

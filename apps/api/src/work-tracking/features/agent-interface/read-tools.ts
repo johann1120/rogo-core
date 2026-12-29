@@ -64,8 +64,10 @@ import {
   work,
 } from '../../core/next-actions/work-next-action.js';
 import { getWorkItemProposals } from '../../core/ports/WorkItemProposals.port.js';
+import { getWorkItemReader } from '../../core/ports/WorkItemReader.port.js';
 import { getWorkStatus } from '../../core/ports/WorkStatus.port.js';
 import { similarWork } from '../../core/work-items/aids/similar-work.js';
+import { WorkItemNotFoundError } from '../../core/work-items/errors.js';
 import { displayNumber } from '../../core/work-items/kinds.js';
 import { orderOf, type WorkItemOrderEntryView } from '../../core/work-items/order-service.js';
 import { wireProposal } from '../work-items/proposals.routes.js';
@@ -281,6 +283,8 @@ export async function explainWorkItem(
   await clientOfCustomer(customerId);
   const workItemId = await idOf(customerId, { id, number }, viewer);
   const item = await factsOf(customerId, workItemId, viewer);
+  const words = await getWorkItemReader().get(customerId, workItemId, viewer);
+  if (words === null) throw new WorkItemNotFoundError(workItemId);
   const initiativeId = await initiativeIdOf(customerId, workItemId, viewer);
   const names = await namesFor(
     customerId,
@@ -298,6 +302,9 @@ export async function explainWorkItem(
     customerId,
     workItem: refOf(item),
     initiative: initiative === undefined ? null : sourceRef(initiative),
+    sections: words.sections,
+    settled: words.settled,
+    guidance: words.guidance,
     changeRequests,
     doneWhen: item.doneWhen.map((line) => ({ ...line })),
     uncovered: item.uncovered.map((line) => ({ ...line })),

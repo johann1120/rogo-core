@@ -5,6 +5,8 @@ git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop worktree prune
 git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop worktree add -q --detach $ROOT/shyfox/rogo-core/_develop/builds/<sha> <sha>
 == preflight
 git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop show <sha>:.env.prod.example
+docker image inspect -f '{{.Id}}' rogo-core-api:<sha>
+docker image inspect -f '{{.Id}}' rogo-core-web:<sha>
 git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop rev-parse HEAD
 git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-develop status --porcelain -- . ':(exclude).deploy'
 pnpm check '(cwd: $ROOT/shyfox/rogo-core/_repos/rogo-core-develop)' '(ROGO_GATE_NO_SKIP=1)' '(ROGO_LINT_NO_CACHE=1)'
@@ -24,7 +26,7 @@ docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.
 docker compose -p rogo-core-local -f $ROOT/shyfox/rogo-core/_develop/builds/<sha>/docker-compose.yml exec -T -e 'PGOPTIONS=-c search_path=change_requests,public' postgres psql -U rogo -d rogo_develop -tAc "select count(*) from change_requests where status not in ('completed','failed','cancelled')"
 == build
 docker image inspect -f '{{.Id}}' rogo-core-api:<sha>
-docker compose build api-develop web-develop
+docker image inspect -f '{{.Id}}' rogo-core-web:<sha>
 == migrate
 == up
 docker ps -aq --filter label=com.docker.compose.project=rogo-core-local --filter label=com.docker.compose.service=postgres

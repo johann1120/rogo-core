@@ -91,6 +91,9 @@ alongside `traceId` and `spanId`. `pnpm logs corr <id>` and Grafana Explore both
   turns) straight to Tempo, gated by `OTEL_ENABLED`, sampled by `OTEL_SAMPLE_RATIO` (declared in
   the settings registry as `observability.otelSampleRatio` for the page only: tracing reads it
   before the database, so env alone decides it).
+  Two kinds of database span are never recorded (`TraceNoiseSampler`): Prisma's bookkeeping
+  (serialize, start and commit transaction) everywhere, and every query a sweep runs. A sweep keeps
+  its own `sweep.<name>` span and its other children, and its failures are on the log.
 - **Metrics** — Tempo's metrics-generator remote-writes RED span metrics and the service graph
   (split by customer) into Prometheus, with exemplars. API/worker snapshot scrape jobs include the worker's
   activity spend counters (`worker:4501/metrics`).
@@ -715,6 +718,9 @@ says how it works.
 - **Scrubbing**: one scrubber, `shared/core/domain/secret-scrub.ts` (vendor keys, JWTs, bearer
   tokens, private keys, a URL's user-info). The `err` / `error` / `cause` serializers pass the
   message and stack of the error and of each cause through it.
+- **Request lines** carry the method, the scrubbed URL, the status and a short list of harmless
+  headers (`platform/features/middleware/request-log.ts`), never `authorization`, a cookie or a
+  machine secret: a header is logged only when it is on that list.
 - **Expected absence** (a file that may not exist) goes through `absentOn(error, ['ENOENT'])`
   (`shared/core/domain/absent-on.ts`): absent on those codes, rethrown otherwise. Git keeps
   `classifyGitError` / `gitFallback`. A bare `catch {}` or `.catch(() => null)` fails `pnpm lint`

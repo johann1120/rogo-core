@@ -51,7 +51,6 @@ import {
   RUN_CHAT_ACCESS,
   readOnlyChatParams,
   resumableTuple,
-  STEP_IN_TOOLSETS,
 } from './chat-common.js';
 import {
   HEADLESS_RUN_PURPOSE,
@@ -243,7 +242,6 @@ export class StepInChat {
       accept: (conv) => this.accept(conv),
       turnText: (_conv, input) => Promise.resolve(input.text),
       reopen: (conv, firstMessage) => this.open(conv, firstMessage),
-      toolsets: () => STEP_IN_TOOLSETS,
       onParked: async (key) => {
         await this.released(key.slice(STEP_IN_CHAT_FEATURE.length + 1));
       },

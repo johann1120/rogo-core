@@ -21,7 +21,7 @@ import {
 //       turn carries the outcome
 //   B5  `GET …/access` says per act whether this person may click its card
 //
-// The purpose is a stand-in with an act allow-list (11's `cr_assist`, A4, is the real one).
+// The purpose is a stand-in offered every person tool (11's `cr_assist`, A4, is the real one).
 
 import { randomUUID } from 'node:crypto';
 
@@ -67,8 +67,6 @@ const ACCESS: PurposeAccess = {
   join: 'cr.view',
   others: null,
 };
-
-const ACTS = ['cancel_cr', 'pause_cr'].map((tool) => ({ toolset: 'rogo-cr', tool }));
 
 let h: TestHarness;
 let toolsets: ConversationToolsetsService;
@@ -196,7 +194,6 @@ beforeEach(() => {
       };
     },
     access: ACCESS,
-    toolsets: () => ACTS,
     turnText: (_conv, input) => Promise.resolve(input.text),
   });
   toolsets = new ConversationToolsetsService({

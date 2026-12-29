@@ -9,14 +9,10 @@ import { errorMessage } from '@rogo/api-schemas/primitives';
 import type { HeadlessRunCaps } from '../../../agent-execution/core/domain/agent.js';
 import { getLogger } from '../../../logger.js';
 import { INTAKE_HEADLESS_START_TO_CLOSE_TIMEOUT_MS } from '../../../platform/core/domain/settings/intake.js';
-import { getAuditEmitter } from '../../../platform/core/ports/AuditEmitter.port.js';
 import { currentRunIds, withRunContext } from '../../../run-context.js';
-import { runQuestionsPort } from '../../../run-insights/core/ports/RunQuestions.port.js';
-import { getArtifactPersister } from '../ports/ArtifactPersister.port.js';
+import { intakePorts } from '../engine-ports.js';
 import { getFeatureExperiments } from '../ports/FeatureExperiments.port.js';
 import { getFeatureHeadlessRuns } from '../ports/FeatureHeadlessRuns.port.js';
-import { getStepCommentService } from '../ports/StepCommentService.port.js';
-import { runToolsPorts } from '../run-tools/registry.js';
 import { createEngine, type EngineOutcome } from '../structured-contract/index.js';
 import { crIntakeContract } from './contract.js';
 import { writesSince } from './follow-up.js';
@@ -207,13 +203,7 @@ async function runOnce(
       // People's work: on ANTHROPIC_API_KEY when `apiKeyFor` lists it (claude-api-key-per-use).
       apiKeyUse: 'intake',
     });
-    const engine = createEngine({
-      persister: getArtifactPersister(),
-      comments: getStepCommentService(),
-      audit: getAuditEmitter(),
-      ...runToolsPorts(),
-      ...runQuestionsPort(),
-    });
+    const engine = createEngine(intakePorts('headless'));
     const outcome = await engine.runActivity(
       { contract: crIntakeContract, activityRole: 'analyst' },
       headless.host,

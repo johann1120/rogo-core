@@ -46,6 +46,7 @@ export interface ParsedPlan {
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const WORK_NUMBER = /^(?:#|[a-z]{1,2}-|)\d{1,9}$/i;
 const PHASE_IN = /\bP[1-9]\d{0,2}\b/;
 const ITEM_IN = /\bW[1-9]\d{0,2}\b/;
 const ITEM_REF = /^W[1-9]\d{0,2}$/;
@@ -480,7 +481,8 @@ function lineFieldsOf(
 ): Map<string, string> {
   const fields = new Map<string, string>();
   for (const [label, value] of labels) {
-    if (['kind', 'product areas', 'functional areas'].includes(label.toLowerCase())) continue;
+    if (['kind', 'existing', 'product areas', 'functional areas'].includes(label.toLowerCase()))
+      continue;
     const key = lookup(LINES_BY_KIND.get(kind), label);
     if (key === undefined) {
       problems.add('item_section', `${at} has a \`${label}:\` line its kind does not take.`, at);
@@ -590,6 +592,7 @@ function itemOf(plan: PlanText, section: PlanSection, problems: Problems): ItemS
   return {
     item: {
       ref: at,
+      existing: existingOf(labels, at, problems),
       productAreaRefs: productRefsOf(labels, at, problems),
       kind,
       title: named.title,
@@ -601,6 +604,23 @@ function itemOf(plan: PlanText, section: PlanSection, problems: Problems): ItemS
     },
     phases: parts.phases,
   };
+}
+
+function existingOf(
+  labels: ReadonlyMap<string, string>,
+  at: string,
+  problems: Problems,
+): string | null {
+  const value = labelOf(labels, 'existing');
+  if (value === undefined) return null;
+  const named = stripTicks(value);
+  if (UUID.test(named) || WORK_NUMBER.test(named)) return named;
+  problems.add(
+    'item_section',
+    `${at} Existing: names one work item by its number (\`RQ-17\`, \`17\`) or id.`,
+    at,
+  );
+  return null;
 }
 
 function productRefsOf(

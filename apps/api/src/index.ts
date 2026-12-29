@@ -6,10 +6,12 @@ import { getRequestSignals } from './work-tracking/core/ports/RequestSignals.por
 import './tracing.js';
 
 import { createServer, type Server } from 'node:http';
+import { CatalogRogoTools } from './agent-execution/core/conversations/run-tools-guard.js';
 import { getAgentSessionBridge } from './agent-execution/infrastructure/agents/sessions/AgentSessionBridge.js';
 import { findHostedSessions } from './agent-execution/infrastructure/agents/sessions/HostedSessions.js';
 import { startTraceRetentionSweep } from './agent-execution/infrastructure/data/prisma/traceRetention.js';
 import { ConversationSignalConsumer } from './agent-execution/infrastructure/events/ConversationSignalConsumer.js';
+import { serveRogoTools } from './agent-execution/infrastructure/events/RedisRogoTools.js';
 import { getIntakeService } from './change-requests/core/cr-intake/IntakeService.js';
 import { startTypicalTimesRefresh } from './change-requests/core/pipeline/in-flight/typical-times.js';
 import { startIntakeCheckoutSweep } from './change-requests/features/cr-intake/checkout-sweep.js';
@@ -64,8 +66,10 @@ import { buildExpressApp, buildSiteApp } from './server.js';
 import { Viewer } from './shared/core/domain/access-scope.js';
 import type { RealtimeHandle } from './shared/infrastructure/events/realtime/setupRealtime.js';
 import { setupRealtime } from './shared/infrastructure/events/realtime/setupRealtime.js';
+import { attachRedisLogging } from './shared/infrastructure/events/redis/attachRedisLogging.js';
 import type { ConsumerLifecycle } from './shared/infrastructure/events/startConsumers.js';
 import { startConsumers } from './shared/infrastructure/events/startConsumers.js';
+import { removeAbandonedRunTemps } from './shared/infrastructure/process/run-temp.js';
 import { shutdownTracing } from './tracing.js';
 import { startAttachmentSweep } from './work-tracking/core/attachments/sweep.js';
 import { getAttachments } from './work-tracking/core/ports/Attachments.port.js';
@@ -89,6 +93,8 @@ async function main(): Promise<void> {
       'app.umask.set',
     );
   }
+
+  await removeAbandonedRunTemps();
 
   // The api process: shared ports + the api-only ones (live sessions, drop
   // store, flight recorder). The Temporal WORKER is its own process now —
@@ -188,6 +194,12 @@ async function main(): Promise<void> {
         getIntakeService().workItemChanged(customerId, workItemId),
       logger: getLogger(),
     }),
+  });
+  const stopRogoTools = serveRogoTools({
+    tools: new CatalogRogoTools(),
+    client: handles.redisClient,
+    blocking: attachRedisLogging(handles.redisClient.duplicate(), 'run_tools'),
+    logger: log,
   });
   // Park triage (_plans/jev/jev-pilots-implementation.md 4.2): every blocked change request whose
   // current park has no row is triaged now — a park the consumer missed, or one from before its
@@ -370,6 +382,7 @@ async function main(): Promise<void> {
       stopWorkSignalSweep();
       stopWorkspaceSweep();
     },
+    stopRogoTools,
   );
 }
 
@@ -387,6 +400,7 @@ function installShutdownHandlers(
   stopTypicalTimes: () => void,
   // The Dispatcher's loop, and the run record sweeper with it.
   stopDispatch: () => void,
+  stopRogoTools: () => Promise<void>,
 ): void {
   let shuttingDown = false;
   const log = getLogger();
@@ -418,6 +432,7 @@ function installShutdownHandlers(
           stopIntakeCheckoutSweep();
           stopTypicalTimes();
           stopDispatch();
+          await stopRogoTools();
           // Every hosted session parked, its harness closed and its lease released, while the
           // database is still there to write it (01-session-resume, intended change 3).
           await findHostedSessions()?.shutdown();

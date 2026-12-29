@@ -13,10 +13,7 @@ import {
   sessionCapScope,
   sessionTurnCapAt,
 } from '../../../agent-execution/core/domain/session-caps.js';
-import type {
-  PurposeAccess,
-  ToolRef,
-} from '../../../agent-execution/core/ports/ConversationPurposes.port.js';
+import type { PurposeAccess } from '../../../agent-execution/core/ports/ConversationPurposes.port.js';
 import { ConversationRefusedError } from '../../../agent-execution/core/ports/Conversations.port.js';
 import type { HostedSessionRow } from '../../../agent-execution/core/ports/HostedSessionStore.port.js';
 import type { OpenHostedSessionInput } from '../../../agent-execution/core/ports/SessionHost.port.js';
@@ -102,35 +99,6 @@ export function readOnlyChatParams(
     ...fastForRun(config),
   };
 }
-
-// The Rogo tools a run's chats read through (11, "Offered by" S): a stepped-in run's chat reads its
-// CR as a CR step does, and what a redo would re-run; a copy of a run reads the same, bar the redo
-// preview (it never redoes). No act. The editor's answer blocks, the recorded checks and the
-// settings registry too (model-step-tools 10.1, 10.2): the same composed answers the operator's
-// skills print, in place of chaining the raw reads.
-const RUN_CHAT_READS = [
-  'explain_cr',
-  'cr_changes',
-  'cr_documents',
-  'cr_events',
-  'cr_transcript',
-  'cr_logs',
-  'cr_checks',
-  'answer_cr_now',
-  'answer_cr_reviews',
-  'answer_cr_timing',
-  'answer_cr_changes',
-  'answer_cr_errors',
-];
-const RUN_CHAT_OPS = ['system_status', 'settings_read'];
-export const STEP_IN_TOOLSETS: readonly ToolRef[] = [
-  ...[...RUN_CHAT_READS, 'redo_preview'].map((tool) => ({ toolset: 'rogo-cr', tool })),
-  ...RUN_CHAT_OPS.map((tool) => ({ toolset: 'rogo-ops', tool })),
-];
-export const RUN_COPY_TOOLSETS: readonly ToolRef[] = [
-  ...RUN_CHAT_READS.map((tool) => ({ toolset: 'rogo-cr', tool })),
-  ...RUN_CHAT_OPS.map((tool) => ({ toolset: 'rogo-ops', tool })),
-];
 
 // Who talks to a run (12's purpose rules, A2, "Stepped in"): a person who may process CRs opens and
 // writes, a viewer of CRs reads and joins; never a System. A copy of a run follows the same rules.

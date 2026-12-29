@@ -181,6 +181,10 @@ import {
   resetRequestWrites,
 } from '../../src/work-tracking/core/ports/RequestWrites.port.js';
 import {
+  registerWorkItemEdits,
+  resetWorkItemEdits,
+} from '../../src/work-tracking/core/ports/WorkItemEdits.port.js';
+import {
   registerWorkStatus,
   resetWorkStatus,
 } from '../../src/work-tracking/core/ports/WorkStatus.port.js';
@@ -203,6 +207,7 @@ import { RequestPlaceEvents } from '../../src/work-tracking/core/work-items/requ
 import { WorkItemRequestReads } from '../../src/work-tracking/core/work-items/request-reads.js';
 import { WorkItemRequestWrites } from '../../src/work-tracking/core/work-items/request-writes.js';
 import { signalWorkItem as signalRequest } from '../../src/work-tracking/core/work-items/signal.js';
+import { WorkItemEditsService } from '../../src/work-tracking/core/work-items/work-item-edits.js';
 import { setCrFixtureStatus } from '../_helpers/cr-fixture-status.js';
 import { resetTestProduct, testProduct } from '../_helpers/product.js';
 import { TestRunInterventions } from '../_helpers/store-interventions.js';
@@ -1719,6 +1724,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   registerFunctionalAreaCatalog(new FunctionalAreaCatalog(getFunctionalAreaStore));
   registerRepositoryFunctionalAreas(new RepositoryFunctionalAreasService(getFunctionalAreaStore));
   registerWorkItemOrders(new WorkItemOrdersService());
+  registerWorkItemEdits(new WorkItemEditsService());
   // Stage 3 (6a) — PipelineView over the store's facts, as the api wires it
   // over Prisma: the gateway's summaries and the CR page read it.
   registerPipelineView(inMemoryPipelineView(store));
@@ -2300,6 +2306,7 @@ export function resetAllPorts(): void {
   resetFunctionalAreaCatalog();
   resetRepositoryFunctionalAreas();
   resetWorkItemOrders();
+  resetWorkItemEdits();
   resetModelCompletion();
   resetAskLog();
   resetModelUses();

@@ -18,7 +18,9 @@ import type { ProductDatabase, ProductTransaction } from './product-write.js';
 const filedSchema = z.object({
   formatVersion: z.literal(2),
   areas: z.array(z.object({ ref: z.string(), areaId: z.string(), created: z.boolean() })),
-  workItems: z.array(z.object({ ref: z.string(), workItemId: z.string() })),
+  workItems: z.array(
+    z.object({ ref: z.string(), workItemId: z.string(), created: z.boolean().default(true) }),
+  ),
   dependencies: z.array(
     z.object({ later: z.string(), earlier: z.string(), note: z.string().nullable() }),
   ),

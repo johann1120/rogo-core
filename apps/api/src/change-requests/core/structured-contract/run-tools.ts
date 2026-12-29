@@ -8,9 +8,33 @@
 // name not registered or a fact the run lacks.
 
 import type { IRunTools } from '../../../agent-execution/core/run-tools/RunTools.port.js';
+import { isFeatureOwner, type RunOwner } from '../domain/run-owner.js';
+import type { RogoToolsEnginePort } from '../run-tools/registry.js';
 import type { CrRunFacts } from '../run-tools/run-facts.js';
 import type { ComposedContractSession } from './build-config.js';
 import { toolWireName } from './contract.js';
+
+const ROGO_RUN_TOOLS = ['rogo_tools', 'rogo_call'] as const;
+
+export function rogoToolsOf(
+  port: RogoToolsEnginePort | undefined,
+  owner: RunOwner,
+): Pick<CrRunFacts, 'rogoTools'> {
+  if (port === undefined || (isFeatureOwner(owner) && owner.customerId === '')) return {};
+  const run = {
+    runId: isFeatureOwner(owner) ? owner.id : owner.activityRecordId,
+    changeRequestId: isFeatureOwner(owner) ? null : owner.changeRequestId,
+    customerId: isFeatureOwner(owner) ? owner.customerId : null,
+    readOnly: port.readOnly,
+  };
+  return {
+    rogoTools: {
+      list: () => port.tools.list(run),
+      describe: (tools) => port.tools.describe(run, tools),
+      call: (tool, args) => port.tools.call(run, tool, args),
+    },
+  };
+}
 
 export function withRunTools<TPayload, TToolsInput>(
   session: ComposedContractSession<TPayload, TToolsInput>,
@@ -18,7 +42,10 @@ export function withRunTools<TPayload, TToolsInput>(
   runTools: IRunTools<CrRunFacts> | undefined,
   facts: CrRunFacts,
 ): ComposedContractSession<TPayload, TToolsInput> {
-  const names = contract.stepTools ?? [];
+  const names = [
+    ...(contract.stepTools ?? []),
+    ...(facts.rogoTools === undefined ? [] : ROGO_RUN_TOOLS),
+  ];
   if (names.length === 0) return session;
   if (runTools === undefined)
     throw new Error(

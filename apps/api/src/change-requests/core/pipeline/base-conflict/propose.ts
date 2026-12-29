@@ -27,22 +27,23 @@ import {
   frozenValue,
 } from '../../../../platform/core/domain/settings/frozen.js';
 import { headlessRunCapsOf } from '../../../../platform/core/domain/settings/headless-limits.js';
-import type { IAuditEmitter } from '../../../../platform/core/ports/AuditEmitter.port.js';
 import { withRunContext } from '../../../../run-context.js';
 import type { ChangeRequest } from '../../../../shared/core/domain/types.js';
 import type { IGitService } from '../../../../shared/core/ports/GitService.port.js';
 import { crDocsDirRel, crPlanFileRel, requirementsPathRel } from '../../deliverables/layout.js';
 import type { BaseConflictItem, BaseConflictWithItems } from '../../domain/base-conflict.js';
 import { featureOwner } from '../../domain/run-owner.js';
-import type { IArtifactPersister } from '../../ports/ArtifactPersister.port.js';
 import type { IBaseConflicts, ProposedConflict } from '../../ports/BaseConflicts.port.js';
 import type { IChangeRequestService } from '../../ports/ChangeRequestService.port.js';
 import type { ICrChangeNotifier } from '../../ports/CrChangeNotifier.port.js';
 import type { DocumentSink } from '../../ports/DocumentSink.port.js';
 import type { FeatureHeadlessRuns } from '../../ports/FeatureHeadlessRuns.port.js';
-import type { IStepCommentService } from '../../ports/StepCommentService.port.js';
 import type { IVerificationRunner } from '../../ports/VerificationRunner.port.js';
-import { createEngine, type EngineOutcome } from '../../structured-contract/index.js';
+import {
+  createEngine,
+  type EngineOutcome,
+  type EnginePorts,
+} from '../../structured-contract/index.js';
 import { closeRunChecks, openRunChecks } from '../../verification/check-runs.js';
 
 import {
@@ -101,11 +102,7 @@ export interface ConflictProposerDeps {
   customerOf: (repositoryId: string) => Promise<string | null>;
   // The agent assigned to `merge_resolution` for a repository (the global default without one).
   agentFor: (repositoryId: string) => Promise<string | null>;
-  engine: () => {
-    persister: IArtifactPersister;
-    comments: IStepCommentService;
-    audit: IAuditEmitter;
-  };
+  engine: () => EnginePorts;
   runMs?: number;
   leaseMs?: number;
   renewMs?: number;

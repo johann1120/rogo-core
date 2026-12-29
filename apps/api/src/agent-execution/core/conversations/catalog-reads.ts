@@ -14,7 +14,12 @@ import {
   type ToolsetId,
   toolsets,
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
-import type { PersonViaModelActor, ToolCaller } from '../../../shared/core/domain/actor.js';
+import type {
+  PersonViaConversation,
+  PersonViaEditor,
+  PersonViaModelActor,
+  ToolCaller,
+} from '../../../shared/core/domain/actor.js';
 import { checkToolCall, type GuardWay, offeredTools, type ToolCandidate } from './tool-guard.js';
 
 // What an answer reads through (`AnswerReads`, change-requests' answers assembly).
@@ -32,7 +37,7 @@ class CatalogReadNotOffered extends Error {
   }
 }
 
-function wayOf(caller: PersonViaModelActor): GuardWay {
+function wayOf(caller: PersonViaConversation | PersonViaEditor): GuardWay {
   return caller.way === 'conversation'
     ? {
         way: 'conversation',
@@ -81,6 +86,12 @@ export async function catalogReadsFor(
         if (found === undefined) throw new CatalogReadNotOffered(name);
         return wire(await found.tool.run(caller, args, systemCall(caller)));
       },
+    };
+  }
+  if (caller.way === 'run') {
+    return {
+      offered: new Set(),
+      call: (name) => Promise.reject(new CatalogReadNotOffered(name)),
     };
   }
   const way = wayOf(caller);

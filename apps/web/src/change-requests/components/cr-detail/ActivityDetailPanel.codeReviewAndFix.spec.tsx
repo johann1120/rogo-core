@@ -20,12 +20,16 @@ import {
   codeFixSnapshot,
   DEVELOPER,
   DEVELOPER_NODE,
+  fixingReview,
   GATE_NODE,
   handoffSnapshot,
   independentApproval,
   PHASE_ID,
+  phaseSnapshot,
+  publishedFix,
   unreviewedSnapshot,
   VERIFICATION,
+  verified,
 } from './review/__fixtures__/developerReviewAndFix';
 
 const CHANGES = 'GET /api/change-requests/:id/changes';
@@ -194,6 +198,74 @@ describe('the independent approval of a code fix', () => {
     expect(screen.getByTestId('summary-outcome').textContent).toContain(
       'Round 1 of 2: Corrected by the reviewer',
     );
+  });
+});
+
+const running = () =>
+  independentApproval({
+    status: 'in_progress',
+    outputData: null,
+    completedAt: null,
+    reviewTurn: {
+      flow: 'doer-review-and-do',
+      turn: 2,
+      role: 'review',
+      producer: DEVELOPER,
+      reviewer: CODE_REVIEW,
+      outcome: null,
+      revisionOf: null,
+      evidence: null,
+    },
+  });
+
+describe('the issues on a round tab of a review and fix', () => {
+  it('shows what the review found and fixed first, and folds how the review went', () => {
+    render(card(codeFixSnapshot(), CODE_REVIEW, GATE_NODE));
+    open('round-1');
+    const tab = screen.getByTestId('round-tab');
+    const fixed = within(tab).getByTestId('issues-fixed');
+    expect(fixed.textContent).toContain('Found and fixed · 2');
+    expect(fixed.textContent).toContain('The retry gave up after one failure.');
+    expect(fixed.textContent).toContain('It now tries three times.');
+    expect(within(tab).getByTestId('issues-open').textContent).toBe(
+      'Still open · 0Nothing left open.',
+    );
+    expect(tab.textContent).not.toContain('Revised for independent review');
+    const flow = within(tab).getByTestId('review-flow');
+    expect(flow.hasAttribute('open')).toBe(false);
+    expect(fixed.compareDocumentPosition(flow)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('an approval needed no fix, and the published fix is not told again', () => {
+    render(card(codeFixSnapshot(), CODE_REVIEW, GATE_NODE));
+    open('round-2');
+    expect(screen.getByTestId('issues-fixed').textContent).toBe(
+      'Found and fixed · 0Nothing needed fixing.',
+    );
+    expect(screen.queryByTestId('since-round')).toBeNull();
+  });
+
+  it('a running review says it is not reviewed yet', () => {
+    render(card(codeFixSnapshot({ second: running() }), CODE_REVIEW, GATE_NODE));
+    open('round-2');
+    expect(screen.getByTestId('summary-outcome').textContent).toContain('Round 2 of 2: In review');
+    expect(screen.getByTestId('issues-fixed').textContent).toContain('Not reviewed yet.');
+  });
+
+  it('a review that never finished shows the checks that failed in its round', () => {
+    const snap = phaseSnapshot([
+      [verified(1), fixingReview()],
+      [publishedFix(), running(), verified(2, false)],
+      [verified(3), independentApproval({ id: 'code-review-3' })],
+    ]);
+    render(card(snap, CODE_REVIEW, GATE_NODE));
+    open('round-2');
+    expect(screen.getByTestId('summary-outcome').textContent).toContain(
+      'Round 2 of 3: The review did not finish',
+    );
+    expect(screen.getByTestId('issues-open').textContent).toContain('check:quick failed');
+    open('round-3');
+    expect(screen.getByTestId('since-round').textContent).toContain('Checks failed');
   });
 });
 

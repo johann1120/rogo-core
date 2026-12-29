@@ -33,6 +33,16 @@ import { type PlanItemScope, planItemInput } from './plan-work-item.js';
 export interface PlanRulesContext extends PlanItemScope, PlanAreaRulesContext {
   readonly functionalAreaIds: readonly string[];
   readonly openWorkItems: readonly { readonly id: string; readonly displayNumber: string }[];
+  readonly existingWork: readonly ExistingWork[];
+}
+
+export interface ExistingWork {
+  readonly id: string;
+  readonly displayNumber: string;
+  readonly title: string;
+  readonly kind: string;
+  readonly projectIds: readonly string[];
+  readonly underDelivery: readonly string[];
 }
 
 // One "comes after" edge the filing writes: the later work item of the grid after the earlier one,
@@ -47,6 +57,7 @@ export interface PlanRulesResult {
   readonly errors: PlanProblem[];
   readonly warnings: PlanProblem[];
   readonly edges: PlanEdge[];
+  readonly updates: ReadonlyMap<string, string>;
 }
 
 const FIT_FINDINGS: ReadonlySet<string> = new Set(
@@ -194,15 +205,71 @@ function hasSteps(grid: PlanGrid, item: PlanWorkItem): boolean {
   return grid.phases.some((p) => p.workItemRef === item.ref && p.body.trim() !== '');
 }
 
+// ── work items that already exist ─────────────────────────────────────────────
+
+function existingProblem(
+  item: PlanWorkItem,
+  work: ExistingWork,
+  context: PlanRulesContext,
+): string | null {
+  const named = `${item.ref} updates ${work.displayNumber}`;
+  if (work.kind !== item.kind)
+    return `${named}, which is a ${work.kind}, not a ${item.kind}: a work item's kind does not change.`;
+  if (!work.projectIds.includes(context.projectId))
+    return `${named}, which is not in this plan's project.`;
+  if (work.underDelivery.length > 0)
+    return `${named}, which already has ${work.underDelivery.join(', ')}: cancel it first, or file this as a new work item.`;
+  return null;
+}
+
+function existingRules(
+  grid: PlanGrid,
+  context: PlanRulesContext,
+  found: Found,
+): Map<string, string> {
+  const updates = new Map<string, string>();
+  for (const item of grid.workItems) {
+    if (item.existing === null) continue;
+    const id = resolveOpen(item.existing, context.existingWork)?.id;
+    const work = context.existingWork.find((row) => row.id === id);
+    if (work === undefined) {
+      found.error(
+        'existing_item',
+        `${item.ref} updates ${item.existing}, which is not an open work item of the customer.`,
+        item.ref,
+      );
+      continue;
+    }
+    const twice = [...updates].find(([, other]) => other === work.id)?.[0];
+    const problem =
+      twice === undefined
+        ? existingProblem(item, work, context)
+        : `${twice} and ${item.ref} both update ${work.displayNumber}.`;
+    if (problem !== null) {
+      found.error('existing_item', problem, item.ref);
+      continue;
+    }
+    updates.set(item.ref, work.id);
+    const fields = Object.keys(item.fields).join(', ');
+    const more = fields === '' ? '' : `, and ${fields}`;
+    found.warn(
+      'updates_existing',
+      `${item.ref} replaces the text of ${work.displayNumber} "${work.title}": its title, description, "Done when", proposed approach, functional areas and product areas${more}. Its status, files and dependencies stay.`,
+      item.ref,
+    );
+  }
+  return updates;
+}
+
 // ── dependencies ──────────────────────────────────────────────────────────────
 
 function resolveOpen(
   target: string,
-  context: PlanRulesContext,
+  rows: PlanRulesContext['openWorkItems'],
 ): { readonly id: string } | undefined {
   const word = target.trim().toLowerCase();
   const number = /^#?(\d+)$/.exec(word)?.[1] ?? /^[a-z]{1,2}-(\d+)$/.exec(word)?.[1];
-  return context.openWorkItems.find(
+  return rows.find(
     (w) =>
       w.id.toLowerCase() === word ||
       w.displayNumber.toLowerCase() === word ||
@@ -216,6 +283,7 @@ interface DependencyScope {
   readonly order: readonly string[];
   readonly firstPhase: ReadonlyMap<string, number>;
   readonly context: PlanRulesContext;
+  readonly updates: ReadonlyMap<string, string>;
 }
 
 const targetName = (dep: PlanDependency): string =>
@@ -231,8 +299,10 @@ function edgeOf(dep: PlanDependency, scope: DependencyScope, found: Found): Plan
       dep.phaseId,
     );
   }
-  if (!('ref' in dep.on)) {
-    const open = resolveOpen(dep.on.workItem, scope.context);
+  const open =
+    'ref' in dep.on ? undefined : resolveOpen(dep.on.workItem, scope.context.openWorkItems);
+  const updatedBy = [...scope.updates].find(([, id]) => id === open?.id)?.[0];
+  if (!('ref' in dep.on) && updatedBy === undefined) {
     if (open !== undefined)
       return { later: item.ref, earlier: { workItemId: open.id }, why: dep.why.trim() };
     found.error(
@@ -242,7 +312,7 @@ function edgeOf(dep: PlanDependency, scope: DependencyScope, found: Found): Plan
     );
     return null;
   }
-  const target = dep.on.ref;
+  const target = 'ref' in dep.on ? dep.on.ref : (updatedBy ?? '');
   if (target === item.ref) {
     found.error(
       'dependency_cycle',
@@ -269,7 +339,12 @@ function edgeOf(dep: PlanDependency, scope: DependencyScope, found: Found): Plan
   return { later: item.ref, earlier: { ref: target }, why: dep.why.trim() };
 }
 
-function dependencyRules(grid: PlanGrid, context: PlanRulesContext, found: Found): PlanEdge[] {
+function dependencyRules(
+  grid: PlanGrid,
+  context: PlanRulesContext,
+  updates: ReadonlyMap<string, string>,
+  found: Found,
+): PlanEdge[] {
   const refs = new Set(grid.workItems.map((i) => i.ref));
   const order = [...new Set(grid.phases.map((p) => p.id))].toSorted(
     (a, b) => phaseNumber(a) - phaseNumber(b),
@@ -282,7 +357,7 @@ function dependencyRules(grid: PlanGrid, context: PlanRulesContext, found: Found
   );
   const edges: PlanEdge[] = [];
   for (const item of grid.workItems) {
-    const scope: DependencyScope = { item, refs, order, firstPhase, context };
+    const scope: DependencyScope = { item, refs, order, firstPhase, context, updates };
     for (const dep of item.dependsOn) {
       const edge = edgeOf(dep, scope, found);
       if (edge !== null) edges.push(edge);
@@ -380,7 +455,8 @@ export function checkPlanGrid(parsed: ParsedPlan, context: PlanRulesContext): Pl
   found.errors.push(...productAreaProblems(grid, context));
   areaRules(grid, context, found);
   itemRules(grid, context, found);
-  const edges = dependencyRules(grid, context, found);
+  const updates = existingRules(grid, context, found);
+  const edges = dependencyRules(grid, context, updates, found);
   overrideRules(grid, found);
-  return { errors: found.errors, warnings: found.warnings, edges };
+  return { errors: found.errors, warnings: found.warnings, edges, updates };
 }

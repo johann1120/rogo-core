@@ -20,7 +20,7 @@ import type {
 import { ProductError } from '../subjects/errors.js';
 import type { ProductWorkService } from './ProductWorkService.js';
 import type { PlanContextReader } from './plan-context.js';
-import { planItemInput } from './plan-work-item.js';
+import { planItemChanges, planItemInput } from './plan-work-item.js';
 
 const OPEN: ReadonlySet<string> = new Set(['todo', 'in_progress']);
 const historicWorkSchema = z.object({ workItems: z.array(z.object({ workItemId: z.string() })) });
@@ -42,7 +42,12 @@ export interface PlanFileResult {
   readonly digest: string;
   readonly again: boolean;
   readonly areas: readonly { ref: string; areaId: string; created: boolean }[];
-  readonly workItems: readonly { ref: string; workItemId: string; displayNumber: string | null }[];
+  readonly workItems: readonly {
+    ref: string;
+    workItemId: string;
+    created: boolean;
+    displayNumber: string | null;
+  }[];
   readonly dependencies: readonly { later: string; earlier: string; note: string | null }[];
   readonly next: string;
 }
@@ -113,14 +118,16 @@ export class PlanFiler {
         { checkIds: unfinished.map((row) => row.checkId) },
       );
     const open: string[] = [];
+    const updated = new Set(check.grid.workItems.map((item) => item.existing));
     for (const id of new Set(earlier.flatMap((row) => earlierWork(row)))) {
+      if (updated.has(id)) continue;
       const item = await this.deps.workItems.get(check.customerId, id, viewer);
       if (item !== null && OPEN.has(item.status)) open.push(item.displayNumber);
     }
     if (open.length > 0)
       throw new ProductError(
         'PLAN_CHANGED',
-        `This plan file was filed before, and its work items ${open.join(', ')} are still open: finish or cancel them first.`,
+        `This plan file was filed before, and its work items ${open.join(', ')} are still open: finish or cancel them first, or name each one it replaces on an \`Existing:\` line.`,
         { open },
       );
   }
@@ -243,7 +250,7 @@ export class PlanFiler {
           : [],
       ),
     );
-    const workItems: { ref: string; workItemId: string }[] = [];
+    const workItems: { ref: string; workItemId: string; created: boolean }[] = [];
     for (const item of check.grid.workItems) {
       const knownItem = {
         ...item,
@@ -255,20 +262,33 @@ export class PlanFiler {
           errors: built.problems,
         });
       const areaIds = item.productAreaRefs.map((ref) => areaOf.get(ref) ?? ref);
-      const created = await this.deps.work().createAndLink(
-        {
-          customerId: check.customerId,
-          productId: context.product.id,
-          projectId: context.project.id,
-          areaIds,
-          opId: opOf(check, item.ref),
-          draft: built.input,
-          keepAttachmentIds: [],
-          by: { kind: 'person', sub: by },
-        },
-        viewer,
-      );
-      workItems.push({ ref: item.ref, workItemId: created.id });
+      const command = {
+        customerId: check.customerId,
+        productId: context.product.id,
+        projectId: context.project.id,
+        areaIds,
+        opId: opOf(check, item.ref),
+        by: { kind: 'person' as const, sub: by },
+      };
+      const written =
+        item.existing === null
+          ? await this.deps
+              .work()
+              .createAndLink({ ...command, draft: built.input, keepAttachmentIds: [] }, viewer)
+          : await this.deps.work().updateAndLink(
+              {
+                ...command,
+                workItemId: item.existing,
+                changes: planItemChanges(knownItem, scope, filedDescription(check, item)),
+                request: { title: item.title, text: item.description },
+              },
+              viewer,
+            );
+      workItems.push({
+        ref: item.ref,
+        workItemId: written.id,
+        created: item.existing === null,
+      });
     }
     const itemOf = new Map(workItems.map((row) => [row.ref, row.workItemId]));
     const dependencies: { later: string; earlier: string; note: string | null }[] = [];

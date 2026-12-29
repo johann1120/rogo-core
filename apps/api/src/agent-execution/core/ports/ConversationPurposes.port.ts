@@ -131,7 +131,6 @@ export interface ConversationPurpose<Context = unknown, Accepted = unknown> {
   ): string;
   // Opens the session again with this first message; absent = never re-opens (`plain`).
   reopen?(conv: ConversationView, firstMessage: string, by?: string): Promise<void>;
-  toolsets?(conv: ConversationView): readonly ToolRef[];
   // The code it reads (_plans/chats-read-code.md, 1.1; conversations.md Constraint 9): the
   // repositories and branches the base checks out read-only and mounts at each open, `[]` for none.
   // Read once per open, from the view — a purpose that needs its form state asks its own service.

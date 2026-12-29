@@ -20,10 +20,6 @@ import {
   registerAnswerReads,
   resetAnswerReads,
 } from '../../../src/change-requests/core/ports/AnswerReads.port.js';
-import {
-  RUN_COPY_TOOLSETS,
-  STEP_IN_TOOLSETS,
-} from '../../../src/change-requests/core/step-in/chat-common.js';
 import { ANSWER_TOOLS } from '../../../src/change-requests/features/agent-interface/chat-read-tools.js';
 import { env } from '../../../src/env.js';
 import { FakeGrants } from '../../../src/organization/core/ports/__fakes__/FakeGrants.js';
@@ -169,22 +165,6 @@ describe('the answer composers (10.1)', () => {
       statusCode: 400,
       code: 'VALIDATION_FAILED',
     });
-  });
-
-  it('step-in and run copy mount the answers, the recorded checks and the settings read', () => {
-    for (const refs of [STEP_IN_TOOLSETS, RUN_COPY_TOOLSETS]) {
-      const names = refs.map((ref) => `${ref.toolset}/${ref.tool}`);
-      expect(names).toEqual(
-        expect.arrayContaining([
-          'rogo-cr/answer_cr_now',
-          'rogo-cr/answer_cr_errors',
-          'rogo-cr/cr_checks',
-          'rogo-ops/system_status',
-          'rogo-ops/settings_read',
-        ]),
-      );
-    }
-    expect(RUN_COPY_TOOLSETS.map((ref) => ref.tool)).not.toContain('redo_preview');
   });
 });
 

@@ -12,9 +12,6 @@ import { PICTURE_EVENTS } from './picture-events.js';
 // - the turn's text: the words as they are, the current time before them, queued behind the turn in
 //   progress;
 // - `reopen`: its session opened again with the message as the first prompt;
-// - its toolsets: every tool a person may be offered (`personTools`, 4.5). Each reaches the model
-//   only if the opener holds its permission (12), and each act is a card the clicker approves with
-//   their own grants;
 // - its workspace: the start's code (`AskStartKind.codeOf`), while it is the conversation's
 //   customer's — read with Read, Grep and Glob, nothing else.
 
@@ -41,9 +38,7 @@ import {
   type HeldMessage,
 } from '../ports/Conversations.port.js';
 import type { AskService } from './AskService.js';
-import { askAccessPolicy } from './access-policy.js';
 import { ASSIST_FEATURE, ASSIST_LEGACY_FEATURE, ASSIST_PURPOSE } from './feature.js';
-import { personTools } from './person-tools.js';
 import { filesBlock, findSiteFiles, SiteFileRefused } from './site-files.js';
 import { SITE_FILE_EVENT, SITE_SUMMARISED_EVENT, siteFilePayloadSchema } from './site-filter.js';
 import { siteSummarisedPayloadSchema } from './site-primer.js';
@@ -139,7 +134,6 @@ export function buildAssistPurpose(service: AskService): ConversationPurpose<Ass
     legacyKeyPrefixes: [ASSIST_LEGACY_FEATURE],
     find: (id: string): Promise<ConversationView | null> => service.conversationOf(id),
     access: assistAccess(service.starts),
-    toolsets: (conv) => askAccessPolicy(conv.askAccess).tools ?? personTools(),
     // The start's code: after the customer check, the base checks it out, mounts it and releases it.
     workspace: (conv, viewer) => service.workspaceOf(conv, viewer),
     onClosed: async (conv) => {

@@ -7,6 +7,8 @@ git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod worktree add -q --detach $RO
 docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' rogo-core-api:<sha>
 docker image inspect -f '{{range .RepoDigests}}{{println .}}{{end}}' rogo-core-web:<sha>
 git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod show <sha>:.env.prod.example
+docker image inspect -f '{{.Id}}' rogo-core-api:<sha>
+docker image inspect -f '{{.Id}}' rogo-core-web:<sha>
 git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod rev-parse HEAD
 git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod status --porcelain -- . ':(exclude).deploy'
 -- compose pin

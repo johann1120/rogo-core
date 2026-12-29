@@ -63,7 +63,7 @@ const TOOLS: Record<
   },
   explain_work_item: {
     description:
-      'One work item put together, by `id` or `number`: its change requests in wave order with status and readiness, what an ended predecessor is, the “Done when” lines nothing covers, whether it is ready to close, whether its plan moved a started change request, and the proposal it was filed from. Its next action names a tool here, a `rogo-cr` tool for a change request’s run, or nothing when it is moving.',
+      'One work item put together, by `id` or `number`: what is needed in full (`sections`), what its form settled, its proposed approach (`guidance`), its “Done when” lines, its change requests in wave order with status and readiness, what an ended predecessor is, the “Done when” lines nothing covers, whether it is ready to close, whether its plan moved a started change request, and the proposal it was filed from. Its next action names a tool here, a `rogo-cr` tool for a change request’s run, or nothing when it is moving.',
     run: explainWorkItem,
   },
   work_chain: {

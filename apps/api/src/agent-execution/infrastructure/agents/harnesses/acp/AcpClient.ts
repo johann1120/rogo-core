@@ -1,4 +1,5 @@
 import { observeProcessStart } from '../../../../../platform/core/ports/RuntimeOperations.port.js';
+import { openRunTemp } from '../../../../../shared/infrastructure/process/run-temp.js';
 // One ACP harness process, driven over stdio with `@agentclientprotocol/sdk`
 // (design §5, plan B3 §2). Written once for every harness: the launch
 // profile says what to spawn and how; this file speaks the protocol.
@@ -64,15 +65,20 @@ export type AcpSpawn = (
 // A binary that cannot be spawned (ENOENT, EACCES) emits `error`, and may never emit `exit`:
 // without a listener that error is thrown out of the event loop and kills the worker.
 export const spawnAcpProcess: AcpSpawn = (command, args, options) => {
+  const temp = openRunTemp(options.env['TMPDIR']);
   const child = observeProcessStart('harness.process', () =>
     spawnChild(command, args, {
       cwd: options.cwd,
-      env: options.env,
+      env: { ...options.env, TMPDIR: temp.dir },
       stdio: ['pipe', 'pipe', 'pipe'],
     }),
   );
   child.on('error', (err) => {
     getLogger().error({ err, command, cwd: options.cwd }, 'harness.process.spawn_failed');
+    void temp.release();
+  });
+  child.once('exit', () => {
+    void temp.release();
   });
   return {
     stdin: child.stdin,

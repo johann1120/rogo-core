@@ -2,8 +2,8 @@
 // handed of the Rogo toolsets, over the integration harness with the real catalog (the four
 // toolsets registered as `wireApiPorts` registers them) and 12's guard.
 //
-//   - the offered set per purpose and target = its allow-list (minus a System's tools) ∩ what
-//     `ConversationAccess` offers the opener: today (`EveryoneGrants`) the whole allow-list; by
+//   - the offered set of every purpose = the person tools (`personTools`) ∩ what
+//     `ConversationAccess` offers the opener: today (`EveryoneGrants`) all of them; by
 //     permission (`FakeGrants`) a Viewer gets reads only of what a Viewer holds, the provider
 //     tools need `rogo.admin`, a run conversation's customer feeds only with a customer and the
 //     cross-customer facts only without one; nobody behind the conversation mounts nothing
@@ -29,15 +29,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { personTools } from '../../src/agent-execution/core/assist/person-tools.js';
 import { picturesGuidance } from '../../src/agent-execution/core/assist/pictures.js';
 import { InMemoryConversationCallers } from '../../src/agent-execution/core/conversations/callers.js';
-import { CR_STEP_TOOLSETS } from '../../src/agent-execution/core/conversations/purposes/cr-step.js';
 import { ConversationToolsetsService } from '../../src/agent-execution/core/conversations/toolsets.js';
 import { ConversationWorkspacesService } from '../../src/agent-execution/core/conversations/workspaces.js';
 import { getAgentSessionLog } from '../../src/agent-execution/core/ports/AgentSessionLog.port.js';
 import { getConversationAccess } from '../../src/agent-execution/core/ports/ConversationAccess.port.js';
-import {
-  purposeById,
-  registerConversationPurpose,
-} from '../../src/agent-execution/core/ports/ConversationPurposes.port.js';
+import { registerConversationPurpose } from '../../src/agent-execution/core/ports/ConversationPurposes.port.js';
 import { getConversationStore } from '../../src/agent-execution/core/ports/ConversationStore.port.js';
 import type { ConversationView } from '../../src/agent-execution/core/ports/Conversations.port.js';
 import { registerConversationToolsets } from '../../src/agent-execution/core/ports/ConversationToolsets.port.js';
@@ -45,13 +41,8 @@ import {
   registerConversationWorkspaces,
   type WorkspaceCheckouts,
 } from '../../src/agent-execution/core/ports/ConversationWorkspaces.port.js';
-import { CR_INTAKE_TOOLSETS } from '../../src/change-requests/core/cr-intake/purpose.js';
 import { getChangeRequestService } from '../../src/change-requests/core/ports/ChangeRequestService.port.js';
-import {
-  RUN_CHAT_ACCESS,
-  RUN_COPY_TOOLSETS,
-  STEP_IN_TOOLSETS,
-} from '../../src/change-requests/core/step-in/chat-common.js';
+import { RUN_CHAT_ACCESS } from '../../src/change-requests/core/step-in/chat-common.js';
 import { FakeGrants } from '../../src/organization/core/ports/__fakes__/FakeGrants.js';
 import { registerGrants } from '../../src/organization/core/ports/Grants.port.js';
 import {
@@ -59,12 +50,8 @@ import {
   type ToolsetId,
 } from '../../src/platform/core/agent-toolsets/Toolsets.port.js';
 import { registerSubjectResolvers } from '../../src/platform/core/ports/SubjectCustomers.port.js';
-import {
-  RUN_CONVERSATION_ACCESS,
-  runConversationToolsets,
-} from '../../src/run-insights/core/run-analysis/conversations/purpose.js';
-import { targetChatToolsets } from '../../src/work-tracking/core/target-chat/purpose.js';
-import PRODUCT_TOOLS from '../fixtures/product-tool-baseline.json' with { type: 'json' };
+import { RUN_CONVERSATION_ACCESS } from '../../src/run-insights/core/run-analysis/conversations/purpose.js';
+import TOOLS from '../fixtures/tool-baseline.json' with { type: 'json' };
 
 import {
   buildTestApp,
@@ -237,16 +224,7 @@ class RecordingCheckouts implements WorkspaceCheckouts {
 // What an Ask with a customer is offered of every person tool (4.5): all but the facts across
 // customers (`assist-person-tools.int.spec.ts` names them).
 const askOffered = () =>
-  personTools().filter(
-    (ref) =>
-      ![
-        'subscriptions_list',
-        'run_costs',
-        'retro_findings',
-        'improvements_read',
-        'improvements_history',
-      ].includes(ref.tool),
-  );
+  personTools().filter((ref) => !TOOLS.acrossCustomers.includes(`${ref.toolset}.${ref.tool}`));
 
 const chatPictures = ['site_show_comparison', 'site_draw_diagram'];
 const askPictures = [
@@ -270,13 +248,12 @@ describe('mountToolsets (11 R5)', () => {
   beforeEach(async () => {
     h = buildTestApp();
     await h.settings.override('ask.access', 'confined');
-    // The purposes the harness does not wire, with their own rules and allow-lists.
+    // The purposes the harness does not wire, with their own rules.
     registerConversationPurpose({
       id: 'run_conversation',
       keyPrefix: 'run-analysis',
       find: () => Promise.resolve(null),
       access: RUN_CONVERSATION_ACCESS,
-      toolsets: runConversationToolsets,
       turnText: (_conv, input) => Promise.resolve(input.text),
     });
     registerConversationPurpose({
@@ -284,7 +261,6 @@ describe('mountToolsets (11 R5)', () => {
       keyPrefix: 'step',
       find: () => Promise.resolve(null),
       access: RUN_CHAT_ACCESS,
-      toolsets: () => STEP_IN_TOOLSETS,
       turnText: (_conv, input) => Promise.resolve(input.text),
     });
     registerConversationPurpose({
@@ -292,7 +268,6 @@ describe('mountToolsets (11 R5)', () => {
       keyPrefix: 'run-copy',
       find: () => Promise.resolve(null),
       access: RUN_CHAT_ACCESS,
-      toolsets: () => RUN_COPY_TOOLSETS,
       turnText: (_conv, input) => Promise.resolve(input.text),
     });
     toolsets = new ConversationToolsetsService({
@@ -319,14 +294,6 @@ describe('mountToolsets (11 R5)', () => {
       expect(await pictures(null)).toEqual(pictureWires(chatPictures));
     });
 
-    it('keeps pictures when the confined purpose has no catalog candidates', async () => {
-      const purpose = purposeById('assist');
-      if (!purpose?.toolsets) throw new Error('Missing Ask');
-      vi.spyOn(purpose, 'toolsets').mockReturnValueOnce([]);
-      expect(await mounted(viewOf('assist', { askAccess: 'confined' }))).toEqual(
-        pictureWires(askPictures),
-      );
-    });
     it('keeps pictures when no catalog candidates are offered', async () => {
       vi.spyOn(getConversationAccess(), 'offeredTools').mockResolvedValueOnce([]);
       expect(await mounted(viewOf('assist', { askAccess: 'confined' }))).toEqual(
@@ -366,68 +333,38 @@ describe('mountToolsets (11 R5)', () => {
       }
     });
 
-    it('today (EveryoneGrants): every purpose its whole allow-list, a System’s tool never', async () => {
-      expect(await mounted(viewOf('cr_intake'))).toEqual(wire(CR_INTAKE_TOOLSETS));
-      expect(await mounted(viewOf('target_chat', { type: 'form' }))).toEqual([
-        'mcp__rogo-work__list_work_items',
-        'mcp__rogo-work__explain_work_item',
-        'mcp__rogo-work__work_chain',
-        ...pictureWires(chatPictures),
-      ]);
-      expect(await mounted(viewOf('target_chat', { type: 'work_item' }))).toEqual([
-        ...wire(askOffered()),
-        ...pictureWires(chatPictures),
-      ]);
-      expect(await mounted(viewOf('target_chat', { type: 'merge_conflict' }))).toEqual([
-        'mcp__rogo-cr__explain_cr',
-        'mcp__rogo-cr__cr_changes',
-        'mcp__rogo-cr__cr_documents',
-        'mcp__rogo-cr__conflict_status',
-      ]);
+    it('every purpose is offered every person tool its customer allows', async () => {
+      const all = wire(askOffered());
+      for (const purpose of ['cr_intake', 'headless_run', 'run_copy', 'run_conversation']) {
+        expect(await mounted(viewOf(purpose)), purpose).toEqual(all);
+      }
+      for (const type of ['form', 'work_item']) {
+        expect(await mounted(viewOf('target_chat', { type })), type).toEqual([
+          ...all,
+          ...pictureWires(chatPictures),
+        ]);
+      }
+      expect(await mounted(viewOf('target_chat', { type: 'merge_conflict' }))).toEqual(all);
       expect(await mounted(viewOf('cr_step', { customerId: null }))).toEqual(
-        wire(CR_STEP_TOOLSETS),
+        expect.arrayContaining(['mcp__rogo-cr__explain_cr', 'mcp__rogo-work__explain_work_item']),
       );
-      expect(await mounted(viewOf('headless_run'))).toEqual(wire(STEP_IN_TOOLSETS));
-      expect(await mounted(viewOf('run_copy'))).toEqual(wire(RUN_COPY_TOOLSETS));
-      const run = await mounted(viewOf('run_conversation'));
-      expect(run).toEqual(wire(runConversationToolsets(viewOf('run_conversation'))));
-      // No act anywhere in 11's read box, and nothing keyed to a System.
-      for (const name of run) {
-        expect(name).not.toMatch(/pending_approvals|withdraw_request|recent_signals|propose/);
-      }
     });
 
-    it('every allow-list names catalog reads a person may be offered (no typo, no act, no System tool)', () => {
-      const lists = [
-        CR_INTAKE_TOOLSETS,
-        targetChatToolsets(viewOf('target_chat', { type: 'form' })),
-        targetChatToolsets(viewOf('target_chat', { type: 'merge_conflict' })),
-        CR_STEP_TOOLSETS,
-        STEP_IN_TOOLSETS,
-        RUN_COPY_TOOLSETS,
-        runConversationToolsets(viewOf('run_conversation')),
-        runConversationToolsets(viewOf('run_conversation', { customerId: null })),
-      ];
-      for (const list of lists) {
-        for (const ref of list) {
-          const tool = getToolset(ref.toolset as ToolsetId).tools.find((t) => t.name === ref.tool);
-          expect(tool, `${ref.toolset}.${ref.tool}`).toMatchObject({
-            effect: 'read',
-            callers: 'any',
-          });
-        }
-      }
+    it('a conversation offered acts is told that each one is a card', async () => {
+      const { promptLine } = await toolsets.mount({
+        conversation: viewOf('cr_intake'),
+        model: 'fake-model',
+      });
+      expect(promptLine).toContain('nothing happens until they approve it');
     });
 
-    it('a run conversation: its customer’s feeds only with a customer, facts across customers only without', async () => {
+    it('a run conversation: facts across customers only without', async () => {
       const scoped = await mounted(viewOf('run_conversation'));
       expect(scoped).toContain('mcp__rogo__runs_recent');
       expect(scoped).toContain('mcp__rogo__retro_feed');
       expect(scoped).not.toContain('mcp__rogo-ops__run_costs');
       expect(scoped).not.toContain('mcp__rogo-ops__subscriptions_list');
       const operators = await mounted(viewOf('run_conversation', { customerId: null }));
-      expect(operators).not.toContain('mcp__rogo__runs_recent');
-      expect(operators).not.toContain('mcp__rogo__retro_feed');
       expect(operators).toContain('mcp__rogo-ops__run_costs');
       expect(operators).toContain('mcp__rogo-ops__subscriptions_list');
     });
@@ -478,8 +415,16 @@ describe('mountToolsets (11 R5)', () => {
       expect(root).toContain('mcp__rogo-ops__providers_list');
       expect(root).toContain('mcp__rogo-ops__provider_history');
       const viewer = await mounted(viewOf('cr_intake', { openedBy: 'viewer@example.com' }));
-      // A Viewer reads CRs and work items; `similar_work` and the reads all need only a view.
-      expect(viewer).toEqual(wire(CR_INTAKE_TOOLSETS));
+      // A Viewer reads CRs and work items, and is offered no act on them.
+      expect(viewer).toEqual(
+        expect.arrayContaining([
+          'mcp__rogo-cr__explain_cr',
+          'mcp__rogo-work__explain_work_item',
+          'mcp__rogo-work__similar_work',
+        ]),
+      );
+      expect(viewer).not.toContain('mcp__rogo-cr__cancel_cr');
+      expect(viewer).not.toContain('mcp__rogo-work__edit_work_item');
       const elsewhere = await mounted(viewOf('cr_intake', { customerId: OTHER_CUSTOMER }));
       expect(elsewhere).toEqual([]);
     });
@@ -568,166 +513,12 @@ describe('mountToolsets (11 R5)', () => {
         })),
       ).toEqual([
         // Each server's tools in its catalog's order, not the allow-list's.
-        {
-          serverName: 'rogo-cr',
-          tools: [
-            'whats_waiting',
-            // stuck-gates-and-ask-code-access 5.1–5.2 — intended growth.
-            'cr_record',
-            'cr_try_submit',
-            'list_crs',
-            'find_cr',
-            'explain_cr',
-            'cr_why',
-            'cr_changes',
-            'cr_documents',
-            'cr_events',
-            'cr_transcript',
-            'cr_logs',
-            'cr_audit',
-            'cr_timing',
-            'dispatch_report',
-            'dispatch_check',
-            // cr-assist-tool-limits 5.5.
-            'cr_remote',
-            'list_permissions',
-            'redo_preview',
-            'conflict_status',
-            // next-actions 3.1 — intended growth.
-            'next_actions',
-            'pending_approvals',
-            'withdraw_request',
-            'reconcile_cr',
-            'retry_step',
-            'resume_cr',
-            'start_ready_draft',
-            'resolve_conflict',
-            'edit_draft',
-            'set_areas',
-            'delete_draft',
-            'start_cr',
-            'release_preview_lease',
-            'allow_together',
-            'revoke_permission',
-            'dismiss',
-            'intake_create',
-            'intake_answer',
-            'intake_comment',
-            'intake_message',
-            'intake_skip',
-            'intake_approve',
-            'intake_continue_as_epic',
-            'intake_close',
-            'intake_cancel',
-            'intake_resume',
-            // intake-reruns-and-ask-about-intake 5.2 — intended growth.
-            'intake_rerun',
-            'intake_decide_shape',
-            'intake_restart',
-            'draft_from_attachment',
-            'approve',
-            'reject',
-            'answer_ticket',
-            'answer_ask',
-            'redo_from_step',
-            'cancel_session',
-            'design_review_verdict',
-            'pause_cr',
-            'cancel_cr',
-            'restart_cr',
-            'note_to_run',
-            'skip_step',
-            'plan_amend',
-            'recover_cr',
-            // next-actions 3.2 — intended growth.
-            'act',
-            'cr_hotfix',
-            // Every person tool (intake-reruns-and-ask-about-intake 4.5) — intended growth.
-            'unblock_cr',
-            'next_to_run',
-            'recent_signals',
-            'intake_read',
-            'intake_behind',
-            // intake-reruns-and-ask-about-intake 5.1 — intended growth.
-            'explain_intake',
-            'intake_proposal',
-            'intake_logs',
-            'intake_transcript',
-            'intake_list',
-            'cr_run_check',
-            // model-step-tools 10.1, 10.2 — intended growth.
-            'answer_cr_now',
-            'answer_cr_reviews',
-            'answer_cr_timing',
-            'answer_cr_changes',
-            'answer_cr_errors',
-            'answer_env',
-            'answer_waiting',
-            'cr_checks',
-          ],
-        },
-        {
-          serverName: 'rogo-work',
-          tools: [
-            'list_work_items',
-            'explain_work_item',
-            'work_chain',
-            'whats_blocked',
-            'ready_to_close',
-            'stale_work',
-            'similar_work',
-            'mark_done',
-            'set_status',
-            'edit_work_item',
-            'start_anyway',
-            'order_after',
-            'remove_order',
-            'link_change_request',
-            'unlink_change_request',
-            'convert_to_epic',
-            // intake-reruns-and-ask-about-intake 5.3 — intended growth.
-            'work_item_delete',
-            'work_item_duplicate',
-            'recent_work_signals',
-          ],
-        },
-        {
-          serverName: 'rogo',
-          tools: [
-            'runs_recent',
-            'run_audit',
-            'run_ask',
-            'run_answer',
-            'retro_feed',
-            'retro_read',
-            'retro_run',
-            'retro_follow_up',
-            'work_items_list',
-            'work_item_read',
-            'finding_propose',
-            'work_item_create',
-            'finding_decide',
-            'work_item_propose',
-            'work_item_proposals',
-          ],
-        },
-        {
-          serverName: 'rogo-ops',
-          tools: [
-            'providers_list',
-            'provider_models',
-            'provider_history',
-            'agents_list',
-            'assignments_global',
-            'assignments_effective',
-            'system_status',
-            'deployed',
-            // model-step-tools 10.2 — intended growth.
-            'settings_read',
-            'deployment',
-          ],
-        },
-        { serverName: 'product', tools: PRODUCT_TOOLS },
+        ...['rogo-cr', 'rogo-work', 'rogo', 'rogo-ops', 'product'].map((serverName) => ({
+          serverName,
+          tools: askOffered()
+            .filter(({ toolset }) => toolset === serverName)
+            .map(({ tool }) => tool),
+        })),
         { serverName: 'pictures', tools: askPictures },
       ]);
       // Confined Read and Grep, always (cr-assist-tool-limits 1.2), then the toolsets' wire names.
@@ -995,15 +786,14 @@ describe('mountToolsets (11 R5)', () => {
       expect(params.systemPromptAppend).not.toContain('Rogo tools');
     });
 
-    it('target chat: the session gets rogo-work, its wire names allowed, one prompt line; a call answers for its customer', async () => {
+    it('target chat: the session gets the toolsets, their wire names allowed, one prompt line; a call answers for its customer', async () => {
       registerConversationToolsets(toolsets);
       const id = await workItem(h);
       const key = await chatSession(h);
       const { params } = h.intake.sessions.lastOpen(key);
-      expect(params.toolsets?.map((server) => server.serverName)).toEqual([
-        'rogo-work',
-        'pictures',
-      ]);
+      expect(params.toolsets?.map((server) => server.serverName)).toEqual(
+        expect.arrayContaining(['rogo-cr', 'rogo-work', 'pictures']),
+      );
       expect(params.allowedTools).toEqual(
         expect.arrayContaining([
           'mcp__rogo-work__list_work_items',
@@ -1012,10 +802,12 @@ describe('mountToolsets (11 R5)', () => {
         ]),
       );
       expect(params.systemPromptAppend).toContain(
-        'Rogo tools you may call for the person you are talking with: rogo-work (list_work_items, explain_work_item, work_chain); pictures (site_show_comparison, site_draw_diagram).',
+        'Rogo tools you may call for the person you are talking with:',
       );
       // The model's shape has no `customerId`: the conversation's is filled in.
-      const shape = params.toolsets?.[0]?.tools.find((t) => t.name === 'explain_work_item');
+      const shape = params.toolsets
+        ?.find((server) => server.serverName === 'rogo-work')
+        ?.tools.find((t) => t.name === 'explain_work_item');
       expect(Object.keys(shape?.inputSchema ?? {})).not.toContain('customerId');
 
       const answer = (await h.intake.sessions.call(key, 'mcp__rogo-work__explain_work_item', {
@@ -1052,7 +844,7 @@ describe('mountToolsets (11 R5)', () => {
       await h.intake.launcher.settled();
     });
 
-    it('a hosted intake: its session gets rogo-cr and rogo-work', async () => {
+    it('a hosted intake: its session gets every toolset', async () => {
       registerConversationToolsets(toolsets);
       const item = await workItem(h);
       const started = await request(h.app)
@@ -1066,8 +858,10 @@ describe('mountToolsets (11 R5)', () => {
       expect(started.status, JSON.stringify(started.body)).toBe(201);
       const id = (started.body.data as { id: string }).id;
       const { params } = h.intake.sessions.lastOpen(`cr-intake:${id}`);
-      expect(params.toolsets?.map((server) => server.serverName)).toEqual(['rogo-cr', 'rogo-work']);
-      expect(params.allowedTools).toEqual(expect.arrayContaining(wire(CR_INTAKE_TOOLSETS)));
+      expect(params.toolsets?.map((server) => server.serverName)).toEqual(
+        expect.arrayContaining(['rogo-cr', 'rogo-work']),
+      );
+      expect(params.allowedTools).toEqual(expect.arrayContaining(wire(askOffered())));
       // The contract's own tools stay first and unchanged.
       expect(params.allowedTools?.[0]).not.toMatch(/^mcp__rogo-/);
       await h.intake.launcher.settled();

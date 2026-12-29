@@ -1190,6 +1190,51 @@ describe('/api/cr-intake', () => {
       );
     });
 
+    it.each([
+      'update_proposal',
+      'record_decision',
+    ])('a message after submit keeps it approvable until the analyst revises it with %s', async (tool) => {
+      const item = await createWorkItem();
+      const { id, key } = await hosted(item.id);
+      const proposal = await proposalFor(item.id);
+      await h.intake.sessions.call(key, 'submit_proposal', proposal);
+
+      await getIntakeActions().message(id, customerId, 'Why is it my turn?', 'system:ops');
+      expect(h.intake.sessions.sent.at(-1)?.text).toContain('Why is it my turn?');
+      expect((await detail(id)).intake.status).toBe('submitted');
+
+      await h.intake.sessions.call(
+        key,
+        tool,
+        tool === 'update_proposal'
+          ? { understood: ['Revised'] }
+          : {
+              decisions: [
+                {
+                  id: 'D9',
+                  decision: 'Wording',
+                  chosen: 'Plain',
+                  reason: 'The owner asked',
+                  source: 'default',
+                },
+              ],
+            },
+      );
+      expect((await detail(id)).intake.status).toBe('drafting');
+      const refused = await post(id, 'approve', { version: 1 });
+      expect(refused.body.error.code).toBe('NOT_SUBMITTED');
+    });
+
+    it('a message after submit does not stop the approve', async () => {
+      const item = await createWorkItem();
+      const { id, key } = await hosted(item.id);
+      await h.intake.sessions.call(key, 'submit_proposal', await proposalFor(item.id));
+      await getIntakeActions().message(id, customerId, 'I approve', 'system:ops');
+      const approve = await post(id, 'approve', { version: 1 });
+      expect(approve.status, JSON.stringify(approve.body)).toBeLessThan(300);
+      expect((await detail(id)).intake.status).toBe('approved');
+    });
+
     it('after a restart, an intake whose turn it is opens again on its own', async () => {
       const item = await createWorkItem();
       const { id, key } = await hosted(item.id);

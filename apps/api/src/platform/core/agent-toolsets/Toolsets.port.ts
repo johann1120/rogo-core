@@ -159,7 +159,7 @@ export function toolWireNameIn(toolset: ToolsetId, tool: string): string {
 }
 
 // Conversation candidates: shared reads and card acts, excluding System-only and editor-only
-// rows. A purpose's allow-list and the person's current grants decide which are mounted.
+// rows. The person's current grants decide which are mounted.
 export function mountableTools(toolset: Toolset): CatalogTool[] {
   return toolset.tools.filter(
     (tool) => tool.callers === 'any' && !tool.editorOnly && (tool.effect === 'read' || tool.card),

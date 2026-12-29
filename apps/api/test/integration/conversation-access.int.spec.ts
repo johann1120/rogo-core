@@ -105,13 +105,13 @@ describe('GET /api/conversations/:id/access (12 A4)', () => {
     const id = await targetChat();
     const ada = await access(id, ADA);
     expect(ada.status, JSON.stringify(ada.body)).toBe(200);
-    // Intended change (12 B5): the asker's own id rides along, so a card says "you"; target chat
-    // offers no act, so `tools` stays empty.
+    // Intended change (12 B5): the asker's own id rides along, so a card says "you"; `tools`
+    // says which act cards the asker may decide.
     expect(ada.body.data).toEqual({
       read: true,
       write: true,
       stepIn: true,
-      tools: {},
+      tools: expect.objectContaining({ 'rogo-work.edit_work_item': true }),
       you: 'ada@example.com',
     });
     const bob = await access(id, BOB);
@@ -143,7 +143,7 @@ describe('GET /api/conversations/:id/access (12 A4)', () => {
       read: true,
       write: false,
       stepIn: false,
-      tools: {},
+      tools: expect.objectContaining({ 'rogo-cr.cancel_cr': false }),
       you: 'ada@example.com',
     });
     const engineer = await access(TICKET_ID, BOB);
@@ -151,7 +151,7 @@ describe('GET /api/conversations/:id/access (12 A4)', () => {
       read: true,
       write: true,
       stepIn: true,
-      tools: {},
+      tools: expect.objectContaining({ 'rogo-cr.cancel_cr': true }),
       you: 'bob@example.com',
     });
     // A Viewer's message is refused with the permission's words, nothing else.

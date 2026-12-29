@@ -280,7 +280,7 @@ describe('IntakeConversation on the base conversation (03 1.3)', () => {
   it('the composer note covers a submitted proposal, said alone', () => {
     renderPane(detailOf({ status: 'submitted' }), conversationOf([]));
     expect(screen.getByTestId('composer-note').textContent).toBe(
-      'The proposal is submitted. Anything you write sends it back to the analyst.',
+      'The proposal is submitted. You can ask about it here and still approve it, until the analyst revises it.',
     );
   });
 

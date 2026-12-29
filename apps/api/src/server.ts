@@ -17,6 +17,7 @@ import { faultInjectionMiddleware } from './platform/features/middleware/faultIn
 import { healthAuthMiddleware } from './platform/features/middleware/healthAuth.js';
 import { guardPeople } from './platform/features/middleware/people.js';
 import { guardPeopleRoutes } from './platform/features/middleware/people-routes.js';
+import { requestLogSerializers } from './platform/features/middleware/request-log.js';
 import { SITE_PREFIX } from './platform/features/middleware/route-access.js';
 import { actorFrameMiddleware } from './platform/features/middleware/run-frame.js';
 import {
@@ -57,6 +58,7 @@ export function buildExpressApp(options: BuildExpressAppOptions = {}): Express {
       logger: getLogger(),
       // The frame's ids only — never the canonical bag.
       customProps: () => currentRunIds(),
+      serializers: requestLogSerializers,
       // Probes and socket.io's polling are not the run's story (run-logging 15.5).
       autoLogging: {
         ignore: (req) => {

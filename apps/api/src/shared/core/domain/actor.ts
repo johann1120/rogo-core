@@ -6,7 +6,13 @@
 // (`startLinked(id, { by })`, the gateway's `start`): identity's resolver is its own line, the
 // word for who did something is everyone's.
 
-import { type EditorClient, parseViaActorId, viaActorId, viaActorWords } from '@rogo/api-schemas';
+import {
+  type EditorClient,
+  parseViaActorId,
+  type ViaActorRef,
+  viaActorId,
+  viaActorWords,
+} from '@rogo/api-schemas';
 import type { AskAccess } from './ask-access.js';
 
 export interface ActorSite {
@@ -65,7 +71,15 @@ export interface PersonViaEditor {
   customerId?: string | null;
 }
 
-export type PersonViaModelActor = PersonViaConversation | PersonViaEditor;
+export interface PersonViaRun {
+  kind: 'person_via_model';
+  way: 'run';
+  sub: string;
+  runId: string;
+  customerId?: string | null;
+}
+
+export type PersonViaModelActor = PersonViaConversation | PersonViaEditor | PersonViaRun;
 
 // Who a recorded id names: a person, a System, or a person through a model. `actorFromId`'s
 // return, and the `by` of a service a toolset tool reaches, so a site shaped
@@ -87,15 +101,37 @@ export const DISPATCHER: SystemActor = {
   customerId: null,
 };
 
+const HEADLESS_RUN = 'run:';
+
+export function headlessRunActor(runId: string, customerId: string | null): SystemActor {
+  return {
+    kind: 'system',
+    systemId: `${HEADLESS_RUN}${runId}`,
+    name: 'A Rogo step',
+    customerId,
+  };
+}
+
+export function headlessRunIdOf(actor: SystemActor): string | null {
+  return actor.systemId.startsWith(HEADLESS_RUN) ? actor.systemId.slice(HEADLESS_RUN.length) : null;
+}
+
 // What a row records for who did something: a person's `sub`, `system:<id>`, or for a person
 // through a model `via:<conversationId>:<sub>` / `via:editor:<client>:<sub>` (`@rogo/api-schemas`'
 // `viaActorId`, the one encoding).
 export function actorId(actor: RecordedActor): string {
   if (actor.kind === 'person') return actor.sub;
   if (actor.kind === 'system') return `system:${actor.systemId}`;
-  return actor.way === 'conversation'
-    ? viaActorId({ way: 'conversation', conversationId: actor.conversationId, sub: actor.sub })
-    : viaActorId({ way: 'editor', client: actor.client, sub: actor.sub });
+  return viaActorId(viaRefOf(actor));
+}
+
+function viaRefOf(actor: PersonViaModelActor): ViaActorRef {
+  if (actor.way === 'conversation') {
+    return { way: 'conversation', conversationId: actor.conversationId, sub: actor.sub };
+  }
+  return actor.way === 'run'
+    ? { way: 'run', runId: actor.runId, sub: actor.sub }
+    : { way: 'editor', client: actor.client, sub: actor.sub };
 }
 
 // The actor an id recorded by `actorId` names, for a caller that was handed the id: a system's
@@ -103,6 +139,9 @@ export function actorId(actor: RecordedActor): string {
 export function actorFromId(id: string): RecordedActor {
   const via = parseViaActorId(id);
   if (via !== null) {
+    if (via.way === 'run') {
+      return { kind: 'person_via_model', way: 'run', sub: via.sub, runId: via.runId };
+    }
     return via.way === 'conversation'
       ? {
           kind: 'person_via_model',
@@ -116,8 +155,9 @@ export function actorFromId(id: string): RecordedActor {
   }
   if (!id.startsWith('system:')) return person(id);
   const systemId = id.slice('system:'.length);
-  return systemId === DISPATCHER.systemId
-    ? DISPATCHER
+  if (systemId === DISPATCHER.systemId) return DISPATCHER;
+  return systemId.startsWith(HEADLESS_RUN)
+    ? headlessRunActor(systemId.slice(HEADLESS_RUN.length), null)
     : { kind: 'system', systemId, name: systemId, customerId: null };
 }
 
@@ -125,9 +165,5 @@ export function actorFromId(id: string): RecordedActor {
 export function actorName(actor: RecordedActor): string {
   if (actor.kind === 'person') return actor.sub;
   if (actor.kind === 'system') return actor.name;
-  return viaActorWords(
-    actor.way === 'conversation'
-      ? { way: 'conversation', conversationId: actor.conversationId, sub: actor.sub }
-      : { way: 'editor', client: actor.client, sub: actor.sub },
-  );
+  return viaActorWords(viaRefOf(actor));
 }

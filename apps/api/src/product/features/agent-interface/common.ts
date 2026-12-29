@@ -2,7 +2,7 @@ import type { ApprovalSubject, ProductSubjectRef, SubjectKind } from '@rogo/api-
 import { type ZodObject, z } from 'zod';
 import { registerApprovalExecutor } from '../../../platform/core/agent-approvals/executors.js';
 import type { CatalogTool } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
-import { personCardAct } from '../../../platform/features/agent-interface/person-card-act.js';
+import { personAct } from '../../../platform/features/agent-interface/act-tool.js';
 import { catalogTool } from '../../../platform/features/mcp/catalog-tool.js';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
@@ -85,7 +85,7 @@ export function act<S extends ZodObject>(
   replayReceipt?: string,
   inverse?: (caller: ToolCaller, args: unknown, viewer: Viewer) => Promise<unknown>,
 ): { tool: CatalogTool; register: () => void } {
-  const handle = personCardAct<S>({
+  const handle = personAct<S>({
     name,
     input,
     reversible: true,

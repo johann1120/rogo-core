@@ -27,7 +27,7 @@ import {
   registerToolset,
   resetToolsets,
 } from '../../../src/platform/core/agent-toolsets/Toolsets.port.js';
-import { personCardAct } from '../../../src/platform/features/agent-interface/person-card-act.js';
+import { personAct } from '../../../src/platform/features/agent-interface/act-tool.js';
 import type { PersonViaConversation } from '../../../src/shared/core/domain/actor.js';
 import { FakeAgentSessionLog } from '../../../src/shared/core/ports/__fakes__/FakeAgentSessionLog.js';
 import { createInMemoryStore } from '../../../src/shared/core/ports/__fakes__/store.js';
@@ -286,15 +286,15 @@ it('allows a reversible alone person act, preserves approval default and rejects
     subjectOf: () => Promise.resolve({ kind: 'work_item' as const, id: randomUUID() }),
     describe: () => 'Add note',
   };
-  const normal = personCardAct(definition);
+  const normal = personAct(definition);
   expect(await normal.catalog.decide(by, {}, EVERYONE)).toMatchObject({ decision: 'approval' });
   await expect(normal.catalog.perform(by, { body: 'a' }, EVERYONE)).rejects.toMatchObject({
     code: 'EDITOR_ONLY',
   });
-  expect(() =>
-    personCardAct({ ...definition, policy: { decision: 'alone', reason: 'safe' } }),
-  ).toThrow('reversible:true');
-  const safe = personCardAct({
+  expect(() => personAct({ ...definition, policy: { decision: 'alone', reason: 'safe' } })).toThrow(
+    'reversible:true',
+  );
+  const safe = personAct({
     ...definition,
     reversible: true,
     policy: { decision: 'alone', reason: 'Undoable' },

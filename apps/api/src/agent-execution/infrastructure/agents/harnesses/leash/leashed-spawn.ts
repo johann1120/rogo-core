@@ -23,6 +23,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 
 import { getLogger } from '../../../../../logger.js';
+import { openRunTemp } from '../../../../../shared/infrastructure/process/run-temp.js';
 import type { SessionLeash } from '../../../../core/ports/SessionLease.port.js';
 import { LEASH_SCRIPT } from './leash-script.js';
 
@@ -68,6 +69,7 @@ export function spawnLeashed(
   options: LeashedSpawnOptions,
 ): LeashedProcess {
   const { leash } = options;
+  const temp = openRunTemp(options.env['TMPDIR']);
   const firstGrant = Math.max(0, Math.floor(leash.currentGrantMs()));
   const child: ChildProcess = observeProcessStart('harness.leash', () =>
     spawn(
@@ -83,7 +85,7 @@ export function spawnLeashed(
       ],
       {
         ...(options.cwd !== undefined && { cwd: options.cwd }),
-        env: options.env,
+        env: { ...options.env, TMPDIR: temp.dir },
         stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
       },
     ),
@@ -147,6 +149,7 @@ export function spawnLeashed(
   else options.signal?.addEventListener('abort', onAbort, { once: true });
   void exited.then(() => {
     unsubscribe();
+    void temp.release();
     leash.lost.removeEventListener('abort', onLost);
     options.signal?.removeEventListener('abort', onAbort);
     control.destroy();

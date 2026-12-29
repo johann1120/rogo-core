@@ -41,18 +41,23 @@ import type {
   Toolset,
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
 import { getSubjectCustomers } from '../../../platform/core/ports/SubjectCustomers.port.js';
-import { registerActToolExecutors } from '../../../platform/features/agent-interface/act-tool.js';
 import {
-  type PersonCardAct,
-  personCardAct,
-} from '../../../platform/features/agent-interface/person-card-act.js';
+  type PersonAct,
+  personAct,
+  registerActToolExecutors,
+} from '../../../platform/features/agent-interface/act-tool.js';
 import { catalogTool, rowOf } from '../../../platform/features/mcp/catalog-tool.js';
 import {
   outsideCustomerOf,
   type SystemTarget,
 } from '../../../platform/features/middleware/systems.js';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
-import { person, type SystemActor, type ToolCaller } from '../../../shared/core/domain/actor.js';
+import type { SystemActor, ToolCaller } from '../../../shared/core/domain/actor.js';
+import {
+  customerOfCaller,
+  customerOfSubject,
+  recordedAs,
+} from '../../../shared/core/domain/tool-caller.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import {
   OtherFieldsTooLongError,
@@ -94,15 +99,6 @@ export type BotSystem = SystemActor & { customerId: string };
 // One tool as the catalog and the HTTP MCP hold it (`run` parses its arguments).
 export interface BotTool extends CatalogTool {
   readonly name: BotToolName;
-}
-
-// The customer a read is for (_plans/mvp-rework/11-rogo-toolsets.md, R3): a System's own; a person
-// through a conversation's, pinned when the conversation has one; none otherwise (an operator's
-// conversation of no customer, an editor — 12's guard pins the call there).
-function customerOfCaller(caller: ToolCaller): string | null {
-  if (caller.kind === 'system') return caller.customerId;
-  // An editor's call is pinned per call by 12's guard (B4), which names the customer here.
-  return caller.customerId ?? null;
 }
 
 // A read that lists one customer's rows needs one.
@@ -215,8 +211,7 @@ async function runAsk(
   { changeRequestId, question, as }: z.infer<typeof runAskInputSchema>,
 ): Promise<unknown> {
   await reach(caller, { changeRequest: changeRequestId });
-  const customerId =
-    caller.kind === 'system' ? caller.customerId : await customerOfCr(changeRequestId);
+  const customerId = await customerOfSubject(caller, () => customerOfCr(changeRequestId));
   if (customerId === null) throw notFound(`change request ${changeRequestId}`);
   const asker =
     caller.kind === 'system'
@@ -278,8 +273,7 @@ async function retroRun(
   { changeRequestId, typeId }: z.infer<typeof retroRunInputSchema>,
 ): Promise<unknown> {
   await reach(caller, { changeRequest: changeRequestId });
-  const customerId =
-    caller.kind === 'system' ? caller.customerId : await customerOfCr(changeRequestId);
+  const customerId = await customerOfSubject(caller, () => customerOfCr(changeRequestId));
   if (customerId === null) throw notFound(`change request ${changeRequestId}`);
   const requester =
     caller.kind === 'system'
@@ -534,7 +528,7 @@ async function workItemCreate(
   try {
     const created = await getWorkItemCreator().create(
       input,
-      caller.kind === 'system' ? caller : person(caller.sub),
+      recordedAs(caller),
       randomUUID(),
       viewer,
     );
@@ -629,8 +623,8 @@ const TOOLS: Record<BotToolName, { description: string; run: Runner }> = {
 
 // Each tool's row in the toolset catalog (_plans/mvp-rework/11-rogo-toolsets.md, R3): the reads
 // any caller may make; editor acts use the person's identity and Systems retain their own path.
-// Every act here is a card in a conversation (`PERSON_CARDS`); a tool reaches one only where a
-// purpose's allow-list names it. Exhaustive per tool name.
+// Every act here is a card in a conversation (`PERSON_CARDS`); a tool reaches one by its
+// own row and the person's grants. Exhaustive per tool name.
 const READ: ToolMeta = { effect: 'read', card: false, callers: 'any' };
 const CARD_ACT: ToolMeta = { effect: 'act', card: true, callers: 'any' };
 
@@ -685,31 +679,31 @@ const namedCr = (changeRequestId: string | undefined, tool: string): Promise<App
 // How much of a question or title the card shows.
 const CARD_WORDS = 120;
 
-// Each act as a conversation's card (`personCardAct`): the runner above, run as the person once
+// Each act as a conversation's card (`personAct`): the runner above, run as the person once
 // they approve.
-const PERSON_CARDS: Partial<Record<BotToolName, PersonCardAct>> = {
-  run_ask: personCardAct({
+const PERSON_CARDS: Partial<Record<BotToolName, PersonAct>> = {
+  run_ask: personAct({
     name: 'run_ask',
     input: BOT_TOOL_INPUTS.run_ask,
     run: runAsk,
     subjectOf: (_by, { changeRequestId }) => Promise.resolve(cr(changeRequestId)),
     describe: ({ question }) => `Ask about the run: ${truncate(question, CARD_WORDS)}`,
   }),
-  retro_run: personCardAct({
+  retro_run: personAct({
     name: 'retro_run',
     input: BOT_TOOL_INPUTS.retro_run,
     run: retroRun,
     subjectOf: (_by, { changeRequestId }) => Promise.resolve(cr(changeRequestId)),
     describe: ({ typeId }) => `Run the ${typeId} retrospective`,
   }),
-  retro_follow_up: personCardAct({
+  retro_follow_up: personAct({
     name: 'retro_follow_up',
     input: BOT_TOOL_INPUTS.retro_follow_up,
     run: retroFollowUp,
     subjectOf: (_by, { retrospectiveId }) => crOfRetrospective(retrospectiveId),
     describe: ({ question }) => `Ask the retrospective: ${truncate(question, CARD_WORDS)}`,
   }),
-  finding_propose: personCardAct({
+  finding_propose: personAct({
     name: 'finding_propose',
     input: BOT_TOOL_INPUTS.finding_propose,
     run: findingPropose,
@@ -717,14 +711,14 @@ const PERSON_CARDS: Partial<Record<BotToolName, PersonCardAct>> = {
     describe: ({ draft }) =>
       `Propose a work item for a finding: ${truncate(draft.title ?? '', CARD_WORDS)}`,
   }),
-  finding_decide: personCardAct({
+  finding_decide: personAct({
     name: 'finding_decide',
     input: BOT_TOOL_INPUTS.finding_decide,
     run: findingDecide,
     subjectOf: (_by, { findingId }) => crOfFinding(findingId),
     describe: ({ decision }) => `Decide a finding: ${decision}`,
   }),
-  work_item_create: personCardAct({
+  work_item_create: personAct({
     name: 'work_item_create',
     input: BOT_TOOL_INPUTS.work_item_create,
     run: workItemCreate,
@@ -732,7 +726,7 @@ const PERSON_CARDS: Partial<Record<BotToolName, PersonCardAct>> = {
     describe: ({ kind, title }) => `File ${kind}: ${truncate(title, CARD_WORDS)}`,
     prepare: createKept,
   }),
-  work_item_propose: personCardAct({
+  work_item_propose: personAct({
     name: 'work_item_propose',
     input: BOT_TOOL_INPUTS.work_item_propose,
     run: workItemPropose,

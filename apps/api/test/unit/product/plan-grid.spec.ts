@@ -471,3 +471,77 @@ describe('format-bound plan identity', () => {
     ).toContain('## Product area A99 — fenced');
   });
 });
+
+const updating = (named: string) => (grid: PlanGrid) => {
+  item(grid).existing = named;
+};
+const twice = (grid: PlanGrid) => {
+  item(grid).existing = 'RQ-17';
+  const other = item(grid, 'W3');
+  other.existing = '17';
+  other.kind = 'request';
+  other.fields = {};
+};
+
+describe('a work item that already exists', () => {
+  const RQ17 = '17171717-1717-4717-8717-171717171717';
+  const existingWork = [
+    {
+      id: RQ17,
+      displayNumber: 'RQ-17',
+      title: 'Export',
+      kind: 'request',
+      projectIds: [CONTEXT.projectId],
+      underDelivery: [] as string[],
+    },
+  ];
+  const context = { ...CONTEXT, existingWork };
+
+  it.each(['RQ-17', '#17', '17', RQ17])('reads `Existing: %s` and resolves it', (named) => {
+    const result = parsePlanGrid(
+      PLAN.replace('Kind: request', `Kind: request\nExisting: ${named}`),
+    );
+    expect(result.problems).toEqual([]);
+    expect(item(result.grid).existing).toBe(named);
+    const rules = checkPlanGrid(result, context);
+    expect(rules.errors).toEqual([]);
+    expect([...rules.updates]).toEqual([['W1', RQ17]]);
+    expect(codes(rules.warnings)).toEqual(['updates_existing']);
+  });
+  it('refuses a line that names no work item, and leaves the others as new', () => {
+    expect(
+      problems(PLAN.replace('Kind: request', 'Kind: request\nExisting: the export one')),
+    ).toEqual(['item_section']);
+    expect(item(parsed().grid).existing).toBeNull();
+  });
+  it.each([
+    ['not open', []],
+    ['another kind', [{ ...existingWork[0], kind: 'bug' }]],
+    ['another project', [{ ...existingWork[0], projectIds: [REPO] }]],
+    ['under delivery', [{ ...existingWork[0], underDelivery: ['CR-4'] }]],
+  ])('refuses one that is %s', (_why, rows) => {
+    const given = { ...CONTEXT, existingWork: rows as typeof existingWork };
+    expect(errors(updating('RQ-17'), given)).toEqual(['existing_item']);
+  });
+  it('refuses two sections updating one work item', () => {
+    expect(errors(twice, context)).toEqual(['existing_item']);
+  });
+  it('reads a dependency on the updated work item as one on its section', () => {
+    const open = [...CONTEXT.openWorkItems, { id: RQ17, displayNumber: 'RQ-17' }];
+    const result = checked(
+      (grid) => {
+        item(grid).existing = 'RQ-17';
+        item(grid, 'W2').dependsOn = [
+          { on: { workItem: 'RQ-17' }, why: 'needs the table', phaseId: 'P3' },
+        ];
+      },
+      { ...context, openWorkItems: open },
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.edges).toContainEqual({
+      later: 'W2',
+      earlier: { ref: 'W1' },
+      why: 'needs the table',
+    });
+  });
+});

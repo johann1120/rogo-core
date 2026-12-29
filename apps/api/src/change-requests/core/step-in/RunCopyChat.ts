@@ -44,7 +44,6 @@ import {
   chatAgentConfig,
   chatTurnCap,
   RUN_CHAT_ACCESS,
-  RUN_COPY_TOOLSETS,
   readOnlyChatParams,
   resumableTuple,
 } from './chat-common.js';
@@ -328,7 +327,6 @@ export class RunCopyChat {
       },
       turnText: (_conv, input) => Promise.resolve(input.text),
       reopen: (conv, firstMessage) => this.open(conv, firstMessage),
-      toolsets: () => RUN_COPY_TOOLSETS,
       onParked: async (key) => {
         await this.slots.release(key.slice(RUN_COPY_FEATURE.length + 1));
       },

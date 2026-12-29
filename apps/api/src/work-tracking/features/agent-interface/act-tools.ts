@@ -84,7 +84,7 @@ import {
   type GatherRefusal,
 } from '../../../platform/features/agent-interface/act-tool.js';
 import { Viewer } from '../../../shared/core/domain/access-scope.js';
-import { type Actor, person, type ToolCaller } from '../../../shared/core/domain/actor.js';
+import { recordedAs } from '../../../shared/core/domain/tool-caller.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import {
   type ChangeRequestFacts,
@@ -115,6 +115,7 @@ import {
   unlinkByHand,
   workItemsOfChangeRequests,
 } from '../../core/work-items/work-item-change-requests.js';
+import { inputWithChanges } from '../../core/work-items/work-item-edits.js';
 import {
   areasInProjects,
   createWorkItem,
@@ -396,27 +397,10 @@ function editedInput(item: WorkItem, args: EditArgs): WorkItemInput {
   }
   // eslint-disable-next-line security/detect-object-injection -- `field` is one of EDITABLE_FIELDS
   const edits = Object.fromEntries(namedFields(args).map((field) => [field, args[field]]));
-  // Its files stay as they are: an explicit `attachmentIds` is a full replace.
-  const current: Record<string, unknown> = { ...item };
-  delete current['attachmentIds'];
-  const parsed = workItemInputSchema.safeParse({
-    ...current,
-    ...edits,
-    status: item.status,
-    cancelReason: item.cancelReason,
-    duplicateOfId: item.duplicateOfId,
-  });
-  if (!parsed.success) {
-    throw problemsError(
-      schemaIssueList(parsed.error, { root: '' }).map(({ path, message }) => ({
-        field: path,
-        message,
-      })),
-    );
-  }
-  const problems = validateWorkItem(parsed.data, kindRules(item.kind), item.id);
+  const input = inputWithChanges(item, edits);
+  const problems = validateWorkItem(input, kindRules(item.kind), item.id);
   if (problems.length > 0) throw problemsError(problems);
-  return parsed.data;
+  return input;
 }
 
 const editWorkItem = workActTool({
@@ -824,9 +808,6 @@ async function duplicateInput(item: WorkItem, args: DuplicateArgs): Promise<Work
   return parsed.data;
 }
 
-// Who a duplicate is created by: the System, or the person behind the model.
-const creatorOf = (by: ToolCaller): Actor => (by.kind === 'system' ? by : person(by.sub));
-
 const workItemDuplicate = workActTool({
   name: 'work_item_duplicate',
   description:
@@ -840,7 +821,7 @@ const workItemDuplicate = workActTool({
       const { workItem: item } = await getWorkItem(args.customerId, args.workItemId, viewer);
       const created = await createWorkItem(
         await duplicateInput(item, args),
-        creatorOf(context.by),
+        recordedAs(context.by),
         viewer,
       );
       return {

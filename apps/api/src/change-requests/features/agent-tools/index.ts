@@ -21,6 +21,7 @@ import { mergeRunTools } from './merge.js';
 import { classifyDoneMeansTool, performerOfTool } from './planning.js';
 import { crRecordTool, phaseStepsTool } from './record.js';
 import { reviewRunTools } from './reviews.js';
+import { rogoCallTool, rogoToolsTool } from './rogo.js';
 import {
   answerReadyCheckTool,
   checkClaimsTool,
@@ -58,4 +59,6 @@ export const changeRequestRunTools: readonly RunToolEntry<CrRunFacts>[] = [
   ...reviewRunTools,
   ...triageRunTools,
   ...mergeRunTools,
+  rogoToolsTool,
+  rogoCallTool,
 ];

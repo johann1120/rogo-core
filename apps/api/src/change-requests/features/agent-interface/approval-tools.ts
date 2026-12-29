@@ -32,7 +32,7 @@ import {
   getApprovalService,
 } from '../../../platform/core/agent-approvals/ApprovalService.js';
 import { getSubjectCustomers } from '../../../platform/core/ports/SubjectCustomers.port.js';
-import { personCardAct } from '../../../platform/features/agent-interface/person-card-act.js';
+import { personAct } from '../../../platform/features/agent-interface/act-tool.js';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import {
   actorId,
@@ -185,7 +185,7 @@ export async function withdrawRequest(
 }
 
 // `withdraw_request` as a conversation's card: about the subject of the request it withdraws.
-export const WITHDRAW_CARD = personCardAct({
+export const WITHDRAW_CARD = personAct({
   name: 'withdraw_request',
   input: withdrawRequestInputSchema,
   run: withdrawRequest,

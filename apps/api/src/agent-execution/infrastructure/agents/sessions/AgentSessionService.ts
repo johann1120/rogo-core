@@ -39,29 +39,21 @@ import { askRoundsOf } from '../../../../change-requests/core/human-loop/asks/as
 import { deliverHumanVerdict } from '../../../../change-requests/core/human-loop/deliver-verdict.js';
 import { getActivityCatalog } from '../../../../change-requests/core/ports/ActivityCatalog.port.js';
 import { getArtifactPersister } from '../../../../change-requests/core/ports/ArtifactPersister.port.js';
-import { findAskJudge } from '../../../../change-requests/core/ports/AskJudge.port.js';
 import { getChangeRequestService } from '../../../../change-requests/core/ports/ChangeRequestService.port.js';
-import { findClaimDisputes } from '../../../../change-requests/core/ports/ClaimDisputes.port.js';
 import { getCrChangeNotifier } from '../../../../change-requests/core/ports/CrChangeNotifier.port.js';
 import { findPersonAskStore } from '../../../../change-requests/core/ports/PersonAsks.port.js';
 import { getPhaseService } from '../../../../change-requests/core/ports/PhaseService.port.js';
 import { getPlanFileStore } from '../../../../change-requests/core/ports/PlanFileStore.port.js';
-import { getStepCommentService } from '../../../../change-requests/core/ports/StepCommentService.port.js';
 import {
   reconcileTicket,
   WorkflowSignalError,
 } from '../../../../change-requests/core/reconcile/reconcile-ticket.js';
 import {
   collectPriorOutputForRun,
-  functionalAreaListPorts,
   priorOutputsOfRun,
-  reviewProtocolPorts,
   runFactsOf,
 } from '../../../../change-requests/core/review-protocol/engine-ports.js';
-import type {
-  ActivityHost,
-  PersonAskPorts,
-} from '../../../../change-requests/core/structured-contract/index.js';
+import type { ActivityHost } from '../../../../change-requests/core/structured-contract/index.js';
 import {
   contractForRun,
   createEngine,
@@ -79,14 +71,11 @@ import {
   documentsDeliveredOf,
   resolveDocumentsForActivity,
 } from '../../../../governance/core/document-driven-governance/resolve.js';
-import { knownFactsEnginePorts } from '../../../../governance/core/known-facts/engine-port.js';
 import {
   blockingClaimsOf,
   producerLedgersOf,
 } from '../../../../governance/core/obligation-ledger/attestation-rule.js';
-import { getAuditEmitter } from '../../../../platform/core/ports/AuditEmitter.port.js';
 import { getFrozenSettings } from '../../../../platform/core/ports/FrozenSettings.port.js';
-import { runQuestionsPort } from '../../../../run-insights/core/ports/RunQuestions.port.js';
 import { resolveAssignmentForChangeRequest } from '../../../core/assignments/resolve-for-change-request.js';
 import type { AskPersonRun } from '../../../core/domain/agent.js';
 import type { Effort, HarnessId, Mode } from '../../../core/domain/execution-profile.js';
@@ -131,9 +120,7 @@ export {
   SessionCapReachedError,
 } from './session-errors.js';
 
-import { runToolsPorts } from '../../../../change-requests/core/run-tools/registry.js';
-import { runReadsPorts } from '../../../../change-requests/core/scope/run-reads.js';
-import { workTreePorts } from '../../../../change-requests/core/verification/work-tree-port.js';
+import { stepPorts } from '../../../../change-requests/core/engine-ports.js';
 import { getLogger } from '../../../../logger.js';
 import { withRunContext } from '../../../../run-context.js';
 import { isAbsence } from '../../../../shared/core/domain/absent-on.js';
@@ -575,19 +562,7 @@ export class AgentSessionService implements IAgentSessionService {
     // ONE engine prepares every host's session (Phase 12): gate context,
     // composed tools + submit gate, the owner-dialogue tool (this host has
     // one), and the draft rehydrated from the record — the crash-proof rule.
-    const engine = createEngine({
-      persister,
-      comments: getStepCommentService(),
-      audit: getAuditEmitter(),
-      ...runQuestionsPort(),
-      ...reviewProtocolPorts(),
-      ...functionalAreaListPorts(),
-      ...knownFactsEnginePorts(),
-      ...personAskPortsOf(),
-      ...runToolsPorts(),
-      ...workTreePorts(),
-      ...runReadsPorts(),
-    });
+    const engine = createEngine(stepPorts('hosted'));
     const askPerson = await askPersonOfTicket(ticket);
     const prepared = await engine.prepare({ contract, activityRole: activity.role }, this.host, {
       owner: activityOwner(ticket.activityRecordId, ticket.changeRequestId),
@@ -1021,22 +996,6 @@ async function readWorktreeFile(worktreePath: string, relPath: string): Promise<
     }
     return null;
   }
-}
-
-// The ports a hosted run's `ask_person` needs, when they are wired (05-asking-the-person).
-function personAskPortsOf(): { personAsks?: PersonAskPorts } {
-  const store = findPersonAskStore();
-  if (store === undefined) return {};
-  const judge = findAskJudge();
-  // Where an ask on a claim dispute is kept for the review bench (verified-review-cycle 3.4).
-  const disputes = findClaimDisputes();
-  return {
-    personAsks: {
-      store,
-      ...(judge !== undefined && { judge }),
-      ...(disputes !== undefined && { disputes }),
-    },
-  };
 }
 
 // What a hosted run of the ticket's step may ask (05): the frozen settings and the step's asks.

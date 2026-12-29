@@ -419,9 +419,12 @@ Pure rules share alignment policy with the coordinator. The fit judge evaluates 
 work cohesion/deliverability; several area links alone never require splitting.
 
 `PlanFiler` consumes a stored clean check, freezes its organization execution scope, resolves new
-areas in parent order, calls `ProductWorkService.createAndLink` once per work item and records
+areas in parent order, calls `ProductWorkService.createAndLink` once per new work item and
+`updateAndLink` once per item its section names on an `Existing:` line, and records
 dependencies through `WorkItemOrders`. The filing identity includes repository, path and digest;
 retries resume the reservation's original check/command, with one final audit event and no intake.
+`WorkItemEdits` owns editing a work item for another domain and refuses one whose delivery has
+started; the plan check reads the same fact, so an item with a live change request is never replaced.
 Format-1 checks/filings remain tagged raw history via `plan_history`, never new commands. An
 unfinished format-1 filing blocks native reservation and conversion; finish it with the retained
 pre-cutover owner before stopping old writers.

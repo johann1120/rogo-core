@@ -1262,7 +1262,7 @@ reads they need are `core/agent-interface/reads.ts`)
 | Tool | What it answers |
 |---|---|
 | `list_work_items` | One customer's work items, filtered by `kind`, `status` and `text` (a number like `B-17`, or title words), most recently updated first (`limit` 50, up to 200), each with its CRs counted by status and its next action |
-| `explain_work_item` | One work item, by `id` or `number`: its CRs in wave order with status and readiness, what an ended predecessor is, the uncovered "Done when" lines, whether it is ready to close, whether its plan moved a started CR, the proposal it was filed from (`byWorkItem`) |
+| `explain_work_item` | One work item, by `id` or `number`: its own text in full (`sections`, what its form `settled`, its proposed approach as `guidance`, every "Done when" line), its CRs in wave order with status and readiness, what an ended predecessor is, the uncovered "Done when" lines, whether it is ready to close, whether its plan moved a started CR, the proposal it was filed from (`byWorkItem`) |
 | `work_chain` | What it comes after and what comes after it (`orderOf`), each with status and CR counts, and its CRs in order with what each comes after and its readiness; plan moves only for a started CR |
 | `whats_blocked` | The customer's drafts whose readiness is `ended` (a predecessor failed or was cancelled: a person starts it anyway or cancels it), and drafts that wait on a work item with no CR linked |
 | `ready_to_close` | Open work items where `isReadyToClose` holds, each with its uncovered lines |
@@ -1480,8 +1480,17 @@ product-area, work, dependency and check ids are customer scoped.
 |---|---|---|
 | `plan_context` | read | `PlanContextReader` returns product/execution scope, nested area ids/paths/content/open work, selected repositories, enforced depth, mappings and published code-map revisions, with a versioned digest. |
 | `plan_grid_check` | read | Rules check scope, hierarchy, shared alignment policy, consecutive phases per item, kinds/criteria/guidance and acyclic explained dependencies. The fit judge evaluates new-area reuse and work cohesion/deliverability. Returns format version, check id, plan/context digests, errors/warnings and fit. Identical text/context reuse a kept check; `not_checked` is not kept. A new check's fit judgment is a model call. |
-| `plan_file` | act | `PlanFiler` consumes its stored clean check, resolves new areas in parent order through `AreaService`, writes descriptions, creates each item once with its complete area set through `ProductWorkService.createAndLink`, and records dependency edges through `WorkItemOrders`. Starts no intake. Returns its original result on replay and emits `plan.filed` once. |
+| `plan_file` | act | `PlanFiler` consumes its stored clean check, resolves new areas in parent order through `AreaService`, writes descriptions, creates each item once with its complete area set through `ProductWorkService.createAndLink` — or, for an item with an `Existing:` line, replaces that work item's text and areas through `updateAndLink` — and records dependency edges through `WorkItemOrders`. Starts no intake. Returns its original result on replay and emits `plan.filed` once. |
 | `plan_history` | read | Returns retained checks/filings for repository/path with explicit format versions, including raw legacy history. History does not execute old commands. |
+
+A work item section may carry `Existing: RQ-17` (a number or an id): the plan is filed into that
+work item instead of a new one. The check refuses it (`existing_item`) unless the item is open, of
+the same kind, in the plan's project, named by one section only, and without a change request that
+is neither cancelled nor failed; a clean check warns what will be replaced (`updates_existing`), and
+the approval card names the item. Filing replaces the title, description, "Done when", proposed
+approach, functional areas, product areas and the kind's fields the plan writes. Its status, files,
+dependencies and every other field stay, and an open intake reads it again. A changed plan may
+update the items it filed before by naming them.
 
 The fit judge uses Ask purpose `plan_fit_judge` (Settings → Model uses, `ask.plan_fit_judge`,
 optional), behind `PlanFitJudge`/`AskPlanFitJudge`; instructions are
@@ -1563,7 +1572,8 @@ owner's Resume moves it.
 | Work tracking: consumers, lease | `work-tracking/infrastructure/events/WorkSignalWatchConsumer.ts`; `work-tracking/infrastructure/data/prisma/agent-interface/PrismaWorkSignalSweepLease.ts` |
 | Work tracking: settings, schemas | `platform/core/domain/settings/work-agent-interface.ts`; `packages/api-schemas/src/work-tracking/agent-interface/` |
 | The editor way in (§6.8) | route `platform/features/agent-interface/editor.routes.ts`, allow-list `editor-tools.ts`; the guard's editor form `agent-execution/core/conversations/tool-guard.ts`; the bridge `platform/features/mcp/editor/` (`cli.ts`, `bridge.ts`, `profiles.ts`, `token.ts`, `answers/`); the skills `.claude/skills/{cr-now,cr-reviews,cr-timing,cr-changes,cr-errors,env-now,waiting-now}/`, `apps/api/scripts/skills-lint.ts`, `skills-sync.ts`; depcruise `editor-bridge-is-a-client` |
-| Toolsets in conversations (§12) | catalog `platform/core/agent-toolsets/` (`Toolsets.port.ts`, `tool-access.ts`); mount `agent-execution/core/conversations/toolsets.ts`, port `core/ports/ConversationToolsets.port.ts`; guard `core/conversations/tool-guard.ts`; access `core/conversations/access.ts`, port `core/ports/ConversationAccess.port.ts`; callers `core/conversations/callers.ts`; each purpose's allow-list beside its rules (`toolsets`) |
+| Toolsets in conversations (§12) | catalog `platform/core/agent-toolsets/` (`Toolsets.port.ts`, `tool-access.ts`); mount `agent-execution/core/conversations/toolsets.ts`, port `core/ports/ConversationToolsets.port.ts`; guard `core/conversations/tool-guard.ts`; access `core/conversations/access.ts`, port `core/ports/ConversationAccess.port.ts`; callers `core/conversations/callers.ts`; what every conversation is offered `agent-execution/core/assist/person-tools.ts` |
+| Toolsets on a headless step (§12) | port `agent-execution/core/ports/RogoTools.port.ts`; the listing and describing them `core/conversations/run-tools-guard.ts`, calling them the same guard; worker to api `agent-execution/infrastructure/events/RedisRogoTools.ts`; the two tools `change-requests/features/agent-tools/rogo.ts`, bound in `core/structured-contract/run-tools.ts` |
 | Functional areas | `agent-interface` (parent `change-requests`), `agent-approvals` (parent `platform`), `work-agent-interface` (parent `work-tracking`) |
 
 ---
@@ -1579,9 +1589,10 @@ route (§6.8) and a conversation's hosted session. At every open of a conversati
 or resume) its open path asks `mountToolsets` (`agent-execution/core/conversations/toolsets.ts`,
 through `ConversationToolsets.port.ts`) for the servers:
 
-1. **Candidates**: the purpose's allow-list (`ConversationPurpose.toolsets(conv)`), each a catalog
-   row a conversation may meet: `callers: 'any'`, not `editorOnly`, and a read or an act with a
-   card. Opening a tool to the editor does not widen this list.
+1. **Candidates**: the same for every purpose — every person tool (`personTools`,
+   `agent-execution/core/assist/person-tools.ts`), each a catalog row a conversation may meet: `callers: 'any'`, not `editorOnly`, and a read or an act with a
+   card. No purpose keeps a list of its own; a site Ask has its site tools, a full-access Ask every
+   row. Opening a tool to the editor does not widen this list.
 2. **Offered**: `ConversationAccess.offeredTools` for the person whose action opens the session
    (a ticket's start route; else the latest sender in the transcript; else the opener): their
    permissions (`TOOL_ACCESS`) ∩ the conversation's scope (a `rogo-x` tool only with no customer).
@@ -1595,18 +1606,12 @@ through `ConversationToolsets.port.ts`) for the servers:
 
 | Purpose | Offers |
 |---|---|
-| `cr_intake` | `rogo-cr` `list_crs`, `explain_cr`, `cr_changes`, `cr_documents`, `intake_behind`; `rogo-work` `list_work_items`, `explain_work_item`, `work_chain`, `similar_work` |
-| `target_chat` (form, work item) | `rogo-work` `list_work_items`, `explain_work_item`, `work_chain` |
-| `target_chat` (merge conflict) | `rogo-cr` `explain_cr`, `cr_changes`, `cr_documents`, `conflict_status` |
-| `cr_step` | `rogo-cr` `explain_cr`, `cr_changes`, `cr_documents`, `cr_events`, `cr_logs`; `rogo-ops` `system_status` |
-| `headless_run` (stepped in) | as `cr_step`, and `redo_preview` |
-| `run_copy` | as `cr_step` |
-| `run_conversation` (the retro, ask about runs) | `rogo-cr` `explain_cr`, `cr_changes`, `cr_documents`, `cr_events`, `cr_logs`, `cr_audit`, `cr_timing`; `rogo` `run_audit`, `run_answer`, `retro_read`, with a customer `runs_recent`, `retro_feed`; `rogo-ops` `providers_list`, `provider_models`, `provider_history`, `agents_list`, `assignments_global`, `deployed`, `system_status`, with no customer `subscriptions_list`, `run_costs`, `retro_findings`, `improvements_read`, `improvements_history` |
-| `assist` (every Ask: plain "Ask" in the app header, its `ask` start; "Ask about this CR" on the CR page, `cr`; "Ask about this intake" on the intake page, `intake`; "Ask about RQ-22" in the work item pane, `work_item`) | `ask.access: full` (the default) offers every registered toolset row through an explicit person-via-model caller, with grant checks and immediate audited acts. `confined` offers the catalog’s shared reads and card acts, scoped to the conversation’s customer. Person-only actions always require the person’s card approval, including in full access. `assist-person-tools.int.spec.ts` diffs it against the CR assistant's old list (`test/fixtures/cr-assist-toolsets.json`) |
+| `cr_intake`, `target_chat`, `cr_step`, `headless_run` (stepped in), `run_copy`, `run_conversation` | Every person tool, reads and acts, each act a card; the facts across customers only where the conversation has no customer |
+| `assist` (every Ask: plain "Ask" in the app header, its `ask` start; "Ask about this CR" on the CR page, `cr`; "Ask about this intake" on the intake page, `intake`; "Ask about RQ-22" in the work item pane, `work_item`) | `ask.access: full` (the default) offers every registered toolset row through an explicit person-via-model caller, with grant checks and immediate audited acts. `confined` offers the catalog’s shared reads and card acts, scoped to the conversation’s customer. Person-only actions always require the person’s card approval, including in full access. What each way in lists is checked in once, in `test/fixtures/tool-baseline.json` (`editor-tool-baseline.int.spec.ts`) |
 
-`assist` is the only purpose that offers acts (opened by `POST /api/assist { kind, subjectId?,
+`assist` is opened by `POST /api/assist { kind, subjectId?,
 customerId?, firstAsk? }`, a Requester's; read by the kind's permission — a Viewer of CRs for a CR
-Ask, of work items for an intake, a work item or a plain Ask). Each Ask kind is one entry of the Ask
+Ask, of work items for an intake, a work item or a plain Ask. Each Ask kind is one entry of the Ask
 registry (`agent-execution/core/assist/starts.ts`; the `cr` and `intake` starts are
 `change-requests/core/assist-starts/{cr,intake}.ts`, the `work_item` start
 `work-tracking/core/assist-starts/work-item.ts`, plain Ask's `agent-execution/core/assist/plain.ts`).
@@ -1618,7 +1623,7 @@ answers the person's open Ask on the start when there is one — its row's `stat
 start's customer, `openedBy` them — and opens a new one only when there is none, or after End
 (`ConversationStore.findOpen` / `createUnlessOpen`, one writer per match), so a second window, two
 opens at once and another person each get the right conversation. A headless run mounts nothing
-(`RunParams` has no toolsets). A process that registers no mount (a spec, the worker) opens its
+and reaches the same tools through its step's own ("Toolsets on a headless step"). A process that registers no mount (a spec, the worker) opens its
 sessions with today's params.
 
 **An act is a card** (`agent-execution/core/conversations/act-card.ts`). In a conversation every act
@@ -1655,6 +1660,37 @@ authorization work lands: today's answers). `GET /api/conversations/:id/access` 
 person `{ read, write, stepIn, tools }`; the page shows "You can read this conversation." in place of
 the composer when `write` is false. A socket's `permission` answer and `interrupt` are refused to a
 reader.
+
+### Toolsets on a headless step
+
+A headless step mounts no toolset. Its own server carries two tools instead, on every contract,
+so the whole catalog costs two definitions and works on every harness:
+
+- `rogo_tools` lists Rogo's tools with one line each, narrows by a word (`find`), or answers the
+  named ones in full with their input (`names`).
+- `rogo_call` calls one. A long answer is paged from the answer already read; the tool never runs
+  twice.
+
+Who has them: every step run by `runContractActivity`, a headless intake, a merge conflict's
+proposal, and run analysis (reads only, `rule.run-analysis-read-only`). A repository question does
+not: it answers one person, who may see less than the customer. Judges and other small model calls
+that run no contract, and the phase planner, do not either.
+
+How a call runs:
+
+- The step runs in the worker and the catalog is the api's. The worker puts the call on the stack's
+  Redis (`RedisRogoToolsClient`), the api takes it once (`serveRogoTools`) and writes the answer. A
+  call no api takes within 20 s is withdrawn and never runs. A run in the api calls the catalog
+  directly.
+- The api finds the customer from the run's change request (a feature's run names its own), and the
+  tool guard (`callGuarded`) holds the call and every subject to it, as for a conversation. The
+  answer is redacted the same way.
+- The caller is a System, `system:run:<run id>`. Tools that need `rogo.admin` or `rogo.view`
+  Rogo-wide are not offered: a step belongs to one customer.
+- An act follows its policy: alone where the policy says so, otherwise an approval request, and the
+  step goes on without waiting. On its own change request a step never acts alone.
+- Approved, an act a System may not make itself (`personAct`) is made by the person who
+  approved it, recorded as `via:run:<run id>:<sub>`.
 
 ### Hosted Ask access
 

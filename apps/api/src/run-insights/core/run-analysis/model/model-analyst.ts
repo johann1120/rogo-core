@@ -12,19 +12,17 @@ import type { Logger } from 'pino';
 import type { HeadlessRunCaps } from '../../../../agent-execution/core/domain/agent.js';
 
 import { featureOwner } from '../../../../change-requests/core/domain/run-owner.js';
-import type { IArtifactPersister } from '../../../../change-requests/core/ports/ArtifactPersister.port.js';
 import type { DocumentSink } from '../../../../change-requests/core/ports/DocumentSink.port.js';
 import type {
   FeatureHeadlessRuns,
   FeatureRunUsage,
 } from '../../../../change-requests/core/ports/FeatureHeadlessRuns.port.js';
-import type { IStepCommentService } from '../../../../change-requests/core/ports/StepCommentService.port.js';
 import {
   createEngine,
   type EngineOutcome,
+  type EnginePorts,
 } from '../../../../change-requests/core/structured-contract/index.js';
 import { SubscriptionsUnavailableError } from '../../../../models/core/domain/subscriptions/errors.js';
-import type { IAuditEmitter } from '../../../../platform/core/ports/AuditEmitter.port.js';
 import { withRunContext } from '../../../../run-context.js';
 import type { StoredRecord } from '../../run-record/domain/records.js';
 import type { Analysis } from '../domain/analysis.js';
@@ -64,11 +62,7 @@ export interface ModelAnalystDeps {
   featureRuns: () => FeatureHeadlessRuns;
   // The agent assigned to `run_analysis` for a repository (the global default without one).
   agentFor: (repositoryId: string | null) => Promise<string | null>;
-  engine: () => {
-    persister: IArtifactPersister;
-    comments: IStepCommentService;
-    audit: IAuditEmitter;
-  };
+  engine: () => EnginePorts;
   // Rogo's own source, for a kind that reads it (`code.rogo`): the running build's (the answer
   // says so).
   rogoSource: string | null;

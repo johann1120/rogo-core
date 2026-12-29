@@ -12,6 +12,7 @@ import { actInputSchema, type CrNextActionToolInput } from '@rogo/api-schemas';
 import type { ApprovalSubject } from '../../../platform/core/agent-approvals/ApprovalRequests.port.js';
 import type { ActionAuditContext } from '../../../shared/core/domain/action-audit.js';
 import { actorId, type ToolCaller } from '../../../shared/core/domain/actor.js';
+import { inConversation } from '../../../shared/core/domain/tool-caller.js';
 import type { NextActionCaller, SubjectOwner } from '../../../shared/core/next-actions/ports.js';
 import { getNextActions } from '../../../shared/core/next-actions/service.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
@@ -66,9 +67,7 @@ const act = actTool({
       policyFacts: {
         cr: null,
         act: { subjectType: args.subject.type, kind: args.kind },
-        ...(caller.kind === 'person_via_model' &&
-          caller.way === 'conversation' &&
-          caller.access !== undefined && { access: caller.access }),
+        ...(inConversation(caller) && caller.access !== undefined && { access: caller.access }),
       },
     };
   },

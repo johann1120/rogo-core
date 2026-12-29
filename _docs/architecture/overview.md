@@ -69,7 +69,7 @@ set and grants are stored ([../environments.md](../environments.md)); its rules 
 `arch.product`, "The site API".
 
 Production adds two containers in `docker-compose.prod.yml`: `proxy` (Caddy, the one origin in
-front of `api` and `web`) and `backup` (a daily `pg_dump -Fc`, the last 14 kept). Each box also
+front of `api` and `web`) and `backup` (a daily `pg_dump -Fc`, the last 3 kept on the box, older ones on the storage root). Each box also
 runs one `rogo-box` project (`docker-compose.box.yml`) whose only service is the `janitor`. A
 change request's browser verification runs on a short-lived stack built from
 `docker-compose.verification.yml` on top of the e2e file.

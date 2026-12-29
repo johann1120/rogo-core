@@ -6,6 +6,7 @@ import {
   correctedByReviewer,
   flowContextOf,
   levelWords,
+  type RecordFinder,
   recordFinder,
   reviewedIdOf,
   reviewFlowPath,
@@ -30,14 +31,21 @@ function summaryLines(record: ActivityRecordRow): readonly string[] {
   return lines.filter((line): line is string => typeof line === 'string' && line.trim() !== '');
 }
 
-export function whatItFixed(
+export function fixesOf(
   record: ActivityRecordRow | null | undefined,
-  snapshot: CrSnapshot,
+  find: RecordFinder,
 ): readonly string[] {
   if (record == null || !correctedByReviewer(record)) return [];
   if (levelWords(record.reviewTurn).compares !== 'designs') return summaryLines(record);
   const reviewedId = reviewedIdOf(record);
-  return designLines(reviewedId === null ? null : recordFinder(snapshot)(reviewedId), record);
+  return designLines(reviewedId === null ? null : find(reviewedId), record);
+}
+
+export function whatItFixed(
+  record: ActivityRecordRow | null | undefined,
+  snapshot: CrSnapshot,
+): readonly string[] {
+  return fixesOf(record, recordFinder(snapshot));
 }
 
 export function whoReviewsNext(record: ActivityRecordRow, snapshot: CrSnapshot): string {

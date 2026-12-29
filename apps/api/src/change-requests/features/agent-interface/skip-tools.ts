@@ -8,17 +8,11 @@
 
 import { skipStepInputSchema } from '@rogo/api-schemas';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
-import type { ToolCaller } from '../../../shared/core/domain/actor.js';
+import { systemNameOf } from '../../../shared/core/domain/tool-caller.js';
 import { SkipRefusedError } from '../../core/pipeline/owed-steps/owed-steps.js';
 import { skipStep } from '../skip-step.js';
 import { type ActOutcome, type ActTool, actTool } from './act-tools.js';
 import { changeRequestOf, factsOfCr, refusalOf, subjectOf } from './ticket-tools.js';
-
-// The name a person is shown it was skipped by: a System's, when the caller carries it (an act
-// alone runs as the calling System); else none, and the actor id stands.
-function nameOf(caller: ToolCaller): string | undefined {
-  return caller.kind === 'system' && caller.name !== caller.systemId ? caller.name : undefined;
-}
 
 const skipStepTool = actTool({
   name: 'skip_step',
@@ -39,7 +33,7 @@ const skipStepTool = actTool({
   },
   async act(args, { by, audit }): Promise<ActOutcome> {
     try {
-      const byName = nameOf(by);
+      const byName = systemNameOf(by);
       const result = await skipStep({
         changeRequestId: args.changeRequestId,
         planPhaseId: args.planPhaseId,

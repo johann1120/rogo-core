@@ -140,7 +140,7 @@ function updateProposalTool(
         changed,
         submitted: false,
       });
-      await store().setStatus(intakeId, 'drafting', { from: ['reading'] });
+      await store().setStatus(intakeId, 'drafting', { from: ['reading', 'submitted'] });
       await persistDraft();
       ctx.emitEvent({
         kind: 'deliverable.drafted',
@@ -314,6 +314,7 @@ function recordDecisionTool(
         })),
       );
       for (const d of decisions) state.recordedDecisionIds.add(d.id);
+      await store().setStatus(intakeId, 'drafting', { from: ['submitted'] });
       await persistDraft();
       const all = await store().decisions(intakeId);
       const total = all.length;
@@ -381,6 +382,7 @@ function recordOwnerShapeTool(
       );
       await store().upsertDecisions(intakeId, [decision]);
       state.recordedDecisionIds.add(SHAPE_DECISION_ID);
+      await store().setStatus(intakeId, 'drafting', { from: ['submitted'] });
       await persistDraft();
       const all = await store().decisions(intakeId);
       ctx.emitEvent({
@@ -461,7 +463,7 @@ function submitProposalTool(
       return {
         submitted: true,
         version,
-        note: 'The person is reviewing. Stay idle; what they write reaches you as your next message.',
+        note: 'The person is reviewing. Stay idle; what they write reaches you as your next message. A question needs only a reply: this version stays theirs to approve. Once you record a decision or post a draft, they cannot approve until you submit again.',
       };
     },
   };

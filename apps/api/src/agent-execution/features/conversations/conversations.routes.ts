@@ -52,11 +52,12 @@ import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { person } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
+import { conversationTools } from '../../core/assist/person-tools.js';
 import { accessStatus } from '../../core/conversations/access.js';
 import { decideConversationCard } from '../../core/conversations/card-decision.js';
 import { getAgentSessionLog } from '../../core/ports/AgentSessionLog.port.js';
 import { getConversationAccess } from '../../core/ports/ConversationAccess.port.js';
-import { purposeById, type ToolRef } from '../../core/ports/ConversationPurposes.port.js';
+import type { ToolRef } from '../../core/ports/ConversationPurposes.port.js';
 import {
   ConversationRefusedError,
   type ConversationView,
@@ -140,11 +141,10 @@ conversationsRouter.get('/:id/access', validate({ params: idParamsSchema }), asy
 const isToolsetId = (value: string): value is ToolsetId =>
   (TOOLSET_IDS as readonly string[]).includes(value);
 
-// The acts the conversation's purpose offers (its allow-list's act rows in the catalog): what an
+// The acts the conversation offers (the act rows among its tools): what an
 // act card can be about here.
 function actsOf(conv: ConversationView): ToolRef[] {
-  const allowList = purposeById(conv.purpose)?.toolsets?.(conv) ?? [];
-  return allowList.filter((ref) => {
+  return conversationTools(conv.askAccess).filter((ref) => {
     if (!isToolsetId(ref.toolset)) return false;
     try {
       return getToolset(ref.toolset).tools.some((t) => t.name === ref.tool && t.effect === 'act');

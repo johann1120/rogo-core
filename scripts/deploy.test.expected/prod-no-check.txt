@@ -5,6 +5,8 @@ git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod worktree prune
 git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod worktree add -q --detach $ROOT/shyfox/rogo-core/_prod/builds/<sha> <sha>
 == preflight
 git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod show <sha>:.env.prod.example
+docker image inspect -f '{{.Id}}' rogo-core-api:<sha>
+docker image inspect -f '{{.Id}}' rogo-core-web:<sha>
 -- compose pin
   COMPOSE_PROJECT_NAME=rogo-core-prod
   COMPOSE_FILE=$ROOT/shyfox/rogo-core/_prod/builds/<sha>/docker-compose.yml:$ROOT/shyfox/rogo-core/_prod/builds/<sha>/docker-compose.prod.yml
@@ -15,7 +17,7 @@ git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod show <sha>:apps/api/src/chan
 git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod diff --name-only <prev> <sha> -- ':(glob)apps/api/src/**/infrastructure/temporal/**'
 == build
 docker image inspect -f '{{.Id}}' rogo-core-api:<sha>
-docker compose build api web proxy
+docker image inspect -f '{{.Id}}' rogo-core-web:<sha>
 docker compose exec -T postgres sh -c 'pg_dump -U rogo -d rogo -Fc -f /tmp/pre-deploy-<sha>.dump'
 docker compose cp postgres:/tmp/pre-deploy-<sha>.dump $ROOT/shyfox/rogo-core/_prod/backups/pre-deploy-<sha>.dump
 docker compose exec -T postgres rm -f /tmp/pre-deploy-<sha>.dump

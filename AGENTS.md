@@ -545,6 +545,8 @@ Rules that matter even outside the skill:
   moves it and installs before every run; a hand-typed `rogo-deploy` needs that done first.
   The recipe runs the full `pnpm check` on that checkout only when the admin has no passed build
   of the SHA — that build ran the same gate. `--no-check` overrides.
+- **A deploy never builds an image.** The admin waits for the build of the SHA; without its images on
+  the box the recipe refuses, `--force` or not.
 - Every refusal prints one `rogo: REFUSED <reason>` line; the admin records the deploy `refused`
   and never retries it with `--force`.
 - A dirty tree is reported and never auto-committed. Secrets never leave the box: the recipe

@@ -12,7 +12,8 @@ import { noteToRunInputSchema } from '@rogo/api-schemas';
 
 import { ApprovalStaleError } from '../../../platform/core/agent-approvals/executors.js';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
-import { actorId, type ToolCaller } from '../../../shared/core/domain/actor.js';
+import { actorId } from '../../../shared/core/domain/actor.js';
+import { systemNameOf } from '../../../shared/core/domain/tool-caller.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import {
   getStepInService,
@@ -21,12 +22,6 @@ import {
 } from '../../core/step-in/StepInService.js';
 import type { ActOutcome, ActTool } from './act-tools.js';
 import { changeRequestOf, checked, factsOfCr, refusalOf, subjectOf } from './ticket-tools.js';
-
-// The words the run is told the note is from: a System's name when the caller carries it. An
-// approved request's System is rebuilt from its id (its name is that id), so it says none.
-function nameOf(caller: ToolCaller): string | undefined {
-  return caller.kind === 'system' && caller.name !== caller.systemId ? caller.name : undefined;
-}
 
 function noRun(changeRequestId: string): HttpError {
   return new HttpError(
@@ -87,7 +82,7 @@ const noteToRun = checked(
       if (typeof recordId !== 'string') {
         return { status: 'refused', says: noRun(args.changeRequestId).message, output: null };
       }
-      const byName = nameOf(context.by);
+      const byName = systemNameOf(context.by);
       try {
         const target = await getStepInService().noteToRun(args.changeRequestId, {
           activityRecordId: recordId,

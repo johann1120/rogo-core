@@ -13,7 +13,6 @@
 
 import type { Logger } from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CR_STEP_TOOLSETS } from '../../../src/agent-execution/core/conversations/purposes/cr-step.js';
 import { ConversationToolsetsService } from '../../../src/agent-execution/core/conversations/toolsets.js';
 import type { InteractiveTicketRow } from '../../../src/agent-execution/core/domain/interactive-ticket.js';
 import { getAgentSessionLog } from '../../../src/agent-execution/core/ports/AgentSessionLog.port.js';
@@ -437,9 +436,15 @@ describe('AgentSessionBridge — relay (Phase 3)', () => {
     runner.setScript([sessionEvent.started('sdk-1')]);
     await orchestrator.startForTicket(TICKET, undefined, OWNER);
     const opened = runner.opened[0];
-    expect(opened?.toolsets?.map((server) => server.serverName)).toEqual(['rogo-cr', 'rogo-ops']);
+    expect(opened?.toolsets?.map((server) => server.serverName)).toEqual(
+      expect.arrayContaining(['rogo-cr', 'rogo-ops']),
+    );
     expect(opened?.allowedTools).toEqual(
-      expect.arrayContaining(CR_STEP_TOOLSETS.map((ref) => `mcp__${ref.toolset}__${ref.tool}`)),
+      expect.arrayContaining([
+        'mcp__rogo-cr__explain_cr',
+        'mcp__rogo-work__explain_work_item',
+        'mcp__rogo-ops__system_status',
+      ]),
     );
     expect(opened?.systemPromptAppend).toContain('Rogo tools you may call');
   });

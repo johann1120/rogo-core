@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { PrismaClient } from '@prisma/client';
 import { ATTACHMENT_MAX_PER_OWNER, productIdeaSchema } from '@rogo/api-schemas';
@@ -45,6 +46,7 @@ import { InMemoryConversationCallers } from '../agent-execution/core/conversatio
 import { catalogReadsFor } from '../agent-execution/core/conversations/catalog-reads.js';
 import { crStepPurpose } from '../agent-execution/core/conversations/purposes/cr-step.js';
 import { plainPurpose } from '../agent-execution/core/conversations/purposes/plain.js';
+import { CatalogRogoTools } from '../agent-execution/core/conversations/run-tools-guard.js';
 import { conversationSubjectResolvers } from '../agent-execution/core/conversations/subject-customers.js';
 import { ConversationToolsetsService } from '../agent-execution/core/conversations/toolsets.js';
 import {
@@ -131,6 +133,7 @@ import {
   getInteractiveTicketService,
   registerInteractiveTicketService,
 } from '../agent-execution/core/ports/InteractiveTicketService.port.js';
+import { registerRogoTools } from '../agent-execution/core/ports/RogoTools.port.js';
 import { registerSessionAnchors } from '../agent-execution/core/ports/SessionAnchors.port.js';
 import { registerSessionEventRelay } from '../agent-execution/core/ports/SessionEventRelay.port.js';
 import {
@@ -215,6 +218,7 @@ import { PrismaSessionLeaseStore } from '../agent-execution/infrastructure/data/
 import { PrismaSessionTracker } from '../agent-execution/infrastructure/data/prisma/PrismaSessionTracker.js';
 import { PrismaSiteMessageLedger } from '../agent-execution/infrastructure/data/prisma/PrismaSiteMessageLedger.js';
 import { LibraryDocumentRenderer } from '../agent-execution/infrastructure/documents/LibraryDocumentRenderer.js';
+import { RedisRogoToolsClient } from '../agent-execution/infrastructure/events/RedisRogoTools.js';
 import { registerActivityContracts } from '../change-requests/core/activities/index.js';
 import { registerCrAttemptReader } from '../change-requests/core/agent-interface/CrAttemptReader.port.js';
 import { registerCrLogSource } from '../change-requests/core/agent-interface/CrLogSource.port.js';
@@ -309,6 +313,7 @@ import {
   siblingsOwnerReason,
   worktreesRoot,
 } from '../change-requests/core/domain/worktree-layout.js';
+import { featureRunPorts } from '../change-requests/core/engine-ports.js';
 import { gateActivityTypes } from '../change-requests/core/gate-history/index.js';
 import { CrStorePersonAsks } from '../change-requests/core/human-loop/asks/cr-store-asks.js';
 import { CrStoreClaimDisputes } from '../change-requests/core/human-loop/asks/cr-store-claim-disputes.js';
@@ -351,10 +356,7 @@ import {
   registerActivityRecordRepository,
 } from '../change-requests/core/ports/ActivityRecordRepository.port.js';
 import { registerAnswerReads } from '../change-requests/core/ports/AnswerReads.port.js';
-import {
-  getArtifactPersister,
-  registerArtifactPersister,
-} from '../change-requests/core/ports/ArtifactPersister.port.js';
+import { registerArtifactPersister } from '../change-requests/core/ports/ArtifactPersister.port.js';
 import { registerAskJudge } from '../change-requests/core/ports/AskJudge.port.js';
 import {
   registerAskHotfix,
@@ -494,10 +496,7 @@ import {
   getSiblingCheckouts,
   registerSiblingCheckouts,
 } from '../change-requests/core/ports/SiblingCheckouts.port.js';
-import {
-  getStepCommentService,
-  registerStepCommentService,
-} from '../change-requests/core/ports/StepCommentService.port.js';
+import { registerStepCommentService } from '../change-requests/core/ports/StepCommentService.port.js';
 import { getStepIns, registerStepIns } from '../change-requests/core/ports/StepIns.port.js';
 import {
   findTranscriptCopy,
@@ -522,7 +521,7 @@ import {
   CrStoreRecordPlacement,
   CrStoreRunHistory,
 } from '../change-requests/core/run-history/cr-store-runs.js';
-import { registerCrRunTools, runToolsPorts } from '../change-requests/core/run-tools/registry.js';
+import { registerCrRunTools } from '../change-requests/core/run-tools/registry.js';
 import { IntakeExperiments } from '../change-requests/core/scope/feature-experiments.js';
 import {
   intakePinsReader,
@@ -1048,6 +1047,11 @@ import {
 import { DispatchHeartbeatReadinessCheck } from '../platform/core/health/DispatchHeartbeatReadinessCheck.js';
 import { DispatchHeldReadinessCheck } from '../platform/core/health/DispatchHeldReadinessCheck.js';
 import { DispatchProgressReadinessCheck } from '../platform/core/health/DispatchProgressReadinessCheck.js';
+import {
+  DISK_FULL_GB,
+  DISK_LOW_GB,
+  FreeDiskReadinessCheck,
+} from '../platform/core/health/FreeDiskReadinessCheck.js';
 import { ModelUsesReadinessCheck } from '../platform/core/health/ModelUsesReadinessCheck.js';
 import { PingReadinessCheck } from '../platform/core/health/PingReadinessCheck.js';
 import { ProvidersReadinessCheck } from '../platform/core/health/ProvidersReadinessCheck.js';
@@ -1058,11 +1062,7 @@ import { systemStatus } from '../platform/core/health/report.js';
 import { SettingsReadinessCheck } from '../platform/core/health/SettingsReadinessCheck.js';
 import { SubscriptionsReadinessCheck } from '../platform/core/health/SubscriptionsReadinessCheck.js';
 import { WorkflowTaskSweepReadinessCheck } from '../platform/core/health/WorkflowTaskSweepReadinessCheck.js';
-import {
-  emitAudit,
-  getAuditEmitter,
-  registerAuditEmitter,
-} from '../platform/core/ports/AuditEmitter.port.js';
+import { emitAudit, registerAuditEmitter } from '../platform/core/ports/AuditEmitter.port.js';
 import { registerEmbeddingProvider } from '../platform/core/ports/EmbeddingProvider.port.js';
 import { registerFlightRecorder } from '../platform/core/ports/FlightRecorder.port.js';
 import {
@@ -1113,6 +1113,7 @@ import { PrismaSignalOutbox } from '../platform/infrastructure/data/prisma/Prism
 import { PrismaSiteSettingsStore } from '../platform/infrastructure/data/prisma/PrismaSiteSettingsStore.js';
 import { LexicalSimilarityIndex } from '../platform/infrastructure/data/similarity/LexicalSimilarityIndex.js';
 import { VoyageEmbeddingProvider } from '../platform/infrastructure/data/similarity/VoyageEmbeddingProvider.js';
+import { freeDiskSpace } from '../platform/infrastructure/disk/free-space.js';
 import {
   createPortFaultWrapper,
   parseFaultPolicy,
@@ -1534,6 +1535,10 @@ import {
   registerWorkItemCreator,
 } from '../work-tracking/core/ports/WorkItemCreator.port.js';
 import {
+  getWorkItemEdits,
+  registerWorkItemEdits,
+} from '../work-tracking/core/ports/WorkItemEdits.port.js';
+import {
   getWorkItemOrders,
   registerWorkItemOrders,
 } from '../work-tracking/core/ports/WorkItemOrders.port.js';
@@ -1597,6 +1602,7 @@ import { signalWorkItem as signalRequest } from '../work-tracking/core/work-item
 import { workItemSubjectResolvers } from '../work-tracking/core/work-items/subject-customers.js';
 import { WorkItemChangeRequestsService } from '../work-tracking/core/work-items/work-item-change-requests.js';
 import { WorkItemCreatorService } from '../work-tracking/core/work-items/work-item-creator.js';
+import { WorkItemEditsService } from '../work-tracking/core/work-items/work-item-edits.js';
 import { WorkItemReaderService } from '../work-tracking/core/work-items/work-item-reader.js';
 import { WorkItemWaitsService } from '../work-tracking/core/work-items/work-item-waits.js';
 import { WorkItemsInFlightService } from '../work-tracking/core/work-items/work-items-in-flight.js';
@@ -2656,12 +2662,7 @@ export async function wireSharedPorts(
           });
           return resolved?.assignment.agentId ?? null;
         },
-        engine: () => ({
-          persister: getArtifactPersister(),
-          comments: getStepCommentService(),
-          audit: getAuditEmitter(),
-          ...runToolsPorts(),
-        }),
+        engine: () => featureRunPorts('none'),
       }),
     }),
   );
@@ -3359,6 +3360,19 @@ export async function wireSharedPorts(
       readEnv: (repo) => repoEnvKeys.readEnv(repo),
     }),
   );
+  const readDisks = () => freeDiskSpace([tmpdir(), env.DATA_DIR]);
+  registerReadinessCheck(
+    new FreeDiskReadinessCheck(
+      { id: 'disk.full', title: 'Room to take new work', blocking: true, minFreeGb: DISK_FULL_GB },
+      readDisks,
+    ),
+  );
+  registerReadinessCheck(
+    new FreeDiskReadinessCheck(
+      { id: 'disk.low', title: 'Disk space', blocking: false, minFreeGb: DISK_LOW_GB },
+      readDisks,
+    ),
+  );
   // The infrastructure probes, non-blocking: they report `degraded`, never
   // refuse work. Bound to the port getters here, so the check itself holds no
   // adapter.
@@ -3976,6 +3990,7 @@ export function wireApiPorts({
   // (_plans/plans-in-rogo-work-units.md, 4.1 and 5.3).
   registerRepositoryFunctionalAreas(new RepositoryFunctionalAreasService(getFunctionalAreaStore));
   registerWorkItemOrders(new WorkItemOrdersService());
+  registerWorkItemEdits(new WorkItemEditsService());
   // What the Dashboard reads of the work items (stage 3, 6b): the work items
   // it groups by, each change request's link and whether its turn has come,
   // and the areas open work targets.
@@ -4918,6 +4933,7 @@ function wireAgentApprovals(prisma: PrismaClient, boot: BootValues): AgentApprov
   registerBotCardExecutors();
   // The toolset catalog (_plans/mvp-rework/11-rogo-toolsets.md, R3): the four agent-interface
   // toolsets' rows, which their HTTP MCPs serve and a conversation mounts (R5).
+  registerRogoTools(new CatalogRogoTools());
   registerCrToolset();
   registerWorkToolset();
   registerOperatorTools(OPERATOR_TOOLS);
@@ -5002,12 +5018,7 @@ function wireBaseConflictProposals(boot: BootValues): BaseConflictProposing {
       });
       return resolved?.assignment.agentId ?? null;
     },
-    engine: () => ({
-      persister: getArtifactPersister(),
-      comments: getStepCommentService(),
-      audit: getAuditEmitter(),
-      ...runToolsPorts(),
-    }),
+    engine: () => featureRunPorts('full'),
     newCopyId: () => randomUUID(),
     logger: log,
   });
@@ -5437,12 +5448,7 @@ function wireModelAnalyst(
         });
         return resolved?.assignment.agentId ?? null;
       },
-      engine: () => ({
-        persister: getArtifactPersister(),
-        comments: getStepCommentService(),
-        audit: getAuditEmitter(),
-        ...runToolsPorts(),
-      }),
+      engine: () => featureRunPorts('read'),
       rogoSource: rogoSourceRoot(),
       readBudget: boot.get(RUN_ANALYSIS_READ_BUDGET),
       logger: getLogger(),
@@ -5558,7 +5564,11 @@ function wireRunRecording(
 // The activities' ports, read back from what wireSharedPorts() registered.
 // This is the composition root, the one place that may read the registry on
 // the worker's behalf.
-export function wireWorkerPorts({ prisma }: Pick<SharedHandles, 'prisma'>): WorkerPorts {
+export function wireWorkerPorts({
+  prisma,
+  redisClient,
+}: Pick<SharedHandles, 'prisma' | 'redisClient'>): WorkerPorts {
+  registerRogoTools(new RedisRogoToolsClient(redisClient));
   // audit-pipeline Phase 2 — the worker's audit channel (the activity
   // interceptor and the engine reach it through the port getter).
   registerAuditEmitter(
@@ -6172,6 +6182,7 @@ function wireProduct(
   );
 
   const productWork = new ProductWorkService({
+    edits: getWorkItemEdits,
     cancellation: new RequestCancellationService({
       ended: (ids, viewer: Viewer) =>
         getChangeRequestGateway()
@@ -6220,6 +6231,7 @@ function wireProduct(
   });
   registerPlanFilingService(
     new PlanFilingService({
+      edits: getWorkItemEdits,
       context: planContext,
       checks: planChecks,
       filings: planFilings,

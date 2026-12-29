@@ -161,7 +161,7 @@ function personOfRecord(record: ReadonlyMap<string, unknown>): string | null {
 }
 
 // The words `actorName` puts after a via actor's sub (`@rogo/api-schemas`' `viaActorWords`).
-const VIA_WORDS = / via (chat|Claude Code|Codex)$/;
+const VIA_WORDS = / (?:via (?:chat|Claude Code|Codex)|for a Rogo step)$/;
 
 function isPersonKey(key: string, parent: string | null): boolean {
   if (PERSON_KEYS.has(key)) return true;

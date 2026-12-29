@@ -40,12 +40,11 @@ import type {
   ToolMeta,
   Toolset,
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
-import { registerActToolExecutors as registerPersonCardExecutors } from '../../../platform/features/agent-interface/act-tool.js';
+import { registerActToolExecutors } from '../../../platform/features/agent-interface/act-tool.js';
 import { catalogTool, rowOf } from '../../../platform/features/mcp/catalog-tool.js';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
 import { ACT_ALONE_TOOLS, UNBLOCK_TOOLS } from './act-alone-tools.js';
-import { registerActToolExecutors } from './act-tools.js';
 import { APPROVAL_TOOLS, WITHDRAW_CARD } from './approval-tools.js';
 import { ASK_WORKSPACE_ACT_TOOLS, ASK_WORKSPACE_READ_TOOLS } from './assist-workspace-tools.js';
 import { ANSWER_TOOLS, CR_CHECKS_TOOLS } from './chat-read-tools.js';
@@ -399,6 +398,6 @@ export function registerActExecutors(): void {
   registerActToolExecutors([
     ...Object.values(ACT_TOOLS),
     ...Object.values(READ_OR_ACT_TOOLS).map((tool) => tool.act),
+    WITHDRAW_CARD,
   ]);
-  registerPersonCardExecutors([WITHDRAW_CARD]);
 }

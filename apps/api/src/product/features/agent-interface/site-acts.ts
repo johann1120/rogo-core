@@ -6,6 +6,7 @@ import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
 import type { Permission } from '../../../shared/core/domain/permission.js';
 import { parseSiteSubject } from '../../../shared/core/domain/site-subject.js';
+import { inConversation as calledInConversation } from '../../../shared/core/domain/tool-caller.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import {
   getAttachments,
@@ -44,7 +45,7 @@ async function siteWriterOf(
 }
 
 async function conversationFile(caller: ToolCaller, customerId: string, fileId: string) {
-  if (caller.kind !== 'person_via_model' || caller.way !== 'conversation') throw unavailable();
+  if (!calledInConversation(caller)) throw unavailable();
   const attachments = getAttachments();
   const [file, owners] = await Promise.all([attachments.get(fileId), attachments.ownersOf(fileId)]);
   if (file?.customerId !== customerId || !inConversation(owners, caller.conversationId, fileId))

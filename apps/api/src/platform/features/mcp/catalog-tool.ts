@@ -10,6 +10,7 @@ import type { ZodObject } from 'zod';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { SystemActor, ToolCaller } from '../../../shared/core/domain/actor.js';
 import { hasFullAskAccess } from '../../../shared/core/domain/ask-access.js';
+import { inEditor } from '../../../shared/core/domain/tool-caller.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import type { CatalogAct, CatalogTool, ToolMeta } from '../../core/agent-toolsets/Toolsets.port.js';
 import type { StatelessTool } from './stateless-server.js';
@@ -33,9 +34,8 @@ export function servesPeople(meta: ToolMeta, caller: ToolCaller): boolean {
   if (hasFullAskAccess(caller)) return true;
   return (
     meta.callers === 'any' &&
-    (!meta.editorOnly || (caller.kind === 'person_via_model' && caller.way === 'editor')) &&
-    (meta.effect === 'read' ||
-      (!meta.card && caller.kind === 'person_via_model' && caller.way === 'editor'))
+    (!meta.editorOnly || inEditor(caller)) &&
+    (meta.effect === 'read' || (!meta.card && inEditor(caller)))
   );
 }
 

@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process';
 import { getLogger } from '../../../logger.js';
 import { observeProcessStart } from '../../../platform/core/ports/RuntimeOperations.port.js';
+import { openRunTemp } from '../../../shared/infrastructure/process/run-temp.js';
 
 export interface VerificationProcessOptions {
   cwd: string;
@@ -27,10 +28,11 @@ export function verificationProcess(
 ): Promise<VerificationProcessResult> {
   options.signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
+    const temp = openRunTemp(options.env['TMPDIR']);
     const child = observeProcessStart('verification', () =>
       spawn(file, args, {
         cwd: options.cwd,
-        env: options.env,
+        env: { ...options.env, TMPDIR: temp.dir },
         detached: process.platform !== 'win32',
         stdio: ['ignore', 'pipe', 'pipe'],
       }),
@@ -99,6 +101,7 @@ export function verificationProcess(
       options.signal?.removeEventListener('abort', aborted);
       // A successful parent must not leave a detached child behind.
       kill('SIGKILL');
+      void temp.release();
     };
     const rejectCancellation = (): void => {
       const reason: unknown = options.signal?.reason;

@@ -146,7 +146,11 @@ import { gitFallback } from '../../../src/shared/infrastructure/git/git-failure.
 import { AttachmentsService } from '../../../src/work-tracking/core/attachments/attachments.js';
 import { TargetChatRefusedError } from '../../../src/work-tracking/core/target-chat/errors.js';
 import { buildProposeTool } from '../../../src/work-tracking/core/target-chat/proposals.js';
-import { problemsError } from '../../../src/work-tracking/features/work-items/http-errors.js';
+import { WorkItemProblemsError } from '../../../src/work-tracking/core/work-items/errors.js';
+import {
+  httpErrorOf,
+  problemsError,
+} from '../../../src/work-tracking/features/work-items/http-errors.js';
 import { LEDGERLY, LEDGERLY_ADMIN, workItemOf } from '../../_helpers/cr-intake.js';
 import { extractFunction } from '../../_helpers/extract-function.js';
 import { ensureCrRow, TestCrEvidence } from '../../_helpers/store-facts.js';
@@ -2185,7 +2189,7 @@ import {
                 create: () => Promise.reject(new Error('not reached')),
               }),
               SystemCreateRefusedError: class SystemCreateRefusedError extends Error {},
-              person: (sub: string) => ({ kind: 'person', sub }),
+              recordedAs: (caller: unknown) => caller,
               schemaIssueList,
             },
           );
@@ -2201,6 +2205,15 @@ import {
       id: id('work-tracking/features/agent-interface/act-tools.ts', 'editedInput'),
       run: () =>
         overIssues((issues) => {
+          const inputWithChanges = apiFn(
+            'work-tracking/core/work-items/work-item-edits.ts',
+            'inputWithChanges',
+            {
+              workItemInputSchema: issuesSchema(issues),
+              WorkItemProblemsError,
+              schemaIssueList,
+            },
+          );
           const editedInput = apiFn(
             'work-tracking/features/agent-interface/act-tools.ts',
             'editedInput',
@@ -2208,24 +2221,27 @@ import {
               editableOf: () => new Set(['title']),
               namedFields: () => ['title'],
               kindRules: () => ({ noun: 'A request' }),
-              workItemInputSchema: issuesSchema(issues),
+              inputWithChanges,
               problemsError,
               validateWorkItem: () => [],
-              schemaIssueList,
             },
           );
-          return thrown(() =>
-            editedInput(
-              {
-                id: 'wi-1',
-                kind: 'request',
-                status: 'todo',
-                cancelReason: null,
-                duplicateOfId: null,
-              },
-              { title: NON_ASCII },
-            ),
-          );
+          return thrown(() => {
+            try {
+              return editedInput(
+                {
+                  id: 'wi-1',
+                  kind: 'request',
+                  status: 'todo',
+                  cancelReason: null,
+                  duplicateOfId: null,
+                },
+                { title: NON_ASCII },
+              );
+            } catch (error) {
+              throw httpErrorOf(error);
+            }
+          });
         }),
     },
   ];

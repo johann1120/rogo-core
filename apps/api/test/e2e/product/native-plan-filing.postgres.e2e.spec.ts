@@ -1,4 +1,5 @@
 // Disposable-database acceptance proof; not part of the fixed smoke set.
+
 import { randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
@@ -30,6 +31,7 @@ import { PrismaProductReceipts } from '../../../src/product/infrastructure/data/
 import { getAttachments } from '../../../src/work-tracking/core/ports/Attachments.port.js';
 import { getRepositoryFunctionalAreas } from '../../../src/work-tracking/core/ports/RepositoryFunctionalAreas.port.js';
 import { getWorkItemCreator } from '../../../src/work-tracking/core/ports/WorkItemCreator.port.js';
+import { getWorkItemEdits } from '../../../src/work-tracking/core/ports/WorkItemEdits.port.js';
 import { getWorkItemOrders } from '../../../src/work-tracking/core/ports/WorkItemOrders.port.js';
 import { getWorkItemReader } from '../../../src/work-tracking/core/ports/WorkItemReader.port.js';
 import { RequestCancellationService } from '../../../src/work-tracking/core/work-items/request-cancellation.js';
@@ -134,6 +136,7 @@ it('checks and files multi-area work on PostgreSQL, recovering a lost reply with
       workItems: reader,
     });
     const work = new ProductWorkService({
+      edits: getWorkItemEdits,
       cancellation: new RequestCancellationService(),
       orders: getWorkItemOrders,
       org,
@@ -169,6 +172,7 @@ it('checks and files multi-area work on PostgreSQL, recovering a lost reply with
       },
     });
     const service = new PlanFilingService({
+      edits: getWorkItemEdits,
       context,
       checks,
       filings,

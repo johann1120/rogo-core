@@ -167,6 +167,7 @@ import {
   runUpstreamOf,
   toldUpstream,
 } from '../review-protocol/upstream-reads.js';
+import type { RogoToolsEnginePort } from '../run-tools/registry.js';
 import type { CrRunFacts } from '../run-tools/run-facts.js';
 import type { RunReads, RunReadsFactory } from '../scope/run-reads-port.js';
 import { workingReadsOf } from '../scope/working-reads.js';
@@ -239,7 +240,7 @@ import {
 } from './recorded-completion.js';
 import { reviewRevisionOf, reviewRevisionRecord } from './review-revision.js';
 import type { ReviseMerge } from './revise-merge.js';
-import { withRunTools } from './run-tools.js';
+import { rogoToolsOf, withRunTools } from './run-tools.js';
 import { withSettledUpstreamOfRun } from './settled-upstream-run.js';
 import {
   completionCheckIdsOf,
@@ -510,6 +511,7 @@ async function withStepTools<TPayload, TGateCtx>(
     areaFiles: async (query) =>
       areaFilesOf(await repository.index(), await crAreas(), await listWorking(), query),
     ...crRunFactsOf(context),
+    ...rogoToolsOf(ports.rogoTools, crRunFactsOf(context).owner),
     // Its reads of its own work (model-step-tools Phase 4).
     ...(reads !== undefined && {
       git: reads.git,
@@ -854,6 +856,7 @@ export interface EnginePorts {
   // The run tool table (model-step-tools 1.1): the tools a contract names in `stepTools`, bound per
   // run. Absent (a unit test's process): a contract that names one is refused before its run.
   runTools?: IRunTools<CrRunFacts>;
+  rogoTools?: RogoToolsEnginePort;
   // The work's tree (model-step-tools 3.4), what a readiness answer is bound to. Absent: a
   // readiness answer is bound to the accepted payload alone.
   workTree?: WorkTreeReader;
@@ -1430,6 +1433,7 @@ export function createEngine(ports: EnginePorts): ActivityEngine {
     const withTools = withOwnerDialogue(
       withRunTools(composed, contract, ports.runTools, {
         owner: context.owner,
+        ...rogoToolsOf(ports.rogoTools, context.owner),
         activityType: context.activityType,
         workspace: context.workspace,
         responseLimit: context.toolResponseLimit ?? responseLimitOf(null),

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { type CrHotfixInput, type CrRunCheckInput, crHotfixInputSchema } from '@rogo/api-schemas';
 import { getRepositoryService } from '../../../organization/core/ports/RepositoryService.port.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
+import { inConversation } from '../../../shared/core/domain/tool-caller.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import {
   type AskHotfixRequest,
@@ -21,7 +22,7 @@ async function subject(changeRequestId: string) {
 }
 
 async function hotfixRequest(caller: ToolCaller, args: CrHotfixInput): Promise<AskHotfixRequest> {
-  if (caller.kind !== 'person_via_model' || caller.way !== 'conversation')
+  if (!inConversation(caller))
     throw new HttpError(403, 'CONVERSATION_ONLY', 'Open an Ask to work on its own hotfix branch.');
   const { cr, repo } = await subject(args.changeRequestId);
   return {
@@ -39,10 +40,7 @@ export async function crRunCheck(caller: ToolCaller, args: CrRunCheckInput) {
     ...args,
     repositoryId: cr.repositoryId,
     jobId: randomUUID(),
-    conversationId:
-      caller.kind === 'person_via_model' && caller.way === 'conversation'
-        ? caller.conversationId
-        : randomUUID(),
+    conversationId: inConversation(caller) ? caller.conversationId : randomUUID(),
   });
 }
 

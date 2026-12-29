@@ -1,13 +1,13 @@
 // The Rogo toolsets a conversation's session mounts (_plans/mvp-rework/11-rogo-toolsets.md, R5,
 // "Mounting into a conversation"): at every open — first or resume — a purpose's open path asks
-// here for the servers to hand the session. What is mounted is the purpose's allow-list
-// (`ConversationPurpose.toolsets`) ∩ what `ConversationAccess` offers the person whose action opened
+// here for the servers to hand the session. What is mounted is the catalog's person tools
+// (`personTools`) ∩ what `ConversationAccess` offers the person whose action opened
 // it (12: their grants ∩ the conversation's scope; never a System's tool), each tool wrapped by 12's
 // guard (the caller read again on every call, the customer filled in, subjects held to it, the
 // answer redacted). Implemented in core (`core/conversations/toolsets.ts`), registered from the
 // composition root; a purpose's open path reaches it through this port.
 //
-// Hosted sessions only: a headless run's `RunParams` has no toolsets, by type.
+// Hosted sessions only: a headless run reaches the same tools through `RogoTools.port.ts`.
 
 import { getLogger } from '../../../logger.js';
 import { type ConversationView, findConversations } from './Conversations.port.js';

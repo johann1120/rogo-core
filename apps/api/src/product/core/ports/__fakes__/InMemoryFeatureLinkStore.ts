@@ -41,8 +41,8 @@ export class InMemoryFeatureLinkStore implements IFeatureLinkStore {
       validateAreaLinkWrite(input, prior, [...this.memory.state.areas.values()]);
       const row: ProductWorkLink = {
         requestId: prior?.requestId ?? input.request?.id ?? input.workItemId,
-        requestTitle: prior?.requestTitle ?? input.request?.title ?? null,
-        requestText: prior?.requestText ?? input.request?.text ?? null,
+        requestTitle: input.request?.title ?? prior?.requestTitle ?? null,
+        requestText: input.request?.text ?? prior?.requestText ?? null,
         workItemId: input.workItemId,
         customerId: input.customerId,
         productId: input.productId,

@@ -162,7 +162,7 @@ rogo-admin.
 | `.env` | the environment's configuration and secrets, mode 600. The one file the deployer hands the recipe (as a path, `SECRETS_FILE`) and Docker reads (`COMPOSE_ENV_FILES` / `--env-file`). | you write; the deployer reads `PUBLIC_HOST` and the `DEPLOY_DUMP_*` keys by name; the recipe and the app read the rest |
 | `admin/` | Rogo's own product only: where the admin's agent writes this instance's deployment snapshot, `deployment.json` (`_plans/deploy-instances.md` 3.2), replaced atomically. Bound **read-only** into the api at `/run/rogo/admin`, as a directory because an atomic `mv` replaces the file a single-file bind would pin. Rogo's recipe creates it before any compose call, so Docker never makes it root-owned. Local's is `_local/admin/`, named by `ROGO_ADMIN_DIR` in local's `.env`; without that key local mounts an empty volume. | the admin's agent writes; the api reads |
 | `data/` | `DATA_DIR` — the app's filesystem state between restarts. For Rogo: prompts, fixtures, `cr-test/seeds`, `preview/`, `harness/<id>/`, `worktrees/` (read-only checkouts of the governed repos for intake, run analysis and chats). Legacy attachment bytes remain here only until the leased migration moves them. Mutable document, evidence and attachment content is in Postgres shared blobs and database backups. The one folder under `_<env>/` a **Rogo** container mounts. | the app |
-| `backups/` | the dump the deployer takes before a deploy, when `.env` names a `DEPLOY_DUMP_SERVICE`; after a PASS it keeps the newest `DEPLOY_DUMP_KEEP` (default 10) | deployer |
+| `backups/` | the dump the deployer takes before a deploy, when `.env` names a `DEPLOY_DUMP_SERVICE`; after a PASS it keeps the newest `DEPLOY_DUMP_KEEP` (default 3) | deployer |
 | `builds/<sha>/` | the exact tree a deploy was built from; what `rollback` returns to | deployer |
 | `mounts.yml` | which products' `_repos` this **Rogo stack** binds (§6). Only the product that *is* Rogo has one; a governed product's `_repos` is named *in* Rogo's file, not in its own. | you write; Rogo's recipe appends it to `COMPOSE_FILE` |
 | `services/<repo>/` | a C repo's runtime (§1a): `.env`, mode 600, holds every key the service's containers read; `data/` is its state, bound by the service's own compose and by no Rogo container (R11) — apart from a Hermes home, which is a named volume and leaves only its backups in `data/hermes-backups/` (§4); `builds/`, when the service builds, is its build folder (the admin's); beside them, the operator's behaviour snapshots of the running service. `services` is reserved: no repo may be named `services`, or this folder collides with its `_local/<repo>/`. | you write; the service's compose and its `scripts/` read |
@@ -951,7 +951,7 @@ one at a time.
 ## 10. The deployer
 
 ```
-rogo-deploy <customer>/<product> [env] [--sha <sha>] [--dry-run] [--force] [--no-check] [--rebuild] [--box <name>]
+rogo-deploy <customer>/<product> [env] [--sha <sha>] [--dry-run] [--force] [--no-check] [--box <name>]
 rogo-deploy status|logs|smoke|browser-check|rollback <customer>/<product> [env]
 ```
 

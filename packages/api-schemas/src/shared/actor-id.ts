@@ -1,12 +1,14 @@
 // A person acting through a model, as a recorded actor id (rogo-mvp
 // `_plans/mvp-rework/11-rogo-toolsets.md`, "The caller: a person acting through a model"). A row
 // records who did something as a person's `sub`, `system:<id>` — or, for a person whose model
-// called a Rogo tool, one of two `via:` forms:
+// called a Rogo tool, one of three `via:` forms:
 //
 //   via:<conversationId>:<sub>        a person through a conversation's model
 //   via:editor:<client>:<sub>         a person through their own editor, for reads and acts
 //
-// `conversationId` is a uuid (36 characters), so the parse slices it by length and a `sub` may
+//   via:run:<runId>:<sub>             a person who approved what a headless step asked for
+//
+// `conversationId` and `runId` are uuids (36 characters), so the parse slices them by length and a `sub` may
 // hold `:` or `|`; the two clients hold no `:`. The api's domain (`shared/core/domain/actor.ts`)
 // builds its actor from this parse; the web reads the words. One encoding, written here once.
 
@@ -17,13 +19,16 @@ export type EditorClient = (typeof EDITOR_CLIENTS)[number];
 
 export type ViaActorRef =
   | { readonly way: 'conversation'; readonly conversationId: string; readonly sub: string }
-  | { readonly way: 'editor'; readonly client: EditorClient; readonly sub: string };
+  | { readonly way: 'editor'; readonly client: EditorClient; readonly sub: string }
+  | { readonly way: 'run'; readonly runId: string; readonly sub: string };
 
 const UUID_LENGTH = 36;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const EDITOR = 'editor:';
+const RUN = 'run:';
 
 export function viaActorId(ref: ViaActorRef): string {
+  if (ref.way === 'run') return `${VIA_ACTOR_PREFIX}${RUN}${ref.runId}:${ref.sub}`;
   return ref.way === 'conversation'
     ? `${VIA_ACTOR_PREFIX}${ref.conversationId}:${ref.sub}`
     : `${VIA_ACTOR_PREFIX}${EDITOR}${ref.client}:${ref.sub}`;
@@ -46,10 +51,20 @@ export function parseViaActorId(id: string): ViaActorRef | null {
     const sub = after.slice(colon + 1);
     return isEditorClient(client) && sub !== '' ? { way: 'editor', client, sub } : null;
   }
-  const conversationId = rest.slice(0, UUID_LENGTH);
-  const sub = rest.slice(UUID_LENGTH + 1);
-  if (!UUID.test(conversationId) || rest.charAt(UUID_LENGTH) !== ':' || sub === '') return null;
-  return { way: 'conversation', conversationId, sub };
+  if (rest.startsWith(RUN)) {
+    const run = uuidAndSub(rest.slice(RUN.length));
+    return run === null ? null : { way: 'run', runId: run.id, sub: run.sub };
+  }
+  const conversation = uuidAndSub(rest);
+  return conversation === null
+    ? null
+    : { way: 'conversation', conversationId: conversation.id, sub: conversation.sub };
+}
+
+function uuidAndSub(text: string): { id: string; sub: string } | null {
+  const id = text.slice(0, UUID_LENGTH);
+  const sub = text.slice(UUID_LENGTH + 1);
+  return UUID.test(id) && text.charAt(UUID_LENGTH) === ':' && sub !== '' ? { id, sub } : null;
 }
 
 const CLIENT_WORDS: Record<EditorClient, string> = {
@@ -59,6 +74,7 @@ const CLIENT_WORDS: Record<EditorClient, string> = {
 
 // "<person> via chat", "<person> via Claude Code": how a page names one.
 export function viaActorWords(ref: ViaActorRef): string {
+  if (ref.way === 'run') return `${ref.sub} for a Rogo step`;
   return ref.way === 'conversation'
     ? `${ref.sub} via chat`
     : `${ref.sub} via ${CLIENT_WORDS[ref.client]}`;

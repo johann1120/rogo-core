@@ -48,23 +48,20 @@ import {
 } from '../../../agent-execution/core/ports/SessionHost.port.js';
 import type { OwnerAnswerItem } from '../../../agent-execution/core/ports/session-tools.js';
 import { getWorkSignal } from '../../../dispatch/core/ports/WorkSignal.port.js';
-import { getAuditEmitter } from '../../../platform/core/ports/AuditEmitter.port.js';
 import { withRunContext } from '../../../run-context.js';
-import { runQuestionsPort } from '../../../run-insights/core/ports/RunQuestions.port.js';
 import { Viewer } from '../../../shared/core/domain/access-scope.js';
-import { type Actor, actorFromId, person } from '../../../shared/core/domain/actor.js';
+import { type Actor, actorFromId } from '../../../shared/core/domain/actor.js';
 import { AlreadyStartedError, CrNotStartableError } from '../../../shared/core/domain/errors.js';
+import { recordedAs } from '../../../shared/core/domain/tool-caller.js';
 import {
   getWorkItemChangeRequests,
   StartRefusedError,
 } from '../../../work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import type { WorkItemForIntake } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
 import { getWorkItemReader } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
-import { getArtifactPersister } from '../ports/ArtifactPersister.port.js';
+import { intakePorts } from '../engine-ports.js';
 import { getChangeRequestGateway } from '../ports/ChangeRequestGateway.port.js';
 import { getFeatureExperiments } from '../ports/FeatureExperiments.port.js';
-import { getStepCommentService } from '../ports/StepCommentService.port.js';
-import { runToolsPorts } from '../run-tools/registry.js';
 import { type ActivityHost, createEngine } from '../structured-contract/index.js';
 import { renderBrief } from './brief.js';
 import { crIntakeContract } from './contract.js';
@@ -438,13 +435,7 @@ export class IntakeService {
       throw new IntakeRefusedError('NO_AGENT', `agent ${agent.name} cannot hold a hosted session`);
     }
     const run = await prepareIntakeRun(intake, 'hosted', agentId, today());
-    const engine = createEngine({
-      persister: getArtifactPersister(),
-      comments: getStepCommentService(),
-      audit: getAuditEmitter(),
-      ...runToolsPorts(),
-      ...runQuestionsPort(),
-    });
+    const engine = createEngine(intakePorts('hosted'));
     const prepared = await engine.prepare(
       { contract: crIntakeContract, activityRole: 'analyst' },
       HOSTED,
@@ -645,8 +636,9 @@ export class IntakeService {
   // ── The purpose's hooks (called by the base, through `purpose.ts`) ──────
 
   // A write's own records, before the echo: the comment (a message is one, anchored `message`)
-  // or the changed answer kept, and a submitted proposal sent back to drafting. Record only on a
-  // headless intake: no session ever opens for it.
+  // or the changed answer kept, and a submitted proposal sent back to drafting — but not by a message
+  // to a hosted analyst, which may need only a reply: the analyst's own revision does that. Record
+  // only on a headless intake: no session ever opens for it.
   async acceptWrite(
     id: string,
     input: { text: string; context?: IntakeContext; by: string },
@@ -678,7 +670,9 @@ export class IntakeService {
       await store.addComment(id, { anchor: 'message', text: input.text, by: input.by });
       accepted = { kind: 'message', text: input.text };
     }
-    await this.backToDrafting(intake);
+    if (intake.mode !== 'auto_session' || accepted.kind !== 'message') {
+      await this.backToDrafting(intake);
+    }
     if (intake.mode === 'auto_session') return accepted;
     this.stored.set(id, accepted);
     return 'stored';
@@ -840,8 +834,8 @@ export class IntakeService {
     await this.reopen(intake, firstMessage, true);
   }
 
-  // Anything the person writes after submit sends the analyst back to it:
-  // approve waits for the next submission.
+  // A write that asks for a revision sends the analyst back to it: approve waits for the next
+  // submission.
   private async backToDrafting(intake: Intake): Promise<void> {
     await getIntakeStore().setStatus(intake.id, 'drafting', { from: ['submitted'] });
   }
@@ -1706,8 +1700,7 @@ export function resetIntakeService(): void {
 // toolset tool offered to a person reaches an intake's start (11-rogo-toolsets: `intake_*` offered
 // nowhere), so this is the backstop, not a path.
 function startedBy(by: string | null): Actor {
-  const actor = actorFromId(by ?? `system:${CR_INTAKE_FEATURE}`);
-  return actor.kind === 'person_via_model' ? person(actor.sub) : actor;
+  return recordedAs(actorFromId(by ?? `system:${CR_INTAKE_FEATURE}`));
 }
 
 // Starts a single change request through the chain. One whose turn has not come (its work item

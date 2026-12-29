@@ -780,8 +780,6 @@ describe('a conversation about runs, as target chat finds it', () => {
           'mcp__rogo-ops__system_status',
         ]),
       );
-      // Not a run conversation's: the step-in's redo preview.
-      expect(params?.allowedTools).not.toContain('mcp__rogo-cr__redo_preview');
       expect(params?.systemPromptAppend).toContain('Rogo tools you may call');
     } finally {
       resetConversationToolsets();

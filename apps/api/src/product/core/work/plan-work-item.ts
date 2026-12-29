@@ -61,6 +61,26 @@ function withNewAreas(guidance: string, added: readonly string[]): string {
   return guidance.trim() === '' ? line : `${guidance.trimEnd()}\n\n${line}`;
 }
 
+const KEPT_FIELDS: ReadonlySet<string> = new Set([
+  'kind',
+  'clientId',
+  'customerId',
+  'status',
+  'projectIds',
+]);
+
+export function planItemChanges(
+  item: PlanWorkItem,
+  scope: PlanItemScope,
+  description?: string,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(rawPlanItemInput(item, scope, description)).filter(
+      ([field]) => !KEPT_FIELDS.has(field),
+    ),
+  );
+}
+
 export function planItemInput(
   item: PlanWorkItem,
   scope: PlanItemScope,

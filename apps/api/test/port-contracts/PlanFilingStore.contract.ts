@@ -15,7 +15,7 @@ import type {
 const FILED: PlanFiled = {
   formatVersion: 2,
   areas: [{ ref: 'A1', areaId: randomUUID(), created: true }],
-  workItems: [{ ref: 'W1', workItemId: randomUUID() }],
+  workItems: [{ ref: 'W1', workItemId: randomUUID(), created: true }],
   dependencies: [],
 };
 

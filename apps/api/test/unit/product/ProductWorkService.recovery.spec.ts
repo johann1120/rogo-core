@@ -11,6 +11,7 @@ import {
 } from '../../../src/product/core/work/ProductWorkService.js';
 import { getAttachments } from '../../../src/work-tracking/core/ports/Attachments.port.js';
 import { getWorkItemCreator } from '../../../src/work-tracking/core/ports/WorkItemCreator.port.js';
+import { getWorkItemEdits } from '../../../src/work-tracking/core/ports/WorkItemEdits.port.js';
 import { getWorkItemOrders } from '../../../src/work-tracking/core/ports/WorkItemOrders.port.js';
 import { getWorkItemReader } from '../../../src/work-tracking/core/ports/WorkItemReader.port.js';
 import { RequestCancellationService } from '../../../src/work-tracking/core/work-items/request-cancellation.js';
@@ -118,6 +119,7 @@ describe('ProductWorkService preserved recovery', () => {
     expect(a.id).toBe(b.id);
     expect(await once()).toHaveLength(1);
     const restarted = new ProductWorkService({
+      edits: getWorkItemEdits,
       cancellation: new RequestCancellationService(),
       orders: getWorkItemOrders,
       org: getOrgDirectory(),

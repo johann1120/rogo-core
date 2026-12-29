@@ -15,7 +15,6 @@ import {
   type ActToolDefinition as SharedActToolDefinition,
   type Gathered as SharedGathered,
   actTool as sharedActTool,
-  registerActToolExecutors as sharedRegisterActToolExecutors,
 } from '../../../platform/features/agent-interface/act-tool.js';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
@@ -54,14 +53,6 @@ const CR_INTERFACE: ActInterface<PolicyToolName, PolicyFacts, CrSubjectFields> =
 
 export function actTool<S extends ZodObject>(definition: ActToolDefinition<S>): ActTool {
   return sharedActTool(CR_INTERFACE, definition);
-}
-
-// Registers each act tool's approval executor on the process's registry — from the composition
-// root and the integration harness, never at import (the harness clears the registry between
-// specs). A tool whose own executor is already registered is skipped; another executor under its
-// name throws, as the registry does.
-export function registerActToolExecutors(tools: readonly ActTool[]): void {
-  sharedRegisterActToolExecutors(tools);
 }
 
 // ── a tool with a `mode` (_plans/dispatcher-keeps-work-moving.md, 4.1–4.3) ───────────────────────

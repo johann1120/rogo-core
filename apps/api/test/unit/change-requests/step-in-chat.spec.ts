@@ -46,7 +46,6 @@ import {
   registerChatHold,
   resetChatHolds,
 } from '../../../src/change-requests/core/ports/ChatHolds.port.js';
-import { STEP_IN_TOOLSETS } from '../../../src/change-requests/core/step-in/chat-common.js';
 import {
   HEADLESS_RUN_PURPOSE,
   headlessRunConversationId,
@@ -320,13 +319,18 @@ describe('the steer chat on a stopped run', () => {
     );
     await chat.open({ ...(await view()), openedBy: 'ann' }, 'What are you unsure about?');
     const opened = sessions.opened.at(-1);
-    expect(opened?.toolsets?.map((server) => server.serverName)).toEqual(['rogo-cr', 'rogo-ops']);
-    expect(opened?.allowedTools).toEqual([
-      'Read',
-      'Grep',
-      'Glob',
-      ...STEP_IN_TOOLSETS.map((ref) => `mcp__${ref.toolset}__${ref.tool}`),
-    ]);
+    expect(opened?.toolsets?.map((server) => server.serverName)).toEqual(
+      expect.arrayContaining(['rogo-cr', 'rogo-ops']),
+    );
+    expect(opened?.allowedTools).toEqual(
+      expect.arrayContaining([
+        'Read',
+        'Grep',
+        'Glob',
+        'mcp__rogo-cr__explain_cr',
+        'mcp__rogo-work__explain_work_item',
+      ]),
+    );
     expect(opened?.allowedTools).toContain('mcp__rogo-cr__redo_preview');
   });
 
@@ -413,7 +417,5 @@ describe('the steer chat on a stopped run', () => {
     expect(await access.canRead(ann, conv)).toEqual({ ok: true });
     expect(await access.canWrite(ann, conv)).toEqual({ ok: true });
     resetConversationPurposes();
-    // Intended change (11 R5.4): the chat reads its CR through `rogo-cr` and `rogo-ops`.
-    expect(purpose.toolsets?.(conv)).toEqual(STEP_IN_TOOLSETS);
   });
 });

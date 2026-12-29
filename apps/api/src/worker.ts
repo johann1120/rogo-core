@@ -38,6 +38,7 @@ import { ensureInvariantMonitorSchedule } from './platform/infrastructure/tempor
 import { stopProcessSweeps } from './run-context.js';
 import { getWorkerRestart } from './shared/core/ports/WorkerRestart.port.js';
 import { watchWorkerRestart } from './shared/infrastructure/events/RedisWorkerRestart.js';
+import { removeAbandonedRunTemps } from './shared/infrastructure/process/run-temp.js';
 import { createWorker } from './shared/infrastructure/temporal/TemporalWorkerBootstrap.js';
 import { installTemporalRuntimeLogger } from './shared/infrastructure/temporal/temporal-runtime-logger.js';
 import { shutdownTracing } from './tracing.js';
@@ -70,6 +71,7 @@ async function main(): Promise<void> {
   // after that throws. `wireSharedPorts()` opens only a client `Connection`, which does not.
   installTemporalRuntimeLogger();
 
+  await removeAbandonedRunTemps();
   const shared = await wireSharedPorts('worker');
   const activities = createActivities(wireWorkerPorts(shared));
 

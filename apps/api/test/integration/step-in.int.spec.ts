@@ -44,10 +44,7 @@ import {
   registerStepIns,
   resetStepIns,
 } from '../../src/change-requests/core/ports/StepIns.port.js';
-import {
-  type ChatSlots,
-  RUN_COPY_TOOLSETS,
-} from '../../src/change-requests/core/step-in/chat-common.js';
+import type { ChatSlots } from '../../src/change-requests/core/step-in/chat-common.js';
 import { headlessRunConversationId } from '../../src/change-requests/core/step-in/headless-run.js';
 import {
   RUN_COPY_OPENING,
@@ -903,14 +900,18 @@ describe('ask a copy, and its notes', () => {
     await anchorRun(crId);
     expect((await askCopy(crId, recordId)).status).toBe(202);
     const { params } = host.opened[0] ?? {};
-    expect(params?.toolsets?.map((server) => server.serverName)).toEqual(['rogo-cr', 'rogo-ops']);
-    expect(params?.allowedTools).toEqual([
-      'Read',
-      'Grep',
-      'Glob',
-      ...RUN_COPY_TOOLSETS.map((ref) => `mcp__${ref.toolset}__${ref.tool}`),
-    ]);
-    expect(params?.allowedTools).not.toContain('mcp__rogo-cr__redo_preview');
+    expect(params?.toolsets?.map((server) => server.serverName)).toEqual(
+      expect.arrayContaining(['rogo-cr', 'rogo-ops']),
+    );
+    expect(params?.allowedTools).toEqual(
+      expect.arrayContaining([
+        'Read',
+        'Grep',
+        'Glob',
+        'mcp__rogo-cr__explain_cr',
+        'mcp__rogo-work__explain_work_item',
+      ]),
+    );
   });
 
   it('close: the copy’s row closed, its session closed and its slot released; a second close is harmless', async () => {

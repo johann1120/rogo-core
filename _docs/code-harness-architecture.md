@@ -220,7 +220,9 @@ message the model is answering: a message carries its sender (`sendUserMessage(t
 { by })`), and the harness tells it (`params.onMessageConsumed`) when it takes the message up — ACP
 as it runs that prompt, Claude Code as the SDK pulls it from its input queue (a `now` steer
 included). The host records it (`ConversationCallers`), and the tool guard reads it on every call.
-A headless run mounts no toolsets (`RunParams` has none).
+A headless run mounts no toolsets (`RunParams` has none): it reaches the same tools through two of
+its step's own, `rogo_tools` and `rogo_call` (`_docs/features/agent-interface.md` → "Toolsets on a
+headless step").
 
 An act among them is a card a person approves (11 A2): its tool waits for the click inside the
 call. Two host bindings carry that (`SessionToolContext`): `beginWaiting({ kind: 'approval', refId })`

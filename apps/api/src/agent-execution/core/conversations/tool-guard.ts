@@ -10,14 +10,17 @@ import {
   recordDecision,
 } from '../../../organization/core/ports/Grants.port.js';
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
+import { actRoute } from '../../../platform/core/agent-approvals/act-route.js';
 import {
   approval,
   executionProject,
   fields,
 } from '../../../platform/core/agent-toolsets/command-access.js';
 import type {
+  CatalogAct,
   CatalogTool,
   ToolCall,
+  ToolRefusal,
   Toolset,
   ToolsetId,
 } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
@@ -36,10 +39,11 @@ import type {
   PersonViaConversation,
   PersonViaModelActor,
 } from '../../../shared/core/domain/actor.js';
-import { actorId } from '../../../shared/core/domain/actor.js';
+import { actorId, headlessRunActor } from '../../../shared/core/domain/actor.js';
 import type { AskAccess } from '../../../shared/core/domain/ask-access.js';
 import type { Permission, Place } from '../../../shared/core/domain/permission.js';
-import { type AskAccessPolicy, askAccessPolicy } from '../assist/access-policy.js';
+import { inConversation } from '../../../shared/core/domain/tool-caller.js';
+import { askAccessPolicy } from '../assist/access-policy.js';
 import {
   type PeopleBook,
   redactForModel,
@@ -65,6 +69,16 @@ export type GuardWay =
       readonly model: string | null;
     }
   | { readonly way: 'editor'; readonly client: EditorClient };
+
+export interface RunWay {
+  readonly way: 'run';
+  readonly runId: string;
+  readonly changeRequestId: string | null;
+  readonly customerId: string;
+  readonly readOnly: boolean;
+}
+
+export type CallWay = GuardWay | RunWay;
 
 export type GuardCode = 'FORBIDDEN' | 'NOT_FOUND' | 'VALIDATION_FAILED' | 'UNAVAILABLE';
 
@@ -92,8 +106,52 @@ const refuse = (code: GuardCode): ToolRefusedError => new ToolRefusedError(code)
 // none is implied the guard offers an optional `customerId` and pins the caller by it.
 const IMPLIED_CUSTOMER: ReadonlySet<ToolsetId> = new Set(['rogo']);
 
-const conversationCustomer = (way: GuardWay): string | null =>
-  way.way === 'conversation' ? way.customerId : null;
+interface WayRules {
+  readonly customer: string | null;
+  readonly pinsArgument: boolean;
+  readonly everyTool: boolean;
+  readonly only?: readonly ToolRef[];
+  readonly siteTools: boolean;
+  readonly editorTools: boolean;
+  readonly acts: boolean;
+}
+
+function rulesOf(way: CallWay): WayRules {
+  switch (way.way) {
+    case 'conversation': {
+      const { access, everyTool, tools } = askAccessPolicy(way.access);
+      return {
+        customer: way.customerId,
+        pinsArgument: false,
+        everyTool,
+        ...(tools !== undefined && { only: tools }),
+        siteTools: access === 'site',
+        editorTools: everyTool,
+        acts: true,
+      };
+    }
+    case 'editor': {
+      return {
+        customer: null,
+        pinsArgument: false,
+        everyTool: false,
+        siteTools: false,
+        editorTools: true,
+        acts: true,
+      };
+    }
+    case 'run': {
+      return {
+        customer: way.customerId,
+        pinsArgument: true,
+        everyTool: false,
+        siteTools: false,
+        editorTools: false,
+        acts: !way.readOnly,
+      };
+    }
+  }
+}
 
 // Every Grants read fails closed: a store that throws refuses the call, and is logged.
 async function held<T>(read: () => Promise<T>, what: Record<string, unknown>): Promise<T> {
@@ -114,7 +172,9 @@ async function viewerFor(sub: string): Promise<Viewer> {
 }
 
 async function effectiveWay(view: Viewer, way: GuardWay): Promise<GuardWay> {
-  return way.way === 'conversation' && fullAsk(way) && !(await view.can('rogo.admin', 'everything'))
+  return way.way === 'conversation' &&
+    rulesOf(way).everyTool &&
+    !(await view.can('rogo.admin', 'everything'))
     ? { ...way, access: 'confined' }
     : way;
 }
@@ -132,14 +192,13 @@ async function narrowPlaces(view: Viewer, permission: Permission): Promise<Place
 async function holdsForScope(
   view: Viewer,
   permission: Permission,
-  way: GuardWay,
+  customerId: string | null,
   access: ToolAccess,
   byPermission: Map<Permission, Place[]>,
 ): Promise<boolean> {
   if (permission.startsWith('rogo.') || access.scope.includes('rogo-x')) {
     return (await decisionFor(view, permission, 'everything')) === 200;
   }
-  const customerId = conversationCustomer(way);
   const needsCustomer =
     access.customerWide ??
     (!access.subjects?.length && !access.filtered && access.scope.includes('cust'));
@@ -154,29 +213,23 @@ async function holdsForScope(
   return scoped.some((place) => place.customerId === customerId);
 }
 
-function fullAsk(way: GuardWay): boolean {
-  return way.way === 'conversation' && askAccessPolicy(way.access).everyTool;
-}
-
-function accessForWay(
+function accessHere(
   toolset: ToolsetId,
   tool: CatalogTool,
-  way: GuardWay,
+  rules: WayRules,
 ): ToolAccess | undefined {
-  if (tool.siteOnly && (way.way !== 'conversation' || way.access !== 'site')) return undefined;
-  const access = accessOf(toolset, tool.name);
-  return fullAsk(way) && access?.scope.includes('sys') ? accessOf('rogo', tool.name) : access;
-}
-
-function offList(way: GuardWay, toolset: ToolsetId, tool: string): boolean {
-  if (way.way !== 'conversation') return false;
-  const list = askAccessPolicy(way.access).tools;
-  return list !== undefined && !list.some((ref) => ref.toolset === toolset && ref.tool === tool);
-}
-
-function fitsScope(access: ToolAccess, way: GuardWay): boolean {
-  // Facts across customers only where no customer is pinned.
-  return fullAsk(way) || !access.scope.includes('rogo-x') || conversationCustomer(way) === null;
+  if (tool.siteOnly && !rules.siteTools) return undefined;
+  if (!rules.everyTool && tool.callers !== 'any') return undefined;
+  if (rules.only?.some((ref) => ref.toolset === toolset && ref.tool === tool.name) === false)
+    return undefined;
+  if (!rules.editorTools && (tool.editorOnly === true || (tool.effect === 'act' && !tool.card)))
+    return undefined;
+  if (!rules.acts && tool.effect === 'act') return undefined;
+  const own = accessOf(toolset, tool.name);
+  const access = rules.everyTool && own?.scope.includes('sys') ? accessOf('rogo', tool.name) : own;
+  if (access === undefined || !offerable(access)) return undefined;
+  const acrossCustomers = access.scope.includes('rogo-x');
+  return acrossCustomers && !rules.everyTool && rules.customer !== null ? undefined : access;
 }
 
 export interface ToolCandidate {
@@ -184,16 +237,8 @@ export interface ToolCandidate {
   readonly tool: CatalogTool;
 }
 
-// The tools a model is offered for this person, of the candidates (the purpose's allow-list, or 14's
+// The tools a model is offered for this person, of the candidates (`personTools`, or 14's
 // editor list). Computed at every session open, and per POST in the editor.
-function notForConversation(way: GuardWay, tool: CatalogTool): boolean {
-  return (
-    way.way === 'conversation' &&
-    !fullAsk(way) &&
-    (tool.editorOnly === true || (tool.effect === 'act' && !tool.card))
-  );
-}
-
 export async function offeredTools(
   sub: string | null,
   way: GuardWay,
@@ -201,19 +246,33 @@ export async function offeredTools(
 ): Promise<ToolRef[]> {
   if (sub === null) return [];
   const view = await viewerFor(sub);
-  way = await effectiveWay(view, way);
+  return offeredFor(view, await effectiveWay(view, way), candidates);
+}
+
+export function offeredToRun(
+  way: RunWay,
+  candidates: readonly ToolCandidate[],
+): Promise<ToolRef[]> {
+  return offeredFor(Viewer.system(way.customerId), way, candidates);
+}
+
+async function offeredFor(
+  view: Viewer,
+  way: CallWay,
+  candidates: readonly ToolCandidate[],
+): Promise<ToolRef[]> {
   const byPermission = new Map<Permission, Place[]>();
   const offered: ToolRef[] = [];
+  const rules = rulesOf(way);
   for (const { toolset, tool } of candidates) {
-    const access = accessForWay(toolset, tool, way);
-    if (access === undefined || !offerable(access) || (!fullAsk(way) && tool.callers !== 'any'))
-      continue;
-    if (offList(way, toolset, tool.name) || notForConversation(way, tool)) continue;
-    if (!fitsScope(access, way)) continue;
+    const access = accessHere(toolset, tool, rules);
+    if (access === undefined) continue;
     const permission = offeredPermission(access);
     if (permission === null) continue;
     if (
-      await held(() => holdsForScope(view, permission, way, access, byPermission), { permission })
+      await held(() => holdsForScope(view, permission, rules.customer, access, byPermission), {
+        permission,
+      })
     ) {
       offered.push({ toolset, tool: tool.name });
     }
@@ -224,11 +283,11 @@ export async function offeredTools(
 // The input shape the model is shown: a `cust` tool's `customerId` removed where the conversation
 // pins one; optional where it does not (the editor, a conversation of no customer), so the guard
 // can fill it; the `rogo` toolset's optional `customerId` added where no customer is implied.
-export function exposedShape(toolset: ToolsetId, tool: CatalogTool, way: GuardWay): ZodRawShape {
+export function exposedShape(toolset: ToolsetId, tool: CatalogTool, way: CallWay): ZodRawShape {
   const access = accessOf(toolset, tool.name);
   const shape: Record<string, ZodType> = { ...(tool.inputShape as Record<string, ZodType>) };
   if (access?.scope.includes('cust') !== true) return shape;
-  const pinned = conversationCustomer(way) !== null;
+  const pinned = rulesOf(way).customer !== null;
   if (IMPLIED_CUSTOMER.has(toolset)) {
     if (!pinned) {
       shape['customerId'] = z
@@ -302,10 +361,9 @@ export interface CheckedCall {
 async function customerOfCall(
   view: Viewer,
   permission: Permission,
-  way: GuardWay,
+  pinned: string | null,
   named: unknown,
 ): Promise<string | null> {
-  const pinned = conversationCustomer(way);
   if (pinned !== null) return pinned;
   if (typeof named === 'string' && named !== '') return named;
   const customers = await availableCustomers(view, permission);
@@ -331,25 +389,6 @@ async function availableCustomers(
   }
   for (const place of await narrowPlaces(view, permission)) customers.add(place.customerId);
   return customers;
-}
-
-// The tool may reach a person at all, here: an entry that is offerable, a row the catalog serves
-// people, a scope that fits.
-function accessFor(toolset: ToolsetId, tool: CatalogTool, way: GuardWay): ToolAccess {
-  const access = accessForWay(toolset, tool, way);
-  if (access === undefined || !offerable(access) || (!fullAsk(way) && tool.callers !== 'any')) {
-    throw refuse('FORBIDDEN');
-  }
-  if (offList(way, toolset, tool.name)) throw refuse('FORBIDDEN');
-  if (
-    way.way === 'conversation' &&
-    !fullAsk(way) &&
-    (tool.editorOnly || (tool.effect === 'act' && !tool.card))
-  ) {
-    throw refuse('FORBIDDEN');
-  }
-  if (!fitsScope(access, way)) throw refuse('FORBIDDEN');
-  return access;
 }
 
 async function targetPlaces(
@@ -429,29 +468,33 @@ async function checkApprovalSubject(
 
 async function checkAgainst(
   view: Viewer,
-  way: GuardWay,
+  way: CallWay,
   toolset: ToolsetId,
   tool: CatalogTool,
   input: Record<string, unknown>,
 ): Promise<CheckedCall> {
-  const access = accessFor(toolset, tool, way);
+  const rules = rulesOf(way);
+  const access = accessHere(toolset, tool, rules);
+  if (access === undefined) throw refuse('FORBIDDEN');
   const args = { ...input };
+  if (rules.pinsArgument && 'customerId' in tool.inputShape) args['customerId'] = rules.customer;
   const permission = await permissionOf(access, args);
-  let customerId = conversationCustomer(way);
+  let customerId = rules.customer;
   if (
     access.scope.includes('rogo') ||
     access.scope.includes('rogo-x') ||
     access.scope.includes('own') ||
     (access.filtered && toolset === 'rogo-cr')
   ) {
-    if (!(await holdsForScope(view, permission, way, access, new Map()))) throw refuse('FORBIDDEN');
+    if (!(await holdsForScope(view, permission, customerId, access, new Map())))
+      throw refuse('FORBIDDEN');
     return { args, customerId, viewer: view };
   }
   if (
     access.scope.includes('cust') &&
     (IMPLIED_CUSTOMER.has(toolset) || 'customerId' in tool.inputShape)
   ) {
-    customerId = await customerOfCall(view, permission, way, args['customerId']);
+    customerId = await customerOfCall(view, permission, rules.customer, args['customerId']);
     if (access.filtered) await checkFilteredCustomer(view, permission, customerId);
     if (IMPLIED_CUSTOMER.has(toolset) || customerId === null) delete args['customerId'];
     else args['customerId'] = customerId;
@@ -474,6 +517,19 @@ export async function checkToolCall(
   return checkAgainst(view, await effectiveWay(view, way), toolset, tool, input);
 }
 
+type Caller =
+  | { readonly sub: string; readonly view: Viewer; readonly way: GuardWay }
+  | { readonly sub: null; readonly view: Viewer; readonly way: RunWay };
+
+async function callerOf(ctx: GuardContext): Promise<Caller> {
+  const { way } = ctx;
+  if (way.way === 'run') return { sub: null, view: Viewer.system(way.customerId), way };
+  const sub = ctx.callerOf?.() ?? null;
+  if (sub === null) throw refuse('FORBIDDEN');
+  const view = await viewerFor(sub);
+  return { sub, view, way: await effectiveWay(view, way) };
+}
+
 // Who the tool is called by: the person through this conversation's model, or their editor.
 function viaCaller(sub: string, way: GuardWay, customerId: string | null): PersonViaModelActor {
   return way.way === 'conversation'
@@ -490,10 +546,10 @@ function viaCaller(sub: string, way: GuardWay, customerId: string | null): Perso
 }
 
 export interface GuardContext {
-  readonly way: GuardWay;
+  readonly way: CallWay;
   // The sender of the running turn (A3's `ConversationCallers.current`), or the editor's person;
-  // null: nobody, and every call is refused.
-  readonly callerOf: () => string | null;
+  // null: nobody, and every call is refused. A headless run has none: its way names it.
+  readonly callerOf?: () => string | null;
   // The names the model has been shown, carried across calls (`redactForModel`).
   readonly book: PeopleBook;
   // The room's people, whose subs are replaced in free text.
@@ -510,16 +566,51 @@ function recordToolRefusal(code: GuardCode, personId?: string) {
   if (code === 'NOT_FOUND') recordDecision(404, personId);
 }
 
-function logRefusal(way: GuardWay, toolset: ToolsetId, tool: string, code: string): void {
-  getLogger().info(
-    {
+interface CallLog {
+  readonly ids: Record<string, unknown>;
+  readonly called: string;
+  readonly refused: string;
+}
+
+function logOf(way: CallWay): CallLog {
+  if (way.way === 'run') {
+    return {
+      ids: {
+        runId: way.runId,
+        ...(way.changeRequestId !== null && { changeRequestId: way.changeRequestId }),
+      },
+      called: 'run.rogo_tool_called',
+      refused: 'run.rogo_tool_refused',
+    };
+  }
+  return {
+    ids: {
       conversationId: way.way === 'conversation' ? way.conversationId : null,
-      tool: `${toolset}.${tool}`,
-      code,
       ...(way.way === 'conversation' && way.access !== undefined && { access: way.access }),
     },
-    'conversation.tool_refused',
-  );
+    called: 'conversation.tool_called',
+    refused: 'conversation.tool_refused',
+  };
+}
+
+function logToolError(
+  way: CallWay,
+  tool: string,
+  refusal: ToolRefusal,
+  rewritten: boolean,
+  error: unknown,
+): void {
+  if (way.way === 'run') {
+    const { ids, refused } = logOf(way);
+    const line = { ...ids, tool, code: refusal.code };
+    if (refusal.status >= 500) getLogger().error({ ...line, err: error }, 'run.rogo_tool_failed');
+    else getLogger().info(line, refused);
+  } else if (rewritten) {
+    getLogger().warn(
+      { tool, code: refusal.code, original: refusal.message },
+      'conversation.tool_error_redacted',
+    );
+  }
 }
 
 function auditFullCardlessAct(
@@ -563,10 +654,6 @@ function cardOutcomeOnly(outcome: unknown): unknown {
   };
 }
 
-function cardedBy(ask: AskAccessPolicy, reversibleAlone: boolean): boolean {
-  return ask.cards && (!reversibleAlone || ask.cardEveryAct);
-}
-
 function emitAloneAct(
   toolset: Toolset,
   tool: CatalogTool,
@@ -586,10 +673,38 @@ function emitAloneAct(
   });
 }
 
+async function runForStep(
+  toolset: Toolset,
+  tool: CatalogTool,
+  way: RunWay,
+  viewer: Viewer,
+  args: Record<string, unknown>,
+): Promise<unknown> {
+  const caller = headlessRunActor(way.runId, way.customerId);
+  if (tool.effect === 'read') return tool.run(caller, args, { viewer });
+  const { act } = tool;
+  if (act === undefined) throw refuse('FORBIDDEN');
+  const { decision } = await act.decide(caller, args, viewer);
+  const route = actRoute({
+    way: 'step',
+    decision,
+    reversible: act.reversible === true,
+    ownRequest: accessOf(toolset.id, tool.name)?.scope.includes('own') === true,
+    onItself: way.changeRequestId !== null && args['changeRequestId'] === way.changeRequestId,
+  });
+  if (route === 'now') return tool.run(caller, args, { viewer });
+  const { status, requestId, summary, approveUrl, policy, expiresAt } = await act.request(
+    caller,
+    args,
+    viewer,
+  );
+  return { status, requestId, summary, approveUrl, policy, expiresAt };
+}
+
 async function runActTool(
   toolset: Toolset,
   tool: CatalogTool,
-  act: NonNullable<CatalogTool['act']>,
+  act: CatalogAct,
   caller: PersonViaModelActor,
   args: Record<string, unknown>,
   ctx: GuardContext,
@@ -597,12 +712,18 @@ async function runActTool(
   session?: SessionToolContext,
 ): Promise<unknown> {
   const policy = await act.decide(caller, args, viewer);
-  const reversibleAlone = act.reversible === true && policy.decision === 'alone';
-  const ask = askAccessPolicy(caller.way === 'conversation' ? caller.access : undefined);
-  if (
-    caller.way === 'conversation' &&
-    (cardedBy(ask, reversibleAlone) || (await act.personOnly?.(caller, args)))
-  ) {
+  if (!inConversation(caller)) return act.perform(caller, args, viewer);
+  const reversible = act.reversible === true;
+  const ask = askAccessPolicy(caller.access);
+  const route = actRoute({
+    way: 'conversation',
+    decision: policy.decision,
+    reversible,
+    personOnly: (await act.personOnly?.(caller, args)) === true,
+    cards: ask.cards,
+    cardEveryAct: ask.cardEveryAct,
+  });
+  if (route === 'card') {
     const outcome = await actThroughCard(
       {
         toolset: toolset.id,
@@ -617,7 +738,7 @@ async function runActTool(
     return ask.cardEveryAct ? cardOutcomeOnly(outcome) : outcome;
   }
   const output = await act.perform(caller, args, viewer);
-  if (caller.way === 'conversation' && reversibleAlone && session !== undefined)
+  if (reversible && policy.decision === 'alone' && session !== undefined)
     emitAloneAct(toolset, tool, output, session);
   return output;
 }
@@ -626,7 +747,7 @@ function callOf(viewer: Viewer, signal: AbortSignal | undefined): ToolCall {
   return signal === undefined ? { viewer } : { viewer, signal };
 }
 
-async function runCheckedTool(
+async function runForPerson(
   toolset: Toolset,
   tool: CatalogTool,
   caller: PersonViaModelActor,
@@ -638,7 +759,7 @@ async function runCheckedTool(
   if (tool.effect === 'act' && tool.act !== undefined)
     return runActTool(toolset, tool, tool.act, caller, args, ctx, viewer, session);
   const result = await tool.run(caller, args, callOf(viewer, ctx.signal));
-  if (tool.effect === 'act' && fullAsk(ctx.way) && caller.way === 'conversation') {
+  if (tool.effect === 'act' && rulesOf(ctx.way).everyTool && inConversation(caller)) {
     auditFullCardlessAct(tool, caller, args);
   }
   return result;
@@ -654,50 +775,39 @@ export async function callGuarded(
   ctx: GuardContext,
   session?: SessionToolContext,
 ): Promise<unknown> {
-  const sub = ctx.callerOf();
   const ref = { toolset: toolset.id, tool: tool.name };
+  const name = `${toolset.id}.${tool.name}`;
+  const log = logOf(ctx.way);
   let personId: string | undefined;
   try {
-    if (sub === null) throw refuse('FORBIDDEN');
-    const view = await viewerFor(sub);
+    const who = await callerOf(ctx);
+    const { view, way } = who;
     personId = view.personId;
-    const way = await effectiveWay(view, ctx.way);
-    const checked = await checkAgainst(view, way, toolset.id, tool, input);
-    const caller = viaCaller(sub, way, checked.customerId);
-    const result = await runCheckedTool(
-      toolset,
-      tool,
-      caller,
-      view,
-      checked.args,
-      { ...ctx, way },
-      session,
-    );
-    getLogger().info(
-      {
-        conversationId: ctx.way.way === 'conversation' ? ctx.way.conversationId : null,
-        tool: `${toolset.id}.${tool.name}`,
-        ...(ctx.way.way === 'conversation' &&
-          ctx.way.access !== undefined && { access: ctx.way.access }),
-      },
-      'conversation.tool_called',
-    );
+    const { args, customerId } = await checkAgainst(view, way, toolset.id, tool, input);
+    const result =
+      who.sub === null
+        ? await runForStep(toolset, tool, who.way, view, args)
+        : await runForPerson(
+            toolset,
+            tool,
+            viaCaller(who.sub, who.way, customerId),
+            view,
+            args,
+            { ...ctx, way },
+            session,
+          );
+    getLogger().info({ ...log.ids, tool: name }, log.called);
     return redactForModel(ref, result, ctx.book, ctx.roomPeople?.() ?? []);
   } catch (error) {
     if (error instanceof ToolRefusedError) {
-      recordToolRefusal(error.code, personId);
-      logRefusal(ctx.way, toolset.id, tool.name, error.code);
+      if (ctx.way.way !== 'run') recordToolRefusal(error.code, personId);
+      getLogger().info({ ...log.ids, tool: name, code: error.code }, log.refused);
       throw error;
     }
     // A subject lookup that threw, a tool's own refusal: the toolset's mapping, then redacted.
     const refusal = toolset.errorOf(error);
     const shown = redactRefusalForModel(refusal, ctx.book);
-    if (shown.message !== refusal.message) {
-      getLogger().warn(
-        { tool: `${toolset.id}.${tool.name}`, code: refusal.code, original: refusal.message },
-        'conversation.tool_error_redacted',
-      );
-    }
+    logToolError(ctx.way, name, refusal, shown.message !== refusal.message, error);
     throw new ToolErrorForModel(shown.code, shown.message);
   }
 }
@@ -706,9 +816,9 @@ export async function callGuarded(
 export class ToolErrorForModel extends Error {
   constructor(
     readonly code: string,
-    message: string,
+    readonly says: string,
   ) {
-    super(`${code}: ${message}`);
+    super(`${code}: ${says}`);
     this.name = 'ToolErrorForModel';
   }
 }

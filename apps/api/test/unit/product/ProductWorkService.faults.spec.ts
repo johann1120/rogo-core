@@ -8,6 +8,7 @@ import { getProductReceipts } from '../../../src/product/core/ports/ProductRecei
 import { ProductWorkService } from '../../../src/product/core/work/ProductWorkService.js';
 import { getAttachments } from '../../../src/work-tracking/core/ports/Attachments.port.js';
 import { getWorkItemCreator } from '../../../src/work-tracking/core/ports/WorkItemCreator.port.js';
+import { getWorkItemEdits } from '../../../src/work-tracking/core/ports/WorkItemEdits.port.js';
 import { getWorkItemOrders } from '../../../src/work-tracking/core/ports/WorkItemOrders.port.js';
 import { getWorkItemReader } from '../../../src/work-tracking/core/ports/WorkItemReader.port.js';
 import { getWorkItemStore } from '../../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
@@ -31,6 +32,7 @@ afterEach(() => {
 const { customerId, productId, projectId, clientId } = TEST_IDS;
 function service() {
   return new ProductWorkService({
+    edits: getWorkItemEdits,
     cancellation: new RequestCancellationService(),
     orders: getWorkItemOrders,
     org: getOrgDirectory(),

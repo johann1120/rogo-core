@@ -14,7 +14,7 @@ export interface PlanFilingKey {
 export interface PlanFiled {
   readonly formatVersion: 2;
   readonly areas: readonly { ref: string; areaId: string; created: boolean }[];
-  readonly workItems: readonly { ref: string; workItemId: string }[];
+  readonly workItems: readonly { ref: string; workItemId: string; created: boolean }[];
   readonly dependencies: readonly { later: string; earlier: string; note: string | null }[];
 }
 interface FilingIdentity extends PlanFilingKey {

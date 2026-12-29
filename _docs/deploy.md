@@ -45,7 +45,7 @@ work:
 **1. It runs ON the box it deploys to.** No ssh in the local path, no bare repo,
 no push. The code arrives by `git worktree add` from the clone that is already
 on the machine. The images arrive from the admin's registry, pulled by digest,
-when the admin has a passed build of the SHA; otherwise they are built here
+from the admin's passed build of the SHA; without them the deploy is refused, never built here
 ("Images from the admin" below). The admin reaches the box the way `--box` does,
 over ssh, and runs `rogo-deploy` there. `--box <name>` is the only remote form and it is literally
 `ssh <name> rogo-deploy <same args>` — whatever makes `ssh <name>` work is the
@@ -150,7 +150,7 @@ A `rogo-admin deploy` takes the admin's lock for that environment, then, on the 
 `move-checkout.sh` — fetch, `checkout --detach <sha>`, `pnpm install --frozen-lockfile` and every
 `db:generate`; it refuses a dirty checkout and never commits or stashes — and then
 `rogo-deploy shyfox/rogo <env> --sha <sha>`. The output streams to the terminal and to the
-deploy's log in the admin. `--force`, `--no-check` and `--rebuild` are passed on only when typed;
+deploy's log in the admin. `--force` and `--no-check` are passed on only when typed;
 the admin never adds one. A held develop — or one with CRs in flight or a `cr-*` run going —
 refuses an operator deploy, which then needs `--through-hold`; prod checks only its hold. Develop
 is also deployed without a command, on every passed build of its tip:
@@ -336,10 +336,15 @@ the registry takes pushes from anything on the tailnet. On a push box the admin 
 by that digest itself, so the ID it hands over carries the same trust. A local build has no
 registry digest and an ID no admin handed over, so it never skips a later check.
 
-**Image fallback in an admin deployment.** No passed build of the SHA, a reference that is not a digest reference, an ID that is not one or
+**A deploy never builds an image.** The admin waits for a queued or running build of the SHA and
+refuses when none passed. The recipe refuses too, before its gate and on every environment, when the
+two images are not on the box (`rogo: REFUSED no images of <sha> on this box`), and on `--rebuild`;
+`--force` and `--no-check` do not change that. Bring the images with `rogo-admin deploy`.
+
+**Images on the box without proof.** No passed build of the SHA, a reference that is not a digest reference, an ID that is not one or
 comes without its reference, a failed push, or local images that carry neither proof: each
-prints one `rogo: WARNING … — pnpm check and the build run here` line, and the deploy checks and
-builds on the box. Never a refusal. The recipe never pulls or loads.
+prints one `rogo: WARNING … — pnpm check runs here` line, and images already on the box under the
+SHA's name run after `pnpm check` passes there. The recipe never pulls or loads.
 
 **The gate the recipe runs is the full one.** It is `ROGO_GATE_NO_SKIP=1 ROGO_LINT_NO_CACHE=1
 pnpm check`: every stage runs, even one the checkout's `.check-all/results/` records as passed on
@@ -349,13 +354,11 @@ so `scripts/check.sh`'s `GET /gate-passes/<key>` lookup cannot run. That lookup 
 developer's machine and a developer's shell only. `scripts/deploy.test.sh` asserts all of it, and
 that no command of a deploy reaches an admin URL.
 
-Then `build` reuses both images when they are on the box (pulled by the admin's agent, or
-built by an earlier deploy of the same SHA), and `up` runs with `--no-build`. `--rebuild`
-ignores any handed-over references: it builds both images here, so `pnpm check` runs.
-`rogo-admin` and `--box` pass it on.
+The recipe's `build` step only confirms both images are on the box, and `up` runs with
+`--no-build`.
 
 After a PASS and its record, `prune` removes this daemon's `rogo.image=rogo` images by ID,
-keeping every SHA any `.deploy/current` or `previous` of the product names, and the newest 5.
+keeping every SHA any `.deploy/current` or `previous` of the product names, and the newest one.
 It is the one pruner of deploy images on a daemon; the build box removes only the images it just
 built. A prune that fails never fails the deploy. Because the previous SHA's images are kept, a
 rollback between two SHAs that carry this recipe builds nothing; a rollback to an older SHA runs
@@ -736,14 +739,14 @@ it would run the new code on the old queue.
 
 ## Backups + restore drill
 
-The `backup` sidecar dumps `pg_dump -Fc` daily into `$BACKUP_DIR`, pruned to 14.
+The `backup` sidecar dumps `pg_dump -Fc` daily into `$BACKUP_DIR`, pruned to 3; older ones are on the storage root (below).
 Every deploy ALSO takes its own dump first, named `pre-deploy-<sha>.dump`, in
 the same directory — the daily loop's glob never touches it. The deployer prunes
 those itself, after a PASS: it keeps the newest `DEPLOY_DUMP_KEEP` by mtime (their
 names are SHAs, which do not sort by age) and removes the rest. `DEPLOY_DUMP_KEEP`
-is an optional key in `_<env>/.env`, default 10 and never below 2 — the newest is
+is an optional key in `_<env>/.env`, default 3 and never below 2 — the newest is
 the undo of this deploy's migrations, the one before it the undo of the deploy a
-rollback lands on; a value that is not a whole number keeps 10. The deploy log names
+rollback lands on; a value that is not a whole number keeps 3. The deploy log names
 every dump it keeps and removes, even when it removes none. A deploy that stops
 before PASS prunes nothing.
 
@@ -816,7 +819,7 @@ whole drive, every other box mounts its share), and the repo webhook is GitHub's
 | `~/bin/rogo-deploy` | a two-line wrapper that `exec`s the **prod checkout's** `scripts/deploy` | a command on PATH from any folder; pinned to the prod checkout so a deploy never follows an edit branch (R15) | the wrapper's text is R15 in `_docs/repo-management.md`; the deployer is `scripts/deploy` | First bring-up step 6 | `rogo-deploy` is not found; `$SOURCE_ROOT/shyfox/rogo/_repos/rogo-mvp-prod/scripts/deploy <args>` does the same |
 | `~/bin/rogo-release` | a two-line wrapper that `exec`s the **edit clone's** `scripts/rogo-release/rogo-release` | as above; the edit clone's copy because a release runs before the prod checkout has the new code (R15) | `scripts/rogo-release/` | step 6 | the same script by its full path |
 | `~/.orbstack/config/docker.json` | the Docker daemon's config; holds the build-cache cap, `builder.gc.policy` | OrbStack reads the daemon's config only from there, and one daemon serves every stack on the box | `docker/orbstack/builder-gc.json` (the `builder` key — the one source of the cap) | step 4 | BuildKit's cache grows unbounded (it reached 43 GB) toward the full disk that made the VM read-only on 2026-10-13; the host check alarms `cache-cap` |
-| `~/Library/LaunchAgents/ai.shyfox.rogo.host-check.plist` | launchd's daily schedule for the prod checkout's `scripts/box-janitor/rogo-host-check` | launchd loads a user's agents only from that folder; the check runs on the host, outside Docker, because it has to alarm when Docker itself is dead, hung or read-only | `scripts/box-janitor/ai.shyfox.rogo.host-check.plist` (a template: `@SOURCE_ROOT@` is filled in at install) | step 15 (`scripts/box-janitor/README.md`) | **only** the daily alarm (free space, a read-only VM, a missing cache cap, and the storage root where the box's env file sets it) — nothing else depends on it. Its log and marker are inside `SOURCE_ROOT`, under `_prod/data/host-check/` |
+| `~/Library/LaunchAgents/ai.shyfox.rogo.host-check.plist` | launchd's hourly schedule for the prod checkout's `scripts/box-janitor/rogo-host-check` | launchd loads a user's agents only from that folder; the check runs on the host, outside Docker, because it has to alarm when Docker itself is dead, hung or read-only | `scripts/box-janitor/ai.shyfox.rogo.host-check.plist` (a template: `@SOURCE_ROOT@` is filled in at install) | step 15 (`scripts/box-janitor/README.md`) | **only** the daily alarm (free space, a read-only VM, a missing cache cap, and the storage root where the box's env file sets it) — nothing else depends on it. Its log and marker are inside `SOURCE_ROOT`, under `_prod/data/host-check/` |
 | `~/.ssh` | the box's ssh key and `~/.ssh/config` host aliases. On the admin's box also the admin's key, `~/.ssh/rogo-admin`, and `~/.ssh/rogo-admin.known_hosts` (the host keys of every box it reaches). On the build box (mac01), mac02, mac03 and mac04, the admin's public key in `authorized_keys`, with Remote Login on | where ssh looks; `docker-compose.yml` binds it **read-only** into local's and e2e's api and worker (`/home/node/.ssh`), and `setup-repo` adds the same bind to a deployed stack's `mounts.yml` for an ssh-origin repo. The admin's two files bind read-only into the admin's container | none — the keys are the operator's | step 2 (`mkdir`); the key and aliases by the operator; the admin's: "The admin", step 2 | an ssh-origin repo (`_docs/repo-management.md` §7.1) cannot fetch or push. A missing folder is created by Docker on the first `up`. Without the admin's key on a box, or with Remote Login off, the admin cannot reach it: no build, no sweep, no deploy there |
 | `/var/run/docker.sock` | OrbStack's Docker socket | the one daemon; bound into every stack's worker (local through `docker-compose.override.yml`), into the box's `janitor` (`rogo-box`) and into Alloy | none — OrbStack's | installing OrbStack (step 2) | no preview starts, the leftover reaper skips every pass, the janitor cannot run, and no container's logs reach Loki |
 | `~/.orbstack/log/vmgr*.log` | OrbStack's VM log, **read** by the host check, never written | OrbStack writes it | none | OrbStack | the host check's `vm-log` check alarms that it is blind |
@@ -1091,7 +1094,7 @@ Then edit `_prod/.env`:
   socket answers wrongly), and the `ROGO_PROVIDER_*_URL` lines of step 0.
 - **The deployer's keys:** `DEPLOY_DUMP_SERVICE=postgres`, `DEPLOY_DUMP_USER=rogo`,
   `DEPLOY_DUMP_DB=rogo`, so it dumps before every deploy; optionally
-  `DEPLOY_DUMP_KEEP` (pre-deploy dumps kept after a PASS, default 10, never
+  `DEPLOY_DUMP_KEEP` (pre-deploy dumps kept after a PASS, default 3, never
   below 2).
 - **Optional brakes:** `JANITOR_*` (the janitor sidecar) and `CR_REAPER_*` (the
   leftover reaper) — `_docs/environments.md`, "Disk on the box". A new box has

@@ -8,33 +8,20 @@ import { reviewSession } from '../../../core/doer-flows/doer-review-and-do/sessi
 import type { AgentContext } from '../../../../agent-execution/core/domain/agent.js';
 import { seatSessionKey } from '../../../../agent-execution/core/domain/session-anchor.js';
 import { responseLimitOf } from '../../../../agent-execution/core/ports/session-tool-pager.js';
-import { knownFactsEnginePorts } from '../../../../governance/core/known-facts/engine-port.js';
 import { getLogger } from '../../../../logger.js';
-import { getAuditEmitter } from '../../../../platform/core/ports/AuditEmitter.port.js';
 import { getFrozenSettings } from '../../../../platform/core/ports/FrozenSettings.port.js';
-import { runQuestionsPort } from '../../../../run-insights/core/ports/RunQuestions.port.js';
 import { resolvePlanPhaseId } from '../../../core/activities/plan-phase-id.js';
 import { completionRunContextFieldsOf } from '../../../core/domain/completion-input.js';
 import { activityOwner } from '../../../core/domain/run-owner.js';
 import { verificationLimitsOf } from '../../../core/domain/verification-policy.js';
-import { getArtifactPersister } from '../../../core/ports/ArtifactPersister.port.js';
-import { findAskJudge } from '../../../core/ports/AskJudge.port.js';
-import { findClaimDisputes } from '../../../core/ports/ClaimDisputes.port.js';
-import { findPersonAskStore } from '../../../core/ports/PersonAsks.port.js';
+import { stepPorts } from '../../../core/engine-ports.js';
 import { getPhaseService } from '../../../core/ports/PhaseService.port.js';
 import { getPlanFileStore } from '../../../core/ports/PlanFileStore.port.js';
 import { getStepCommentService } from '../../../core/ports/StepCommentService.port.js';
-import {
-  functionalAreaListPorts,
-  reviewProtocolPorts,
-} from '../../../core/review-protocol/engine-ports.js';
-import { runToolsPorts } from '../../../core/run-tools/registry.js';
-import { runReadsPorts } from '../../../core/scope/run-reads.js';
 import type {
   ActivityHost,
   EngineOutcome,
   EngineRunContext,
-  PersonAskPorts,
 } from '../../../core/structured-contract/index.js';
 import { contractForRun, createEngine } from '../../../core/structured-contract/index.js';
 import { workTreePorts } from '../../../core/verification/work-tree-port.js';
@@ -68,19 +55,7 @@ export async function runContractActivity(
         (context.failedList?.length ?? 0) > 0,
     },
   );
-  const engine = createEngine({
-    persister: getArtifactPersister(),
-    comments: getStepCommentService(),
-    audit: getAuditEmitter(),
-    ...runQuestionsPort(),
-    ...reviewProtocolPorts(),
-    ...functionalAreaListPorts(),
-    ...knownFactsEnginePorts(),
-    ...personAskPorts(),
-    ...runToolsPorts(),
-    ...workTreePorts(),
-    ...runReadsPorts(),
-  });
+  const engine = createEngine(stepPorts('headless'));
   if (context.reviewAndDoProducer) {
     const id = activityTypeDefinition(context.reviewAndDoProducer)?.structuredContract;
     if (!id) throw new Error('Missing producer contract');
@@ -202,21 +177,5 @@ export async function engineContextOf(
     ...(context.seat !== undefined && { sessionKey: seatSessionKey(context.seat) }),
     repositoryId: context.repositoryId,
     ...(context.hydrateFrom !== undefined && { hydrateFrom: context.hydrateFrom }),
-  };
-}
-
-// The ports `ask_person` needs, when they are wired (05-asking-the-person).
-function personAskPorts(): { personAsks?: PersonAskPorts } {
-  const store = findPersonAskStore();
-  if (store === undefined) return {};
-  const judge = findAskJudge();
-  // Where an ask on a claim dispute is kept for the review bench (verified-review-cycle 3.4).
-  const disputes = findClaimDisputes();
-  return {
-    personAsks: {
-      store,
-      ...(judge !== undefined && { judge }),
-      ...(disputes !== undefined && { disputes }),
-    },
   };
 }

@@ -47,6 +47,7 @@ import type { NewSignal } from '../../../platform/core/agent-signals/SignalOutbo
 import { withRunContext } from '../../../run-context.js';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { PersonActor, ToolCaller } from '../../../shared/core/domain/actor.js';
+import { authorOf } from '../../../shared/core/domain/tool-caller.js';
 import { withOtherFields } from '../domain/other-fields.js';
 import { getWorkItemCreator } from '../ports/WorkItemCreator.port.js';
 import {
@@ -147,12 +148,6 @@ function reporterOf(systemName: string, proposedBy: string | null): string {
   return (proposedBy === null ? systemName : `${systemName} · ${proposedBy}`).slice(0, 255);
 }
 
-function proposerOf(caller: ToolCaller): ProposalProposerIdentity {
-  return caller.kind === 'system'
-    ? { kind: 'system', id: caller.systemId }
-    : { kind: 'person', sub: caller.sub };
-}
-
 export function proposalIdeaBody(proposal: WorkItemProposal): string {
   const rules = kindRules(proposal.kind);
   const labels = new Map(
@@ -183,7 +178,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
 
   async propose(caller: ToolCaller, input: ProposeInput, viewer: Viewer): Promise<LinkedProposal> {
     const customerId = this.proposalsCustomerOf(caller);
-    const proposer = proposerOf(caller);
+    const proposer = authorOf(caller);
     const existing = await this.deps.store.byKey(proposer, customerId, input.key);
     if (existing !== null) return this.again(existing);
     const projectId =
@@ -227,7 +222,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
 
   async byKey(caller: ToolCaller, key: string): Promise<LinkedProposal | null> {
     const found = await this.deps.store.byKey(
-      proposerOf(caller),
+      authorOf(caller),
       caller.kind === 'system' ? '' : this.proposalsCustomerOf(caller),
       key,
     );
@@ -239,7 +234,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
     query: { status?: WorkItemProposalStatus; limit: number },
   ): Promise<LinkedProposal[]> {
     const rows = await this.deps.store.ofProposer(
-      proposerOf(caller),
+      authorOf(caller),
       caller.kind === 'system' ? '' : this.proposalsCustomerOf(caller),
       query,
     );

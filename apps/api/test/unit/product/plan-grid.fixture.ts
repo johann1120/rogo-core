@@ -18,6 +18,7 @@ export const CONTEXT: PlanRulesContext = {
   productAreas: [{ id: AREA, title: 'Billing exports', parentId: null }],
   functionalAreaIds: ['invoicing', 'refunds', 'auth', 'reports'],
   openWorkItems: [{ id: OPEN, displayNumber: 'TD-7' }],
+  existingWork: [],
   synchronization: {
     enforcedDepth: 1,
     repositoryIds: [REPO],

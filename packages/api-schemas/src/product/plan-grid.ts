@@ -109,6 +109,7 @@ export const planCriterionSchema = z.object({ id: criterionId, text: z.string() 
 
 export const planWorkItemSchema = z.object({
   ref: itemRef,
+  existing: z.string().min(1).nullable().default(null),
   // Complete product-area link set; empty files as Uncategorized.
   productAreaRefs: z.array(planAreaReferenceSchema),
   kind: z.string(),
@@ -201,6 +202,8 @@ export const PLAN_PROBLEM_CODES = [
   'no_guidance',
   'kind_not_filed',
   'invalid_field',
+  'existing_item',
+  'updates_existing',
   'unknown_criterion',
   // size (2.3)
   'phase_too_small',

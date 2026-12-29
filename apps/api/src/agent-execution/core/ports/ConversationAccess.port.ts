@@ -115,8 +115,8 @@ export interface IConversationAccess {
   canSteer(person: PersonActor, sessionKey: string): Promise<AccessDecision>;
   // 04: a person steps into a run (`cr.process` on its customer).
   canStepIn(person: PersonActor, sessionKey: string): Promise<AccessDecision>;
-  // The tools a model is offered for this person at a session's open, of the candidates (the
-  // purpose's allow-list): 12's tool guard, `offeredTools`.
+  // The tools a model is offered for this person at a session’s open, of the candidates (the
+  // conversation's candidates): 12's tool guard, `offeredTools`.
   offeredTools(
     person: PersonActor,
     conversation: ConversationRef,

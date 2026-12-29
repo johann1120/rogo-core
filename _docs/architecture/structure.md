@@ -149,6 +149,10 @@ Paths are relative to `apps/api/src/` unless they start at the repo root.
 | The system status | `platform/core/health/report.ts`; route in `platform/features/system-status/` |
 | The logger and a run's frame | `logger.ts` (pino, correlation and run ids); `run-context.ts`; traces in `tracing.ts` |
 | The durable event log | `IEventLog` in `shared/core/ports/EventLog.port.ts`; `PrismaEventLog` in `shared/infrastructure/data/prisma/` |
+| Who may call one of Rogo's tools, and how a call runs | `agent-execution/core/conversations/tool-guard.ts`, for chats, editors and headless steps alike |
+| How an act is carried out (now, a card, a request) | `platform/core/agent-approvals/act-route.ts`; filing, approving and auditing it in `platform/features/agent-interface/act-tool.ts` |
+| Who a tool call is made by, and for which customer | `shared/core/domain/tool-caller.ts` |
+| The ports a model run gets | `change-requests/core/engine-ports.ts` |
 | Next actions (what can be done with anything that waits) | `shared/core/next-actions/` |
 | Git | `shared/infrastructure/git/` (`SimpleGitService`, `GitExecution`, `GitHubAppAuthProvider`) |
 | The GitHub webhook | `change-requests/features/github/github-webhook.ts`, mounted in `server.ts` |

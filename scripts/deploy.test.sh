@@ -129,20 +129,20 @@ end() {
 
 export ROGO_INSTANCE_ID=i-test ROGO_INSTANCE_NAME=test-instance
 
-begin "default keeps the newest 10 by mtime, not by name, and leaves other dumps alone"
+begin "default keeps the newest 3 by mtime, not by name, and leaves other dumps alone"
 dumps 12
 printf 'daily\n' >"$BACKUPS/rogo-2026-10-01.dump"
 touch -t 202001010000 "$BACKUPS/rogo-2026-10-01.dump"
 run_deploy
 expect_rc 0
-expect_count 10
-for i in 1 2 3 4 5 6 7 8 9 10; do expect_present "$(dump_name "$i")"; done
-expect_absent "$(dump_name 11)"
+expect_count 3
+for i in 1 2 3; do expect_present "$(dump_name "$i")"; done
+expect_absent "$(dump_name 4)"
 expect_absent "$(dump_name 12)"
 expect_present rogo-2026-10-01.dump
 expect_out "dumps: keep   $(dump_name 1)"
 expect_out "dumps: remove $(dump_name 12)"
-expect_out "dumps: kept 10, removed 2 (newest 10 kept)"
+expect_out "dumps: kept 3, removed 9 (newest 3 kept)"
 expect_out "PASS"
 end
 
@@ -185,13 +185,13 @@ expect_count 2
 expect_out "is below 2 — keeping 2"
 end
 
-begin "a DEPLOY_DUMP_KEEP that is not a whole number keeps 10"
+begin "a DEPLOY_DUMP_KEEP that is not a whole number keeps 3"
 dumps 11
 env_line DEPLOY_DUMP_KEEP=-3
 run_deploy
 expect_rc 0
-expect_count 10
-expect_out "is not a whole number — keeping 10"
+expect_count 3
+expect_out "is not a whole number — keeping 3"
 end
 
 begin "fewer dumps than N: nothing removed, and it says so"
@@ -199,14 +199,14 @@ dumps 3
 run_deploy
 expect_rc 0
 expect_count 3
-expect_out "dumps: kept 3, removed 0 (newest 10 kept)"
+expect_out "dumps: kept 3, removed 0 (newest 3 kept)"
 expect_not_out "dumps: remove"
 end
 
 begin "no dumps at all"
 run_deploy
 expect_rc 0
-expect_out "dumps: kept 0, removed 0 (newest 10 kept)"
+expect_out "dumps: kept 0, removed 0 (newest 3 kept)"
 end
 
 begin "no backups folder"
@@ -224,7 +224,7 @@ expect_rc 0
 expect_count 12
 expect_out "dumps: remove $(dump_name 11)"
 expect_out "would run: rm -f $BACKUPS/$(dump_name 12)"
-expect_out "dumps: would keep 10, would remove 2 (newest 10 kept)"
+expect_out "dumps: would keep 3, would remove 9 (newest 3 kept)"
 end
 
 begin "a failed verify prunes nothing"
@@ -367,7 +367,8 @@ end
 #     what is left is the two `RepoDigests` inspects that prove the handed-over
 #     digests → `pnpm check` skipped (the daemon holds one row per image now).
 #   - build() asks first: `docker image inspect -f '{{.Id}}' rogo-api:<sha>` (and
-#     rogo-web's when the api's is there); both present → no `docker compose build`.
+#     rogo-web's when the api's is there), as preflight does before anything else; one
+#     missing refuses the deploy — no deploy ever runs `docker compose build`.
 #   - `up`'s stack line carries `--no-build`.
 #   - `== prune` after the record: the recipe's prune() lists the
 #     `rogo.image=rogo` images (`docker images --no-trunc --filter …`), and in
@@ -489,7 +490,15 @@ EOF
   chmod 600 "$env_dir/.env"
   STUB_LOG="$T/stub/commands.log"
   stub_release_tools
+  on_box "$SHA"
 }
+
+image_row() { printf '%s\t%s\t%s\n' "$1" "$2" "${3:-}" >>"$T/stub/images.tsv"; }  # oldest last
+on_box() {  # on_box <sha> — both its images are on the box, handed over by nobody
+  image_row "sha256:built-web-$1" "rogo-core-web:$1"
+  image_row "sha256:built-api-$1" "rogo-core-api:$1"
+}
+no_images() { : >"$T/stub/images.tsv"; }
 
 stub_release_tools() {
   # Shared by every stub: quote an argument only when it needs it, and say when
@@ -819,10 +828,10 @@ release_env_drop() {  # release_env_drop <KEY> — every line of it
   local f="$T/shyfox/rogo-core/_$ENV_NAME/.env"
   grep -v "^$1=" "$f" >"$f.new"; mv "$f.new" "$f"; chmod 600 "$f"
 }
-image_row() { printf '%s\t%s\t%s\n' "$1" "$2" "${3:-}" >>"$T/stub/images.tsv"; }  # oldest last
 # What the admin's agent leaves on the box before it runs the deploy: both
 # images pulled by digest and tagged after the commit.
 agent_pulled() {
+  no_images
   image_row sha256:pulled-rogo-core-api "rogo-core-api:$SHA" "$API_REF"
   image_row sha256:pulled-rogo-core-web "rogo-core-web:$SHA" "$WEB_REF"
 }
@@ -854,7 +863,7 @@ expect_rc 0
 expect_out "rogo: rogo-core-api:$SHA is $API_REF"
 expect_out "rogo: rogo-core-web:$SHA is $WEB_REF"
 expect_out "rogo: images for $SHA are the admin's passed build — skipping pnpm check"
-expect_out "reusing them, nothing to build"
+expect_out "are on this box — nothing to build"
 expect_warnings 0
 log_lacks "pnpm check"
 log_lacks "docker compose build"
@@ -903,13 +912,11 @@ expect_rc 0
 expect_warnings 1
 expect_out "rogo: WARNING no passed build of $SHA was handed over (ROGO_API_IMAGE_REF / ROGO_WEB_IMAGE_REF)"
 log_has "pnpm check"
-expect_out "reusing them, nothing to build"
+expect_out "are on this box — nothing to build"
 no_admin_request
 end
 
 begin_release prod "a local build never skips: handed-over refs the local images do not carry -> check runs, images reused"
-image_row "sha256:built-api" "rogo-core-api:$SHA"
-image_row "sha256:built-web" "rogo-core-web:$SHA"
 handed_over
 run_release
 expect_rc 0
@@ -919,20 +926,34 @@ expect_not_out "skipping pnpm check"
 log_has "pnpm check"
 # The recipe's gate runs every stage and lints cold (scripts/check.sh, scripts/lint.sh).
 log_has "'(ROGO_GATE_NO_SKIP=1)' '(ROGO_LINT_NO_CACHE=1)'"
-expect_out "reusing them, nothing to build"
+expect_out "are on this box — nothing to build"
 log_lacks "docker compose build"
 no_admin_request
 end
 
-begin_release prod "handed over but not on the box -> check and build here, never a pull"
-handed_over
-run_release
-expect_rc 0
-expect_warnings 1
-expect_out "do not carry the handed-over digests"
-log_has "pnpm check"
-log_has "docker compose build api web proxy"
-no_admin_request
+for env in prod develop; do
+  begin_release "$env" "REFUSED: $env never builds — no images of the SHA on the box, handed over or not, --no-check and --force or not"
+  no_images
+  for handed in no yes; do
+    [ "$handed" = no ] || handed_over
+    run_release --no-check --force
+    expect_rc 1
+    expect_refused "no images of $SHA on this box"
+    log_lacks " build "
+    log_lacks "docker compose up"
+    log_lacks "pnpm check"
+    no_admin_request
+  done
+  end
+done
+
+begin_release prod "REFUSED: one of the two images is missing"
+no_images
+image_row "sha256:only-api" "rogo-core-api:$SHA"
+run_release --no-check
+expect_rc 1
+expect_refused "no images of $SHA on this box"
+log_lacks " build "
 end
 
 begin_release prod "a handed-over ref that is not a digest reference -> today's path, one warning"
@@ -967,6 +988,7 @@ API_ID="sha256:$(printf 'c%.0s' $(seq 1 64))"
 WEB_ID="sha256:$(printf 'd%.0s' $(seq 1 64))"
 # What the admin leaves on a push box: loaded images, tagged after the commit, no digests.
 admin_pushed() {
+  no_images
   image_row "$API_ID" "rogo-core-api:$SHA"
   image_row "$WEB_ID" "rogo-core-web:$SHA"
 }
@@ -979,7 +1001,7 @@ expect_rc 0
 expect_out "rogo: rogo-core-api:$SHA is $API_REF (image id $API_ID)"
 expect_out "rogo: rogo-core-web:$SHA is $WEB_REF (image id $WEB_ID)"
 expect_out "skipping pnpm check"
-expect_out "reusing them, nothing to build"
+expect_out "are on this box — nothing to build"
 expect_warnings 0
 log_lacks "pnpm check"
 log_lacks "docker compose build"
@@ -998,6 +1020,7 @@ log_lacks "pnpm check"
 end
 
 begin_release prod "admin push: a local image whose ID is not the handed-over one -> check runs, one warning"
+no_images
 image_row "$API_ID" "rogo-core-api:$SHA"
 image_row "sha256:built-web" "rogo-core-web:$SHA"
 handed_over_ids
@@ -1007,7 +1030,7 @@ expect_warnings 1
 expect_out "rogo: WARNING rogo-core-api:$SHA / rogo-core-web:$SHA do not carry the handed-over digests or image IDs"
 expect_not_out "skipping pnpm check"
 log_has "pnpm check"
-expect_out "reusing them, nothing to build"
+expect_out "are on this box — nothing to build"
 no_admin_request
 end
 
@@ -1052,14 +1075,12 @@ log_lacks "docker compose build"
 no_admin_request
 end
 
-begin_release prod "--rebuild: handed-over images are not used, pnpm check runs and both images are built"
+begin_release prod "REFUSED: --rebuild — a deploy never builds"
 agent_pulled; handed_over
 run_release --rebuild
-expect_rc 0
-expect_out "rogo: --rebuild — no handed-over images are used"
-log_has "pnpm check"
-log_has "docker compose build api web proxy"
-no_admin_request
+expect_rc 1
+expect_refused "a deploy never builds images"
+log_lacks " build "
 end
 
 begin "the handed-over refs and the instance are forwarded over --box"
@@ -1102,7 +1123,7 @@ end
 # ── prune ──
 
 prune_sha() { printf '%040d' "$1" | tr '0-9' 'a-j' | sed 's/^./f/'; }  # a fixed fake SHA per n
-begin_release prod "prune: every record's SHA (prod and develop) and the newest 5 kept, the rest removed by ID"
+begin_release prod "prune: every record's SHA (prod and develop) and the newest one kept, the rest removed by ID"
 # The daemon, newest first: S1 S2 <prev> S3 S4 S5 S6 S7 S8, then a dangling
 # local build. Develop (another checkout of this product) records S8 current.
 for n in 1 2; do
@@ -1121,11 +1142,11 @@ run_release --no-check
 expect_rc 0
 expect_out "rogo: images: keep $(prune_sha 8) (_repos/rogo-core-develop/.deploy/current)"
 expect_out "rogo: images: keep $PREV (_repos/rogo-core-prod/.deploy/previous)"
-for id in img-api-6 img-web-6 img-api-7 img-web-7 dangling; do log_has "docker image rm -f sha256:$id"; done
-for id in img-api-1 img-web-1 img-api-5 img-web-5 img-api-8 img-api-prev built-api-; do log_lacks "docker image rm -f sha256:$id"; done
-expect_out "rogo: images: kept 16, removed 5 (every recorded SHA and the newest 5)"
-# What is left: the new SHA, <prev>, S1-S5 and S8 — both images each.
-for sha in "$SHA" "$PREV" "$(prune_sha 1)" "$(prune_sha 5)" "$(prune_sha 8)"; do
+for id in img-api-2 img-web-2 img-api-5 img-web-5 img-api-6 img-web-6 img-api-7 img-web-7 dangling; do log_has "docker image rm -f sha256:$id"; done
+for id in img-api-1 img-web-1 img-api-8 img-api-prev built-api-; do log_lacks "docker image rm -f sha256:$id"; done
+expect_out "rogo: images: kept 8, removed 13 (every recorded SHA and the newest 1)"
+# What is left: the new SHA, <prev>, S1 and S8 — both images each.
+for sha in "$SHA" "$PREV" "$(prune_sha 1)" "$(prune_sha 8)"; do
   grep -qF "rogo-core-api:$sha" "$T/stub/images.tsv" || fail "rogo-core-api:$sha was removed"
 done
 grep -qF "rogo-core-api:$(prune_sha 6)" "$T/stub/images.tsv" && fail "rogo-core-api:S6 is still there"
@@ -1226,6 +1247,7 @@ begin_release prod "REFUSED: a rollback across prisma migrations" add_migration
 # The new SHA is deployed and recorded; rolling back goes to <prev>, which lacks its migration.
 printf 'SHA_CURRENT=%s\n' "$SHA" >"$T/shyfox/rogo-core/_repos/rogo-core-prod/.deploy/current"
 printf 'SHA_CURRENT=%s\n' "$PREV" >"$T/shyfox/rogo-core/_repos/rogo-core-prod/.deploy/previous"
+on_box "$PREV"
 run_rollback --no-check
 expect_rc 1
 expect_refused "rolling back across prisma migrations"
@@ -1528,6 +1550,7 @@ begin_release prod-2 "named instance on its own machine: rollback to a fixed-por
 printf 'SHA_CURRENT=%s\n' "$SHA" >"$T/shyfox/rogo-core/_repos/rogo-core-prod-2/.deploy/current"
 printf 'SHA_CURRENT=%s\n' "$PREV" >"$T/shyfox/rogo-core/_repos/rogo-core-prod-2/.deploy/previous"
 [ "$(git -C "$T/shyfox/rogo-core/_repos/rogo-core-prod-2" show "$PREV:docker-compose.prod.yml" | grep -c '127.0.0.1:8080:8080')" -gt 0 ] || fail "previous proxy port is not fixed"
+on_box "$PREV"
 run_rollback --no-check
 expect_rc 0
 expect_out "rogo: verify PASS"
@@ -1541,6 +1564,7 @@ begin_release prod-2 "named instance sharing prod's machine: rollback to a fixed
 prod_beside
 printf 'SHA_CURRENT=%s\n' "$SHA" >"$T/shyfox/rogo-core/_repos/rogo-core-prod-2/.deploy/current"
 printf 'SHA_CURRENT=%s\n' "$PREV" >"$T/shyfox/rogo-core/_repos/rogo-core-prod-2/.deploy/previous"
+on_box "$PREV"
 run_rollback --no-check
 expect_rc 1
 expect_out "port is already allocated (stub, project rogo-core-prod-2)"

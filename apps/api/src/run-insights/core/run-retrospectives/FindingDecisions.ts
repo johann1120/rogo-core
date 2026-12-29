@@ -19,6 +19,7 @@ import type { Logger } from 'pino';
 import type { ChangeRequestGateway } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
 import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
+import { authorOf } from '../../../shared/core/domain/tool-caller.js';
 import type { IEventPublisher } from '../../../shared/core/ports/EventPublisher.port.js';
 import type { OwnedFinding } from '../run-analysis/RunAnalysisService.js';
 import {
@@ -142,10 +143,7 @@ export class FindingDecisions {
       findingId,
       retrospectiveId: retrospective.id,
       customerId: retrospective.customerId,
-      proposer:
-        caller.kind === 'system'
-          ? { kind: 'system', id: caller.systemId }
-          : { kind: 'person', sub: caller.sub },
+      proposer: authorOf(caller),
       rationale,
       draft,
     });

@@ -42,6 +42,13 @@ const nativePlanFiledPayloadSchema = legacyPlanFiledPayloadSchema
   .omit({ features: true, overrides: true, formatVersion: true })
   .extend({
     formatVersion: z.literal(2),
+    workItems: z.array(
+      z.object({
+        ref: z.string().min(1),
+        workItemId: z.string().min(1),
+        created: z.boolean().optional(),
+      }),
+    ),
     areas: z.array(
       z.object({ ref: z.string().min(1), areaId: z.string().min(1), created: z.boolean() }),
     ),

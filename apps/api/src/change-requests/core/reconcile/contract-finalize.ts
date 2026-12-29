@@ -14,9 +14,7 @@
 import { truncate } from '@rogo/api-schemas/primitives';
 import type { InteractiveTicketRow } from '../../../agent-execution/core/domain/interactive-ticket.js';
 import { documentProfileSchema } from '../../../governance/core/document-driven-governance/profile.js';
-import { knownFactsEnginePorts } from '../../../governance/core/known-facts/engine-port.js';
 import { getLogger } from '../../../logger.js';
-import { getAuditEmitter } from '../../../platform/core/ports/AuditEmitter.port.js';
 import { resolvePlanPhaseId } from '../activities/plan-phase-id.js';
 import { bareSubmission, crDocsDirRel } from '../deliverables/index.js';
 import { completionHandoffReason, completionParkOf } from '../doer-reviewer/completion-routing.js';
@@ -30,6 +28,7 @@ import { isLevelRecord } from '../domain/activity-output.js';
 import { completionRunContextFieldsOf } from '../domain/completion-input.js';
 import { contextRequirementsSchema } from '../domain/context-requirement-schema.js';
 import { activityOwner } from '../domain/run-owner.js';
+import { settledPorts } from '../engine-ports.js';
 import { getActivityCatalog } from '../ports/ActivityCatalog.port.js';
 import { getArtifactPersister } from '../ports/ArtifactPersister.port.js';
 import { getChangeRequestService } from '../ports/ChangeRequestService.port.js';
@@ -37,18 +36,13 @@ import { findCompletionWorkspaceFactory } from '../ports/CompletionWorkspaceFact
 import { findCrStore } from '../ports/CrStore.port.js';
 import { getPhaseService } from '../ports/PhaseService.port.js';
 import { getPlanFileStore } from '../ports/PlanFileStore.port.js';
-import { getStepCommentService } from '../ports/StepCommentService.port.js';
 import { pinDeliveredTree } from '../review-protocol/delivered-tree.js';
 import {
   collectPriorOutputForRun,
-  functionalAreaListPorts,
   priorOutputsOfRun,
-  reviewProtocolPorts,
   runFactsOf,
 } from '../review-protocol/engine-ports.js';
 import { DELIVERED_TREE_KEY } from '../review-protocol/revise-base.js';
-import { runToolsPorts } from '../run-tools/registry.js';
-import { runReadsPorts } from '../scope/run-reads.js';
 import { completeAcceptedSubmission } from '../structured-contract/completion/revalidate-submission.js';
 import type { StructuredOutput } from '../structured-contract/index.js';
 import {
@@ -127,16 +121,7 @@ export async function finalizeContractOutput(
   // render against the wrong answer — or refuse outright.
   const stepParameters = await persister.readStepParameters(ticket.activityRecordId);
 
-  const engine = createEngine({
-    persister,
-    comments: getStepCommentService(),
-    audit: getAuditEmitter(),
-    ...reviewProtocolPorts(),
-    ...functionalAreaListPorts(),
-    ...knownFactsEnginePorts(),
-    ...runToolsPorts(),
-    ...runReadsPorts(),
-  });
+  const engine = createEngine(settledPorts());
   const outcome = await engine.runActivity(
     { contract, activityRole: activity?.role ?? 'reviewer' },
     createFinalizeHost(payload, (input, accepted) =>

@@ -86,8 +86,8 @@ Flags:
   --dry-run      print every step, run none of them
   --force        pass FORCE=1 to the recipe (it decides what that overrides)
   --no-check     pass NO_CHECK=1 to the recipe (skips its own test gate)
-  --rebuild      pass REBUILD=1 to the recipe (build the images here even when
-                 they exist or a checked build could be pulled)
+  --rebuild      pass REBUILD=1 to the recipe (Rogo Core and Product refuse it: a
+                 deploy never builds)
 
 The product folder IS the configuration (source root: $SOURCE_ROOT):
   <customer>/<product>/_repos/<repo>-<env>/     the deploy checkout (+ .deploy/ records)
@@ -442,9 +442,9 @@ prune_dumps() {
     return 0
   fi
   local keep raw dump n=0 kept=0 removed=0
-  raw="$(env_key DEPLOY_DUMP_KEEP 10)"
+  raw="$(env_key DEPLOY_DUMP_KEEP 3)"
   case "$raw" in
-    ''|*[!0-9]*) say "dumps: DEPLOY_DUMP_KEEP='$raw' is not a whole number — keeping 10"; keep=10 ;;
+    ''|*[!0-9]*) say "dumps: DEPLOY_DUMP_KEEP='$raw' is not a whole number — keeping 3"; keep=3 ;;
     *)           keep=$((10#$raw)) ;;
   esac
   if [ "$keep" -lt 2 ]; then

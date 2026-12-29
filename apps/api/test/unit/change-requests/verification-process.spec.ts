@@ -1,5 +1,5 @@
 /* eslint-disable security/detect-non-literal-fs-filename -- test-owned child fixtures. */
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -48,6 +48,19 @@ async function assertDead(pidFile: string): Promise<void> {
 }
 
 describe('owned verification process groups', () => {
+  it('gives the command its own temp folder and removes it with what was left in it', async () => {
+    const script = `const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
+process.stdout.write(fs.mkdtempSync(path.join(os.tmpdir(),'left-behind-')));`;
+    const result = await verificationProcess(process.execPath, ['-e', script], {
+      ...options(),
+      env: { PATH: process.env['PATH'], TMPDIR: root },
+    });
+    expect(path.dirname(path.dirname(result.stdout))).toBe(root);
+    await vi.waitFor(async () => {
+      expect(await readdir(root)).toEqual([]);
+    });
+  });
+
   it('preserves separate output and a successful exit', async () => {
     expect(
       await verificationProcess(

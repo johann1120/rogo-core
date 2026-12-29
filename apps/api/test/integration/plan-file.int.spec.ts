@@ -83,6 +83,33 @@ function planFileTool() {
   return tool.act;
 }
 
+const existing = async () =>
+  getProductWorkService().createAndLink(
+    {
+      customerId: CUSTOMER,
+      productId: TEST_IDS.productId,
+      projectId: TEST_IDS.projectId,
+      areaIds: [],
+      opId: 'an-existing-request',
+      by: { kind: 'person', sub: ADA },
+      keepAttachmentIds: [],
+      draft: {
+        kind: 'request',
+        clientId: TEST_IDS.clientId,
+        customerId: CUSTOMER,
+        projectIds: [TEST_IDS.projectId],
+        title: 'Exports please',
+        description: 'We need exports.',
+        reporter: 'Grace',
+        status: 'todo',
+        functionalAreas: [],
+      },
+    },
+    EVERYONE,
+  );
+const naming = (text: string, number: string) =>
+  text.replace('Kind: request', `Kind: request\nExisting: ${number}`);
+
 describe('plan_file', () => {
   let h: TestHarness;
   let billing: string;
@@ -548,6 +575,113 @@ describe('plan_file', () => {
     });
   });
 
+  describe('into a work item that already exists', () => {
+    it('replaces its text and areas, keeps the rest, and creates only the others', async () => {
+      const item = await existing();
+      h.product.planJudge.answer(clean());
+      const checkId = await check(naming(planText, item.displayNumber));
+      const summary = await getPlanFilingService().filingSummary(CUSTOMER, checkId, EVERYONE);
+      expect(summary).toMatchObject({
+        workItems: 2,
+        updatedWorkItems: [{ displayNumber: item.displayNumber, title: 'Exports please' }],
+      });
+      const result = await file(checkId);
+      expect(result.workItems.map((w) => [w.ref, w.created])).toEqual([
+        ['W1', false],
+        ['W3', true],
+        ['W2', true],
+      ]);
+      expect(refs(result)['W1']).toBe(item.id);
+      expect(await itemsOf()).toHaveLength(3);
+      const updated = await detail(item.id);
+      expect(updated).toMatchObject({
+        displayNumber: item.displayNumber,
+        title: 'Export invoices as CSV',
+        reporter: 'Grace',
+        status: 'todo',
+        requestType: 'feature',
+      });
+      expect(updated.guidance).toContain('**P1 — Add the export table**');
+      expect((await h.product.links.getAreas(CUSTOMER, item.id))?.areaIds).toHaveLength(2);
+      expect(await getIntakeActions().latestFor(CUSTOMER, item.id)).toBeNull();
+      expect(await file(checkId)).toEqual({ ...result, again: true });
+    });
+
+    it('gives a request made on the site the plan’s title and text there too', async () => {
+      const item = await existing();
+      const link = await h.product.links.getAreas(CUSTOMER, item.id);
+      await h.product.links.replaceAreas({
+        customerId: CUSTOMER,
+        productId: TEST_IDS.productId,
+        projectId: TEST_IDS.projectId,
+        workItemId: item.id,
+        areaIds: [],
+        opId: 'site-words',
+        by: ADA,
+        baseVersion: link?.version ?? 0,
+        request: { id: item.id, title: 'Exports please', text: 'We need exports.' },
+      });
+      h.product.planJudge.answer(clean());
+      await file(await check(naming(planText, item.displayNumber)));
+      expect(await h.product.links.getAreas(CUSTOMER, item.id)).toMatchObject({
+        requestTitle: 'Export invoices as CSV',
+        requestText: expect.stringContaining('one CSV file'),
+      });
+    });
+
+    it('a failure after the update, then a retry, keeps one work item', async () => {
+      const item = await existing();
+      h.product.planJudge.answer(clean());
+      const checkId = await check(naming(planText, item.displayNumber));
+      vi.spyOn(getWorkItemOrders(), 'put').mockRejectedValueOnce(new Error('away'));
+      await expect(file(checkId)).rejects.toThrow('away');
+      const version = (await detail(item.id)).updatedAt;
+      await file(checkId);
+      expect((await detail(item.id)).updatedAt).toBe(version);
+      expect(await itemsOf()).toHaveLength(3);
+    });
+
+    it('refuses one edited since the check, and one with a change request under way', async () => {
+      const item = await existing();
+      h.product.planJudge.answer(clean());
+      const checkId = await check(naming(planText, item.displayNumber));
+      const draft = await seedChangeRequest(h, { title: 'Exports' });
+      await getWorkItemChangeRequests().link(
+        item.id,
+        {
+          changeRequestId: draft.id,
+          repositoryId: draft.repositoryId,
+          covers: [],
+          after: [],
+          source: MANUAL_SOURCE,
+        },
+        EVERYONE,
+      );
+      await expect(file(checkId)).rejects.toMatchObject({ code: 'STALE' });
+      await expect(check(naming(planText, item.displayNumber))).rejects.toThrow('existing_item');
+      expect((await detail(item.id)).title).toBe('Exports please');
+    });
+
+    it('files a changed plan again into the items it filed before', async () => {
+      h.product.planJudge.answer(clean());
+      const first = await file(await check());
+      const area = first.areas.find((row) => row.ref === 'A2')?.areaId ?? '';
+      const number = (ref: string) =>
+        first.workItems.find((w) => w.ref === ref)?.displayNumber ?? '';
+      const again = planText
+        .replace('Area: new', `Area: ${area}`)
+        .replace('2. Stream the CSV.', '2. Stream the CSV, by month.')
+        .replace('Kind: request', `Kind: request\nExisting: ${number('W1')}`)
+        .replace('Kind: bug', `Kind: bug\nExisting: ${number('W2')}`)
+        .replace('Kind: tech_debt', `Kind: tech_debt\nExisting: ${number('W3')}`);
+      h.product.planJudge.answer({ ...clean(), newAreas: [] });
+      const second = await file(await check(again));
+      expect(refs(second)).toEqual(refs(first));
+      expect(await itemsOf()).toHaveLength(3);
+      expect((await detail(refs(first)['W1'] ?? '')).guidance).toContain('by month');
+    });
+  });
+
   describe('the act (5.7)', () => {
     async function connect(): Promise<Client> {
       if (!h.app.listening) await once(h.app, 'listening');
@@ -599,7 +733,7 @@ describe('plan_file', () => {
       )) as { status: string; requestId: string; summary: string };
       expect(card.status).toBe('needs_approval');
       expect(card.summary).toContain(
-        'File plan Invoice exports and refund audit: 3 work items, 1 new product area, 1 dependency.',
+        'File plan Invoice exports and refund audit: 3 new work items, 1 new product area, 1 dependency.',
       );
       const res = await request(h.app)
         .post(`/api/agent-approvals/${card.requestId}/approve`)

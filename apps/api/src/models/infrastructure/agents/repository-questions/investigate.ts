@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { featureOwner } from '../../../../change-requests/core/domain/run-owner.js';
 import type { DocumentSink } from '../../../../change-requests/core/ports/DocumentSink.port.js';
 import type { FeatureHeadlessRuns } from '../../../../change-requests/core/ports/FeatureHeadlessRuns.port.js';
-import { createEngine } from '../../../../change-requests/core/structured-contract/index.js';
+import {
+  createEngine,
+  type EnginePorts,
+} from '../../../../change-requests/core/structured-contract/index.js';
 import {
   historyEvent,
   questionTraceOwnerId,
@@ -22,7 +25,7 @@ interface Dependencies {
   checkouts: RepositoryQuestionCheckouts;
   runs: () => FeatureHeadlessRuns;
   agentFor: (repositoryId: string) => Promise<string | null>;
-  engine: () => Parameters<typeof createEngine>[0];
+  engine: () => EnginePorts;
   git: Pick<IGitService, 'readFileAtSha'>;
 }
 

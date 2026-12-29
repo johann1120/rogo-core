@@ -246,6 +246,9 @@ export const explainWorkItemResultSchema = z.object({
   workItem: workItemRefSchema,
   // An Epic's Initiative; null for every other kind, or an Epic under none.
   initiative: workItemRefSchema.nullable(),
+  sections: z.array(z.object({ label: z.string(), text: z.string() })),
+  settled: z.array(z.object({ name: z.string(), value: z.string() })),
+  guidance: z.string().nullable(),
   // Its change requests in wave order (an Epic's plan), then the link's order.
   changeRequests: z.array(workItemCrEntrySchema),
   // Every "Done when" line, numbered, and the ones no change request covers. `uncovered` is empty

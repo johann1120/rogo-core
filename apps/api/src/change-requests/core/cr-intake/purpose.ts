@@ -9,7 +9,7 @@
 // - `context`: what a write is besides a message — a comment's anchor, a changed answer, or the
 //   person's shape decision;
 // - `accept`: the comment (or the changed answer) kept and a submitted proposal sent back to
-//   drafting, before the echo; a headless intake answers `'stored'`, record only, so a message never
+//   drafting, before the echo (a message to a hosted analyst leaves it submitted); a headless intake answers `'stored'`, record only, so a message never
 //   opens a hosted session there — and `afterStored` runs its analyst again once the base echoed it;
 // - `acceptAnswer`: an incomplete batch refused (`ANSWERS_INCOMPLETE`) before the echo, the answers
 //   (or the skip) kept and the status moved;
@@ -25,7 +25,6 @@ import { featureSessionKey } from '../../../agent-execution/core/domain/session-
 import type {
   ConversationPurpose,
   PurposeAccess,
-  ToolRef,
 } from '../../../agent-execution/core/ports/ConversationPurposes.port.js';
 import { getConversationStore } from '../../../agent-execution/core/ports/ConversationStore.port.js';
 import {
@@ -88,20 +87,6 @@ export const CR_INTAKE_ACCESS: PurposeAccess = {
   others: null,
 };
 
-// The Rogo tools intake's analyst reads through (11, "Offered by" I): work in flight, the CRs it
-// touches, the work items and their chain, similar work, and how far behind its own intake is. No
-// act: the analyst would decide its own intake.
-export const CR_INTAKE_TOOLSETS: readonly ToolRef[] = [
-  ...['list_crs', 'explain_cr', 'cr_changes', 'cr_documents', 'intake_behind'].map((tool) => ({
-    toolset: 'rogo-cr',
-    tool,
-  })),
-  ...['list_work_items', 'explain_work_item', 'work_chain', 'similar_work'].map((tool) => ({
-    toolset: 'rogo-work',
-    tool,
-  })),
-];
-
 export function buildIntakePurpose(
   service: IntakeService,
   host: () => SessionHost,
@@ -132,8 +117,6 @@ export function buildIntakePurpose(
     },
 
     access: { ...CR_INTAKE_ACCESS, placeOf },
-
-    toolsets: () => CR_INTAKE_TOOLSETS,
 
     contextSchema: intakeContextSchema,
 

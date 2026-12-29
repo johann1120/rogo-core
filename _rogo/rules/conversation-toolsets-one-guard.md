@@ -7,16 +7,16 @@ status: active
 concerns: [security, architecture]
 activities:
   solution_architect: >
-    A conversation that needs Rogo's facts gets toolset tools through its purpose's allow-list.
-    It never mounts a toolset by hand, never passes a System's token to a model, and never
-    offers an act outside the card. The allow-list's entries are the detailed design's.
+    A conversation that needs Rogo's facts gets every person tool from the catalog.
+    It never keeps a list of its own, never mounts a toolset by hand, never passes a System's
+    token to a model, and never offers an act outside the card.
   detailed_design: >
-    A conversation that needs Rogo's facts names toolset tools in its purpose's allow-list
-    (`ConversationPurpose.toolsets`). It never mounts a toolset's server by hand, never passes a
+    A conversation that needs Rogo's facts gets every person tool (`personTools`).
+    It never keeps a list of its own, never mounts a toolset's server by hand, never passes a
     System's token to a model, and never offers an act outside the card.
   planner: >
-    A new conversation purpose or conversational tool needs an allow-list entry, a `TOOL_ACCESS`
-    row, and its open path calling `mountFor` / `mountForId` and `withToolsets`. The person's
+    A new conversational tool needs a catalog row and a `TOOL_ACCESS` row; a new purpose needs
+    its open path calling `mountFor` / `mountForId` and `withToolsets`. The person's
     editor uses the same guard directly; every tool still needs its access row.
   coder: >
     For conversations, mount through `mountFor` / `mountForId` and `withToolsets` from
@@ -56,9 +56,10 @@ the change adds reaches a person in a conversation only as a card.
 How a session gets its tools:
 
 - The Rogo toolsets are `rogo-cr`, `rogo-work`, `rogo` and `rogo-ops`.
-- Each purpose names the tools it offers (`ConversationPurpose.toolsets`).
+- Every purpose is offered the same tools: every catalog row offered to people (`personTools`).
+  None keeps a list of its own. A site Ask and a full-access Ask follow `askAccessPolicy`.
 - At every session open, its open path asks `mountToolsets` for the servers.
-- `mountToolsets` keeps the allow-list's catalog rows offered to people (`callers: 'any'`).
+- `mountToolsets` keeps the catalog rows offered to people (`callers: 'any'`).
 - It asks `ConversationAccess.offeredTools` for the person whose action opened the session: their
   grants ∩ the conversation's scope.
 - It wraps each tool with 12's tool guard.
@@ -88,8 +89,12 @@ the same permission checks without mounting a conversation, and asks before ever
   person.
 - A card-less act calls its person runner directly, and refuses a conversation.
 - Reads marked `editorOnly` also stay out of conversations.
-- Existing purpose lists and cards remain unchanged (`_plans/every-tool-in-my-editor.md`, decided
+- Cards remain unchanged (`_plans/every-tool-in-my-editor.md`, decided
   2026-10-21).
+
+A headless step reaches the same tools through `rogo_tools` and `rogo_call` on its own server, and
+through the same guard (`callGuarded`): held to its change request's customer, its acts alone only
+where the policy says so and never on its own change request, every other act an approval request.
 
 To hold: the spec that keeps it — named in the detailed design's `verification`, under
 `apps/api/test/` — exists and passes at code review.

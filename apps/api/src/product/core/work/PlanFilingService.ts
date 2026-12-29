@@ -7,6 +7,7 @@
 
 import type { PlanCheckResult, PlanContext, PlanProblem } from '@rogo/api-schemas';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
+import type { WorkItemEdits } from '../../../work-tracking/core/ports/WorkItemEdits.port.js';
 import type { WorkItemReader } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
 import type {
   CurrentPlanCheckRecord,
@@ -20,7 +21,7 @@ import type { PlanContextReader } from './plan-context.js';
 import type { PlanFileResult, PlanFiler } from './plan-file.js';
 import { judgePlanFit, type PlanFitContext } from './plan-fit.js';
 import { type ParsedPlan, parsePlanGrid } from './plan-grid.js';
-import { checkPlanGrid, type PlanRulesContext } from './plan-grid-rules.js';
+import { checkPlanGrid, type ExistingWork, type PlanRulesContext } from './plan-grid-rules.js';
 import { planDigest } from './plan-text.js';
 
 export interface PlanCheckInput {
@@ -36,6 +37,7 @@ export interface PlanFilingDeps {
   readonly filings: IPlanFilingStore;
   readonly judge: () => PlanFitJudge;
   readonly workItems: WorkItemReader;
+  readonly edits: () => WorkItemEdits;
   // The filing's owner (Phase 5).
   readonly filer: PlanFiler;
 }
@@ -112,11 +114,25 @@ export class PlanFilingService {
         'This legacy check is readable through plan_history only',
       );
     const context = await this.deps.context.read(customerId, check.repositoryId, viewer);
+    const updated = await Promise.all(
+      check.grid.workItems.map(async ({ existing }) => {
+        if (existing === null) return [];
+        const item = await this.deps.workItems.get(customerId, existing, viewer);
+        return [
+          {
+            id: existing,
+            displayNumber: item?.displayNumber ?? existing,
+            title: item?.title ?? '',
+          },
+        ];
+      }),
+    );
     return {
       checkId: check.id,
       title: check.grid.plan.title,
       projectId: context.project.id,
-      workItems: check.grid.workItems.length,
+      workItems: check.grid.workItems.filter((item) => item.existing === null).length,
+      updatedWorkItems: updated.flat(),
       newProductAreas: check.grid.areas.filter((area) => area.areaId === null).length,
       newFunctionalAreas: [
         ...new Set(check.grid.workItems.flatMap((item) => item.newFunctionalAreas)),
@@ -127,12 +143,40 @@ export class PlanFilingService {
   }
 
   // The open work items of the customer a grid's dependencies name by number or id.
-  private async dependencyTargets(customerId: string, parsed: ParsedPlan, viewer: Viewer) {
-    const named = new Set(
+  private dependencyTargets(customerId: string, parsed: ParsedPlan, viewer: Viewer) {
+    return this.openWorkNamed(
+      customerId,
       parsed.grid.workItems.flatMap((item) =>
         item.dependsOn.flatMap((dep) => ('workItem' in dep.on ? [dep.on.workItem] : [])),
       ),
+      viewer,
     );
+  }
+
+  private async existingWork(
+    customerId: string,
+    parsed: ParsedPlan,
+    viewer: Viewer,
+  ): Promise<ExistingWork[]> {
+    const rows = await this.openWorkNamed(
+      customerId,
+      parsed.grid.workItems.flatMap((item) => (item.existing === null ? [] : [item.existing])),
+      viewer,
+    );
+    const work = await Promise.all(
+      rows.map(async ({ id }) => {
+        const item = await this.deps.workItems.detail(customerId, id, viewer);
+        if (item === null) return [];
+        const { displayNumber, title, kind, projectIds } = item;
+        const underDelivery = await this.deps.edits().underDelivery(customerId, id, viewer);
+        return [{ id, displayNumber, title, kind, projectIds, underDelivery }];
+      }),
+    );
+    return work.flat();
+  }
+
+  private async openWorkNamed(customerId: string, words: readonly string[], viewer: Viewer) {
+    const named = new Set(words);
     const found = new Map<string, { id: string; displayNumber: string }>();
     for (const target of named) {
       const rows = await this.deps.workItems.list(
@@ -178,6 +222,7 @@ export class PlanFilingService {
       synchronization: context.synchronization,
       functionalAreaIds: context.functionalAreas.map((a) => a.id),
       openWorkItems: await this.dependencyTargets(input.customerId, parsed, viewer),
+      existingWork: await this.existingWork(input.customerId, parsed, viewer),
     };
     const rules = checkPlanGrid(parsed, rulesContext);
     const errors = [...headerProblems(parsed, context), ...rules.errors];
@@ -256,7 +301,13 @@ export class PlanFilingService {
         productId: context.product.id,
         projectId: context.project.id,
       },
-      grid: parsed.grid,
+      grid: {
+        ...parsed.grid,
+        workItems: parsed.grid.workItems.map((item) => ({
+          ...item,
+          existing: rules.updates.get(item.ref) ?? null,
+        })),
+      },
       edges: rules.edges,
       errors: outcome.errors,
       warnings,

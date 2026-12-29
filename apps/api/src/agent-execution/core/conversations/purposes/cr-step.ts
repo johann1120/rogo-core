@@ -13,11 +13,7 @@
 
 import { getSubjectCustomers } from '../../../../platform/core/ports/SubjectCustomers.port.js';
 import { getAgentSessionService } from '../../ports/AgentSessionService.port.js';
-import type {
-  ConversationPurpose,
-  PurposeAccess,
-  ToolRef,
-} from '../../ports/ConversationPurposes.port.js';
+import type { ConversationPurpose, PurposeAccess } from '../../ports/ConversationPurposes.port.js';
 import { findConversationRoom } from '../../ports/ConversationRoom.port.js';
 import type { ConversationView } from '../../ports/Conversations.port.js';
 import { getInteractiveTicketService } from '../../ports/InteractiveTicketService.port.js';
@@ -40,17 +36,6 @@ export const CR_STEP_ACCESS: PurposeAccess = {
   },
 };
 
-// The Rogo tools a CR step's hosted session reads through (11, "Offered by" S): its CR's story,
-// changes, documents, events and logs, and whether Rogo can work. No act: a doer would decide its
-// own ticket.
-export const CR_STEP_TOOLSETS: readonly ToolRef[] = [
-  ...['explain_cr', 'cr_changes', 'cr_documents', 'cr_events', 'cr_logs'].map((tool) => ({
-    toolset: 'rogo-cr',
-    tool,
-  })),
-  { toolset: 'rogo-ops', tool: 'system_status' },
-];
-
 export const crStepPurpose: ConversationPurpose = {
   id: CR_STEP_PURPOSE_ID,
   keyPrefix: null,
@@ -72,8 +57,6 @@ export const crStepPurpose: ConversationPurpose = {
   },
 
   access: CR_STEP_ACCESS,
-
-  toolsets: () => CR_STEP_TOOLSETS,
 
   turnText: (_conv, input) => Promise.resolve(input.text),
 

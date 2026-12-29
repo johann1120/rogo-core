@@ -5,7 +5,7 @@ import { PRODUCT_ACT_INPUTS as inputs } from '@rogo/api-schemas';
 
 import { registerApprovalExecutor } from '../../../platform/core/agent-approvals/executors.js';
 import type { CatalogTool } from '../../../platform/core/agent-toolsets/Toolsets.port.js';
-import { personCardAct } from '../../../platform/features/agent-interface/person-card-act.js';
+import { personAct } from '../../../platform/features/agent-interface/act-tool.js';
 import { catalogTool } from '../../../platform/features/mcp/catalog-tool.js';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { ToolCaller } from '../../../shared/core/domain/actor.js';
@@ -16,7 +16,7 @@ import { personOf } from './common.js';
 const NAME = 'plan_file';
 
 const DESCRIPTION =
-  "File a plan into Rogo as one act, by the `checkId` of a clean `plan_grid_check` (no errors, `fit.status: checked`): creates its new product areas (with their descriptions and parents through repository alignment), creates each work item with its complete product area set with its \"Done when\" lines, functional areas and the phases' steps as its proposed approach, and writes the dependencies between them. Files the payload that check stored — never a grid you send. Refused when the check has errors, or the product or code map changed since it (STALE: check again), or an earlier version of the same plan file has open work items. A repeat returns what was filed. Starts no intake: each work item's intake is the person's next step. Always asks a person first.";
+  "File a plan into Rogo as one act, by the `checkId` of a clean `plan_grid_check` (no errors, `fit.status: checked`): creates its new product areas (with their descriptions and parents through repository alignment), creates each work item — or, where the plan names one on an `Existing:` line, replaces that work item’s text and areas — with its complete product area set with its \"Done when\" lines, functional areas and the phases' steps as its proposed approach, and writes the dependencies between them. Files the payload that check stored — never a grid you send. Refused when the check has errors, or the product or code map changed since it (STALE: check again), or an earlier version of the same plan file has open work items this one does not update, or a work item it updates already has a change request. A repeat returns what was filed. Starts no intake: each work item's intake is the person's next step. Always asks a person first.";
 
 type Args = ReturnType<typeof inputs.plan_file.parse>;
 
@@ -38,7 +38,15 @@ function words(facts: Record<string, unknown> | undefined, args: Args): string {
     named.length > 0
       ? `, ${String(named.length)} new functional ${noun} (${named.join(', ')})`
       : '';
-  return `File plan ${title}: ${count('workItems', 'work item', 'work items')}, ${count('newProductAreas', 'new product area', 'new product areas')}${added}, ${count('dependencies', 'dependency', 'dependencies')}.`;
+  const updates = fact.get('updatedWorkItems');
+  const replaced = (Array.isArray(updates) ? updates : []).map(
+    (row: { displayNumber: string; title: string }) => `${row.displayNumber} "${row.title}"`,
+  );
+  const replaces =
+    replaced.length === 0
+      ? ''
+      : ` Replaces the title, description, “Done when”, proposed approach and areas of ${replaced.join(', ')}.`;
+  return `File plan ${title}: ${count('workItems', 'new work item', 'new work items')}, ${count('newProductAreas', 'new product area', 'new product areas')}${added}, ${count('dependencies', 'dependency', 'dependencies')}.${replaces}`;
 }
 
 const run = (caller: ToolCaller, args: Args, viewer: Viewer) =>
@@ -47,7 +55,7 @@ const run = (caller: ToolCaller, args: Args, viewer: Viewer) =>
   );
 
 export function planActs(): { tool: CatalogTool; register: () => void }[] {
-  const handle = personCardAct({
+  const handle = personAct({
     name: NAME,
     input: inputs.plan_file,
     run,
@@ -61,6 +69,7 @@ export function planActs(): { tool: CatalogTool; register: () => void }[] {
         checkId: summary.checkId,
         title: summary.title,
         workItems: summary.workItems,
+        updatedWorkItems: summary.updatedWorkItems,
         newProductAreas: summary.newProductAreas,
         newFunctionalAreas: summary.newFunctionalAreas,
         dependencies: summary.dependencies,

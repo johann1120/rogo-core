@@ -9,7 +9,7 @@ scripts/box-janitor/test/run-tests.sh            # its tests, every outside comm
 Every stack on the box — local, develop, prod, e2e and CR previews — runs in one OrbStack VM. On
 2026-10-13 the VM's btrfs hit ENOSPC and went `forced readonly`, and prod stopped with everything
 else. This script is the part of the box janitor (`_plans/box-disk-maintenance.md`, Phase 7) that
-runs **on the host**, daily, from the host's scheduler: it watches what a container cannot see. The
+runs **on the host**, hourly, from the host's scheduler: it watches what a container cannot see. The
 Docker cleanup is the janitor sidecar's (`docker/janitor/janitor.sh`, the `rogo-box` stack's `janitor`
 service; `_docs/environments.md`, "The janitor sidecar"), never this script's.
 
@@ -116,8 +116,8 @@ it runs the prod checkout's copy and keeps its record in `_prod/data/`.
    real run records it; `cache-cap` alarms until the build-cache cap is in `docker.json` (`_docs/deploy.md`, First
    bring-up step 4).
 
-2. **Write the launchd agent**, `~/Library/LaunchAgents/ai.shyfox.rogo.host-check.plist` — daily at
-   09:00 (a run missed while the Mac sleeps runs on wake), from the tracked template. From the prod
+2. **Write the launchd agent**, `~/Library/LaunchAgents/ai.shyfox.rogo.host-check.plist` — every hour
+   (a run missed while the Mac sleeps runs on wake), from the tracked template. From the prod
    checkout:
 
    ```sh
@@ -141,10 +141,10 @@ it runs the prod checkout's copy and keeps its record in `_prod/data/`.
 3. **Load it and run it once now**, in the same shell (`$SOURCE_ROOT` from step 2):
 
    ```bash
-   mkdir -p "$SOURCE_ROOT/shyfox/rogo/_prod/data/host-check"   # launchd opens StandardErrorPath before the script runs
+   mkdir -p "$SOURCE_ROOT/shyfox/rogo-core/_prod/data/host-check"   # launchd opens StandardErrorPath before the script runs
    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/ai.shyfox.rogo.host-check.plist
    launchctl kickstart -p gui/$(id -u)/ai.shyfox.rogo.host-check
-   tail -n 5 "$SOURCE_ROOT/shyfox/rogo/_prod/data/host-check/host-check.log"
+   tail -n 5 "$SOURCE_ROOT/shyfox/rogo-core/_prod/data/host-check/host-check.log"
    ```
 
    `launchctl bootstrap` also answers `5: Input/output error` when the job is **already loaded** —
@@ -157,7 +157,7 @@ it runs the prod checkout's copy and keeps its record in `_prod/data/`.
 
 4. **Check it fires:** `ROGO_HOST_CHECK_MIN_FREE_GB=10000 scripts/box-janitor/rogo-host-check --no-notify`
    (threshold above free space) alarms `disk` and exits 1; drop `--no-notify` to see the
-   notification. The next morning, the log has the scheduled run's lines.
+   notification. An hour later, the log has the scheduled run's lines.
 
 To remove it: `launchctl bootout gui/$(id -u)/ai.shyfox.rogo.host-check`, then delete the plist.
 
@@ -171,7 +171,7 @@ box's name and paths out of the repo. The launchd agent is one of the box-level 
 outside `SOURCE_ROOT` — the whole list, with why each lives where it does, is `_docs/deploy.md`,
 "Box state vs repo state" — and, like the `~/bin` wrappers (R15), it is the box's own file and may
 name the box's literal root. The script in the repo names no box; it derives every path. Nothing
-else depends on the job: without it the box loses only this daily alarm.
+else depends on the job: without it the box loses only this hourly alarm.
 
 ## Changing it
 

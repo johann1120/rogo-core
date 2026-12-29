@@ -1,8 +1,8 @@
 // `mountToolsets` (_plans/mvp-rework/11-rogo-toolsets.md, R5, "Mounting into a conversation"): the
 // Rogo toolsets a conversation's session is handed at each open, first or resume.
 //
-//   candidates  the purpose's allow-list (`ConversationPurpose.toolsets(conv)`), each a catalog
-//               row that exists; a System's tool (`callers: 'systems'`, 12's `sys`) is never one
+//   candidates  every catalog tool a person may be offered (`personTools`), the same for every
+//               purpose; a site Ask has its own list, a full-access Ask every tool
 //   offered     `ConversationAccess.offeredTools` for the person whose action opened the session
 //               (12: their grants ∩ the conversation's scope; `rogo-x` only with no customer)
 //   mounted     one server per toolset, `serverName` = the toolset id, so the wire names are the
@@ -30,6 +30,7 @@ import {
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { parseSiteSubject } from '../../../shared/core/domain/site-subject.js';
 import { type AskAccessPolicy, askAccessPolicy } from '../assist/access-policy.js';
+import { conversationTools } from '../assist/person-tools.js';
 import { pictureServer, picturesGuidance } from '../assist/pictures.js';
 import type { SiteActivityToolDeps } from '../assist/site-activity.js';
 import {
@@ -53,11 +54,7 @@ import { PeopleBook } from '../domain/model-redaction.js';
 import type { IAgentSessionLog } from '../ports/AgentSessionLog.port.js';
 import { type IConversationAccess, sessionViewer } from '../ports/ConversationAccess.port.js';
 import type { ConversationCallers } from '../ports/ConversationCallers.port.js';
-import {
-  type ConversationPurpose,
-  purposeById,
-  type ToolRef,
-} from '../ports/ConversationPurposes.port.js';
+import { purposeById, type ToolRef } from '../ports/ConversationPurposes.port.js';
 import { type ConversationView, getConversations } from '../ports/Conversations.port.js';
 import {
   type ConversationToolsets,
@@ -289,16 +286,12 @@ function bindSiteWork(
   };
 }
 
-function candidatesOf(
-  policy: AskAccessPolicy,
-  purpose: ConversationPurpose | undefined,
-  conversation: ConversationView,
-): readonly ToolRef[] {
+function candidatesOf(policy: AskAccessPolicy): readonly ToolRef[] {
   if (policy.everyTool)
     return toolsets().flatMap((set) =>
       set.tools.map((tool) => ({ toolset: set.id, tool: tool.name })),
     );
-  return mountable(policy.tools ?? purpose?.toolsets?.(conversation) ?? []);
+  return mountable(conversationTools(policy.access));
 }
 
 function hiddenFromOpener(
@@ -309,9 +302,17 @@ function hiddenFromOpener(
   return policy.ownerOnly && opener !== conversation.openedBy;
 }
 
+function offersAct(offered: readonly ToolRef[]): boolean {
+  return offered.some(
+    (ref) =>
+      getToolset(ref.toolset as ToolsetId).tools.find((tool) => tool.name === ref.tool)?.effect ===
+      'act',
+  );
+}
+
 function mountedResult(
   conversation: ConversationView,
-  access: AskAccessPolicy['access'],
+  policy: AskAccessPolicy,
   servers: SessionToolServer[],
   offered: readonly ToolRef[],
   { reads, pictures, extra }: Awaited<ReturnType<typeof additionalServers>>,
@@ -327,7 +328,7 @@ function mountedResult(
     {
       conversationId: conversation.id,
       purpose: conversation.purpose,
-      ...(conversation.purpose === 'assist' && { access }),
+      ...(conversation.purpose === 'assist' && { access: policy.access }),
       tools: named.map((ref) => `${ref.toolset}.${ref.tool}`),
     },
     'conversation.toolsets.mounted',
@@ -335,7 +336,11 @@ function mountedResult(
   return {
     toolsets: servers,
     allowedTools: named.map((ref) => toolWireNameIn(ref.toolset as ToolsetId, ref.tool)),
-    promptLine: [promptLineOf(named), picturesGuidance(extra.map((ref) => ref.tool))]
+    promptLine: [
+      promptLineOf(named),
+      conversation.purpose !== 'assist' && offersAct(offered) ? policy.actLine : '',
+      picturesGuidance(extra.map((ref) => ref.tool)),
+    ]
       .filter(Boolean)
       .join(' '),
   };
@@ -392,7 +397,7 @@ export class ConversationToolsetsService implements ConversationToolsets {
     const policy = askAccessPolicy(
       conversation.purpose === 'assist' ? conversation.askAccess : undefined,
     );
-    const candidates = candidatesOf(policy, purpose, conversation);
+    const candidates = candidatesOf(policy);
     const siteReads = policy.access === 'site';
     if (purpose === undefined) return NOTHING_MOUNTED;
 
@@ -442,7 +447,7 @@ export class ConversationToolsetsService implements ConversationToolsets {
       const server = guardedServer(getToolset(id), offered, ctx);
       servers.push(bindSiteWork(server, conversation, siteReads, callerOf));
     }
-    return mountedResult(conversation, policy.access, servers, offered, additional);
+    return mountedResult(conversation, policy, servers, offered, additional);
   }
 
   // Whose grants decide the offer, and the running turn's sender until the first message is taken.

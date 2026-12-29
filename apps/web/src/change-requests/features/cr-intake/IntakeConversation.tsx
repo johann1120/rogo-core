@@ -235,7 +235,7 @@ export function IntakeConversation(props: IntakeConversationProps) {
         }
         {...(intake.status === 'submitted' && {
           composerNote:
-            'The proposal is submitted. Anything you write sends it back to the analyst.',
+            'The proposal is submitted. You can ask about it here and still approve it, until the analyst revises it.',
         })}
         {...((!hosted || readOnly) && { composer: null })}
       />

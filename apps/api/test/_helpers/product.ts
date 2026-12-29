@@ -238,6 +238,7 @@ import { getRequestReads } from '../../src/work-tracking/core/ports/RequestReads
 import { getRequestWrites as getRequestWritesForSite } from '../../src/work-tracking/core/ports/RequestWrites.port.js';
 import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import { getWorkItemCreator } from '../../src/work-tracking/core/ports/WorkItemCreator.port.js';
+import { getWorkItemEdits } from '../../src/work-tracking/core/ports/WorkItemEdits.port.js';
 import { getWorkItemOrders } from '../../src/work-tracking/core/ports/WorkItemOrders.port.js';
 import { getWorkItemProposals } from '../../src/work-tracking/core/ports/WorkItemProposals.port.js';
 import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
@@ -499,6 +500,7 @@ export function testProduct(
   );
 
   const productWork = new ProductWorkService({
+    edits: getWorkItemEdits,
     cancellation: new RequestCancellationService({
       ended: (ids) =>
         getChangeRequestGateway()
@@ -579,6 +581,7 @@ export function testProduct(
   });
   registerPlanFilingService(
     new PlanFilingService({
+      edits: getWorkItemEdits,
       context: planContext,
       checks: planChecks,
       filings: planFilings,

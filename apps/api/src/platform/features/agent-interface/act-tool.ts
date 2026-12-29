@@ -56,37 +56,49 @@
 // interface's `gatherRefusalOf` names; an interface without one leaves the throw unclassified
 // (the approval asks `effectOf`). The policy is not asked again: the person decided.
 
-import { randomUUID } from 'node:crypto';
-
-import type { NeedsApprovalResult } from '@rogo/api-schemas';
+import {
+  type ActPreview,
+  type NeedsApprovalResult,
+  reversibleActResultSchema,
+} from '@rogo/api-schemas';
 import type { ZodObject, z } from 'zod';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
-import type { ActionAuditContext, ActionVia } from '../../../shared/core/domain/action-audit.js';
+import type { ActionAuditContext } from '../../../shared/core/domain/action-audit.js';
 import {
-  actorFromId,
-  actorId,
+  headlessRunIdOf,
+  type PersonViaModelActor,
   type SystemActor,
   type ToolCaller,
 } from '../../../shared/core/domain/actor.js';
-import { hasFullAskAccess } from '../../../shared/core/domain/ask-access.js';
+import { inConversation, inEditor } from '../../../shared/core/domain/tool-caller.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
-import type {
-  ApprovalRequest,
-  ApprovalSubject,
-} from '../../core/agent-approvals/ApprovalRequests.port.js';
+import type { ApprovalSubject } from '../../core/agent-approvals/ApprovalRequests.port.js';
 import { getApprovalService } from '../../core/agent-approvals/ApprovalService.js';
+import { actRoute } from '../../core/agent-approvals/act-route.js';
 import {
   type ApprovalEffect,
   type ApprovalExecution,
   ApprovalExecutionError,
   type ApprovalExecutor,
-  approvalExecutors,
   assertFactsUnchanged,
-  registerApprovalExecutor,
 } from '../../core/agent-approvals/executors.js';
-import type { CatalogAct, CatalogActRequested } from '../../core/agent-toolsets/Toolsets.port.js';
-import { agentActionFact } from '../../core/audit/action.js';
-import { emitAudit } from '../../core/ports/AuditEmitter.port.js';
+import type {
+  CatalogAct,
+  CatalogActRequested,
+  CatalogActVerdict,
+} from '../../core/agent-toolsets/Toolsets.port.js';
+import {
+  type ActOutcome,
+  aloneAudit,
+  auditAct,
+  describer,
+  executorOf,
+  fileAct,
+  requesterOf,
+  runsAtOnce,
+} from './act-steps.js';
+
+export { type ActOutcome, registerActToolExecutors } from './act-steps.js';
 
 export type PolicyDecision = 'alone' | 'approval';
 
@@ -116,21 +128,6 @@ export interface ActContext<PolicyFacts> {
   executionId: string;
   // What `gather` read, right before the act.
   gathered: Gathered<PolicyFacts>;
-}
-
-// What an act did. `refused` and `failed`: nothing took effect.
-export interface ActOutcome {
-  status: 'done' | 'reused' | 'refused' | 'failed';
-  says: string;
-  output: unknown;
-  // True when the service the act called already wrote this act's `agent` context onto its own
-  // audit line — or, for `reused`, did on the first execution. Otherwise the mechanism writes the
-  // act's one line itself: `agent.action_taken`.
-  audited?: boolean;
-  // A refused or failed act: the service's code, as its route answers it.
-  refusal?: string;
-  // An act alone whose facts moved: gather and decide again, once.
-  again?: boolean;
 }
 
 export interface ActToolDefinition<Name extends string, PolicyFacts, S extends ZodObject> {
@@ -197,26 +194,6 @@ export interface GatherRefusal {
   refusal: string;
 }
 
-// The act's one audit line, when its service wrote none: `agent.action_taken` with the act's
-// `agent` context and the outcome it had.
-export function auditAct(
-  name: string,
-  subject: ApprovalSubject,
-  audit: ActionAuditContext,
-  outcome: ActOutcome,
-): void {
-  if (outcome.audited === true) return;
-  emitAudit({
-    type: 'agent.action_taken',
-    subject: subject.kind === 'change_request' ? { changeRequestId: subject.id } : {},
-    payload: {
-      tool: name,
-      subject: { kind: subject.kind, id: subject.id },
-      agent: agentActionFact(audit, outcome.status),
-    },
-  });
-}
-
 export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodObject>(
   bound: ActInterface<Name, PolicyFacts, Extra>,
   definition: ActToolDefinition<Name, PolicyFacts, S>,
@@ -230,6 +207,49 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
     return { verdict: bound.policyOf(name, gathered.policyFacts), gathered };
   };
 
+  const file = (
+    by: ToolCaller,
+    args: Args,
+    gathered: Gathered<PolicyFacts>,
+    verdict: PolicyVerdict,
+  ) =>
+    fileAct({
+      name,
+      by,
+      subject: gathered.subject,
+      args,
+      facts: gathered.facts,
+      reason: args.reason,
+      policy: verdict.reason,
+    });
+
+  const actNow = async (
+    by: ToolCaller,
+    args: Args,
+    gathered: Gathered<PolicyFacts>,
+    policy: string,
+    viewer: Viewer,
+    { executionId, last }: { executionId?: string | undefined; last: boolean },
+  ): Promise<(ActedAnswer & Extra) | 'again'> => {
+    const audit = aloneAudit(name, by, args.reason, executionId);
+    const outcome = await definition.act(
+      args,
+      { by, audit, executionId: audit.executionId, gathered },
+      viewer,
+    );
+    if (outcome.again === true && !last) return 'again';
+    auditAct(name, gathered.subject, audit, outcome);
+    return {
+      status: outcome.status,
+      decision: 'alone',
+      policy,
+      says: outcome.says,
+      ...bound.resultOf(gathered.subject),
+      executionId: audit.executionId,
+      output: outcome.output,
+    };
+  };
+
   // One decision and what follows it; `again` when the act alone asked to decide again.
   const attempt = async (
     system: SystemActor,
@@ -238,44 +258,17 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
     viewer: Viewer,
   ): Promise<ActAnswer<Extra> | 'again'> => {
     const { verdict, gathered } = await decide(system, args, viewer);
-    const requestedBy = actorId(system);
-    if (verdict.decision === 'approval') {
-      const { result } = await getApprovalService().request({
-        subject: gathered.subject,
-        tool: name,
-        args: { ...args },
-        facts: gathered.facts,
-        reason: args.reason,
-        requestedBy,
-      });
-      return { ...result, policy: verdict.reason };
+    if (actRoute({ way: 'system', decision: verdict.decision }) === 'request') {
+      const { status, requestId, summary, approveUrl, policy } = await file(
+        system,
+        args,
+        gathered,
+        verdict,
+      );
+      return { status, requestId, summary, approveUrl, policy };
     }
-    const executionId = definition.aloneExecutionId?.(args, gathered) ?? randomUUID();
-    const audit: ActionAuditContext = {
-      tool: name,
-      decision: 'alone',
-      reason: args.reason,
-      requestedBy,
-      approvedBy: null,
-      requestId: null,
-      executionId,
-    };
-    const outcome = await definition.act(
-      args,
-      { by: system, audit, executionId, gathered },
-      viewer,
-    );
-    if (outcome.again === true && !last) return 'again';
-    auditAct(name, gathered.subject, audit, outcome);
-    return {
-      status: outcome.status,
-      decision: 'alone',
-      policy: verdict.reason,
-      says: outcome.says,
-      ...bound.resultOf(gathered.subject),
-      executionId,
-      output: outcome.output,
-    };
+    const executionId = definition.aloneExecutionId?.(args, gathered);
+    return actNow(system, args, gathered, verdict.reason, viewer, { executionId, last });
   };
 
   const run = async (
@@ -298,42 +291,21 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
         definition.personOnly?.(definition.input.parse(raw ?? {})) ?? false,
     }),
     perform: async (by, raw, viewer: Viewer) => {
-      if (hasFullAskAccess(by) && !(await catalog.personOnly?.(by, raw))) {
+      const personOnly = (await catalog.personOnly?.(by, raw)) === true;
+      if (runsAtOnce(by, { decision: 'approval', personOnly })) {
         const args = definition.input.parse(raw ?? {}) as Args;
         await definition.preflight?.(by, args, viewer);
         const { gathered } = await decide(by, args, viewer);
-        const executionId = randomUUID();
-        const via = viaOf(by);
-        const audit: ActionAuditContext = {
-          tool: name,
-          decision: 'alone',
-          access: 'full',
-          reason: args.reason,
-          requestedBy: actorId(by),
-          approvedBy: null,
-          requestId: null,
-          executionId,
-          ...(via !== null && { via }),
-        };
-        const outcome = await definition.act(args, { by, audit, executionId, gathered }, viewer);
-        auditAct(name, gathered.subject, audit, outcome);
-        return {
-          status: outcome.status,
-          decision: 'alone',
-          policy: 'This Ask has full access: the person authorized immediate audited acts.',
-          says: outcome.says,
-          ...bound.resultOf(gathered.subject),
-          executionId,
-          output: outcome.output,
-        };
-      }
-      if (by.kind !== 'person_via_model' || by.way !== 'editor') {
-        throw new HttpError(
-          403,
-          'EDITOR_ONLY',
-          'Only a person in their own editor performs an act.',
+        return actNow(
+          by,
+          args,
+          gathered,
+          'This Ask has full access: the person authorized immediate audited acts.',
+          viewer,
+          { last: true },
         );
       }
+      if (!inEditor(by)) throw new Error('unreachable: only an editor files and approves');
       const filed = await catalog.request(by, raw, viewer);
       const { request } = await getApprovalService().approve(filed.requestId, by.sub, viewer);
       return {
@@ -353,25 +325,7 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
       const args = definition.input.parse(raw ?? {}) as Args;
       await definition.preflight?.(by, args, viewer);
       const { verdict, gathered } = await decide(by, args, viewer);
-      const via = viaOf(by);
-      const { result, request, created } = await getApprovalService().request({
-        subject: gathered.subject,
-        tool: name,
-        args: { ...args },
-        facts: gathered.facts,
-        reason: args.reason,
-        requestedBy: actorId(by),
-        ...(via !== null && { via }),
-      });
-      return {
-        status: 'needs_approval',
-        requestId: result.requestId,
-        summary: result.summary,
-        approveUrl: result.approveUrl,
-        policy: verdict.reason,
-        expiresAt: request.expiresAt,
-        created,
-      };
+      return file(by, args, gathered, verdict);
     },
   };
 
@@ -390,55 +344,26 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
     }
   };
 
-  const argsOf = (execution: Pick<ApprovalExecution, 'request'>): Args =>
-    definition.input.parse(execution.request.args) as Args;
+  const argsOf = (raw: unknown): Args => definition.input.parse(raw) as Args;
 
-  const executor: ApprovalExecutor = {
-    describe: (request) => {
-      const parsed = definition.input.safeParse(request.args);
-      return parsed.success ? definition.describe(parsed.data, request.facts) : name;
-    },
-    run: async (execution, viewer: Viewer) => {
-      const args = argsOf(execution);
-      const by = requesterOf(execution.request);
-      if (by === null) {
-        throw new ApprovalExecutionError(
-          `The request was filed by ${execution.request.requestedBy}, neither a System nor a person through a model; nothing was done.`,
-        );
-      }
+  const executor = executorOf<Args>({
+    name,
+    parse: argsOf,
+    describe: describer(name, definition.input, (args, facts) => definition.describe(args, facts)),
+    actsAs: ({ request }) => requesterOf(request),
+    requesters: 'neither a System nor a person through a model',
+    run: async (args, by, audit, execution, viewer) => {
       const gathered = await regather(by, args, viewer);
       assertFactsUnchanged(execution.request.facts, gathered.facts);
-      const audit: ActionAuditContext = {
-        tool: name,
-        decision: 'approval',
-        reason: execution.request.reason,
-        requestedBy: execution.request.requestedBy,
-        approvedBy: execution.approvedBy,
-        requestId: execution.request.id,
-        executionId: execution.executionId,
-        ...(execution.request.via !== null && { via: execution.request.via }),
-      };
-      const outcome = await definition.act(
-        args,
-        {
-          by,
-          audit,
-          executionId: execution.executionId,
-          gathered,
-        },
-        viewer,
-      );
-      auditAct(name, gathered.subject, audit, outcome);
-      if (outcome.status === 'refused' || outcome.status === 'failed') {
-        throw new ApprovalExecutionError(outcome.says, undefined, outcome.refusal);
-      }
-      return { status: outcome.status, says: outcome.says, output: outcome.output };
+      const { executionId } = execution;
+      const outcome = await definition.act(args, { by, audit, executionId, gathered }, viewer);
+      return { outcome, subject: gathered.subject };
     },
     effectOf: async (execution) => {
       if (definition.effectOf === undefined) return { status: 'not_done' };
-      return definition.effectOf(argsOf(execution), execution);
+      return definition.effectOf(argsOf(execution.request.args), execution);
     },
-  };
+  });
 
   return {
     name,
@@ -451,40 +376,160 @@ export function actTool<Name extends string, PolicyFacts, Extra, S extends ZodOb
   };
 }
 
-// How a person through a model filed a request: the conversation and the session's model, or the
-// editor. Null for a System.
-export function viaOf(caller: ToolCaller): ActionVia | null {
-  if (caller.kind === 'system') return null;
-  return caller.way === 'conversation'
-    ? { conversationId: caller.conversationId, model: caller.model }
-    : { editor: caller.client };
+const PERSON_POLICY: CatalogActVerdict = {
+  decision: 'approval',
+  reason: 'A person approves every act asked for in a conversation.',
+};
+
+export interface PersonActDefinition<S extends ZodObject> {
+  readonly name: string;
+  readonly input: S;
+  readonly policy?: CatalogActVerdict;
+  readonly reversible?: boolean;
+  preview?(args: z.infer<S>): ActPreview | undefined;
+  beforeUndo?(caller: ToolCaller, args: z.infer<S>): Promise<void>;
+  replayUndo?(
+    caller: ToolCaller,
+    args: z.infer<S>,
+    viewer: Viewer,
+  ): Promise<{ output: unknown } | null>;
+  // The runner the table already runs, for any caller.
+  run(caller: ToolCaller, args: z.infer<S>, viewer: Viewer): Promise<unknown>;
+  // What the request is about: a change request or a work item, as the approval page shows it.
+  subjectOf(caller: ToolCaller, args: z.infer<S>, viewer: Viewer): Promise<ApprovalSubject>;
+  // The fingerprint a conversation's request is filed on, read again at approve: facts that moved
+  // refuse the approval STALE. Left out, the request carries none.
+  gather?(caller: ToolCaller, args: z.infer<S>, viewer: Viewer): Promise<Record<string, unknown>>;
+  // The call in words, for the card and the approval page; `facts` is the fingerprint it was filed
+  // on, when the definition gathers one.
+  describe(args: z.infer<S>, facts?: Record<string, unknown>): string;
+  // The call as it is filed, when it is reshaped first (`work_item_create`'s "Other fields"): the
+  // card, the stored request and the run all see these args. Left out, the parsed args.
+  prepare?(args: z.infer<S>): z.infer<S>;
 }
 
-// Who an approved request acts as: the requesting System, the person through their editor, or the
-// person through the conversation with the model the request stored (an id alone carries no
-// model). Null for anyone else — a person's own id.
-export function requesterOf(
-  request: Pick<ApprovalRequest, 'requestedBy' | 'via'>,
-): ToolCaller | null {
-  const by = actorFromId(request.requestedBy);
-  if (by.kind === 'system') return by;
-  if (by.kind !== 'person_via_model') return null;
-  if (by.way === 'editor') return by;
-  const via = request.via;
-  const model = via !== null && 'conversationId' in via ? via.model : null;
-  return { ...by, model };
+export interface PersonAct {
+  readonly name: string;
+  readonly catalog: CatalogAct;
+  readonly executor: ApprovalExecutor;
 }
 
-// Registers each act tool's approval executor on the process's registry — from the composition
-// root and the integration harness, never at import (the harness clears the registry between
-// specs). A tool whose own executor is already registered is skipped; another executor under its
-// name throws, as the registry does.
-export function registerActToolExecutors(
-  tools: readonly { readonly name: string; readonly executor: ApprovalExecutor }[],
-): void {
-  const registry = approvalExecutors();
-  for (const tool of tools) {
-    if (registry.get(tool.name) === tool.executor) continue;
-    registerApprovalExecutor(tool.name, tool.executor);
-  }
+function undoneBy(by: ToolCaller): void {
+  if (!inConversation(by))
+    throw new HttpError(403, 'PERSON_ONLY', 'Undo is a person’s action in a conversation.');
+}
+
+export function personAct<S extends ZodObject>(definition: PersonActDefinition<S>): PersonAct {
+  type Args = z.infer<S>;
+  const { name } = definition;
+  const policy = definition.policy ?? PERSON_POLICY;
+  const reversible = definition.reversible === true;
+  if (policy.decision === 'alone' && !reversible)
+    throw new Error(`${name}: an alone act must declare reversible:true`);
+  const parse = (raw: unknown): Args => definition.input.parse(raw ?? {});
+  const prepared = (raw: unknown): Args => {
+    const parsed = parse(raw);
+    return definition.prepare === undefined ? parsed : definition.prepare(parsed);
+  };
+
+  const actNow = async (
+    by: ToolCaller,
+    args: Args,
+    viewer: Viewer,
+    { reason, before }: { reason: string; before?: () => Promise<void> },
+  ): Promise<unknown> => {
+    const subject = await definition.subjectOf(by, args, viewer);
+    await before?.();
+    const output = await definition.run(by, args, viewer);
+    if (before === undefined && policy.decision === 'alone')
+      reversibleActResultSchema.parse(output);
+    const says = definition.describe(args);
+    auditAct(name, subject, aloneAudit(name, by, reason), { status: 'done', says, output });
+    return output;
+  };
+
+  const catalog: CatalogAct = {
+    reversible,
+    decide: () => Promise.resolve(policy),
+    ...(reversible && {
+      undo: async (by: ToolCaller, raw: unknown, viewer: Viewer) => {
+        undoneBy(by);
+        const args = prepared(raw);
+        return actNow(by, args, viewer, {
+          reason: 'The person chose Undo.',
+          before: async () => definition.beforeUndo?.(by, args),
+        });
+      },
+    }),
+    ...(reversible &&
+      definition.replayUndo !== undefined && {
+        replayUndo: async (by: ToolCaller, raw: unknown, viewer: Viewer) => {
+          undoneBy(by);
+          return definition.replayUndo?.(by, prepared(raw), viewer) ?? null;
+        },
+      }),
+    request: async (by, raw, viewer: Viewer) => {
+      const args = prepared(raw);
+      const subject = await definition.subjectOf(by, args, viewer);
+      const facts = (await definition.gather?.(by, args, viewer)) ?? {};
+      return fileAct({
+        name,
+        by,
+        subject,
+        args,
+        facts,
+        reason: definition.describe(args, facts),
+        policy: policy.reason,
+        preview: definition.preview?.(args),
+        filedArgs: definition.prepare === undefined ? undefined : args,
+      });
+    },
+    perform: async (by, raw, viewer: Viewer) => {
+      if (!runsAtOnce(by, { decision: policy.decision, reversible }))
+        return definition.run(by, parse(raw), viewer);
+      const args = prepared(raw);
+      return actNow(by, args, viewer, { reason: definition.describe(args) });
+    },
+  };
+
+  const executor = executorOf<Args>({
+    name,
+    parse,
+    describe: describer(name, definition.input, (args, facts) => definition.describe(args, facts)),
+    actsAs: approverOf,
+    requesters: 'not a person through a model',
+    run: async (args, by, _audit, { request }, viewer) => {
+      if (definition.gather !== undefined)
+        assertFactsUnchanged(request.facts, await definition.gather(by, args, viewer));
+      return {
+        outcome: await outcomeOf(by, args, request.facts, viewer),
+        subject: request.subject,
+      };
+    },
+    effectOf: () => Promise.resolve({ status: 'not_done' }),
+  });
+
+  const outcomeOf = async (
+    by: ToolCaller,
+    args: Args,
+    facts: Record<string, unknown>,
+    viewer: Viewer,
+  ): Promise<ActOutcome> => {
+    const says = definition.describe(args, facts);
+    try {
+      return { status: 'done', says, output: await definition.run(by, args, viewer) };
+    } catch (error) {
+      if (!(error instanceof HttpError)) throw error;
+      return { status: 'refused', says: error.message, output: null, refusal: error.code };
+    }
+  };
+
+  return { name, catalog, executor };
+}
+
+function approverOf({ request, approvedBy }: ApprovalExecution): PersonViaModelActor | null {
+  const by = requesterOf(request);
+  if (by?.kind !== 'system') return by;
+  const runId = headlessRunIdOf(by);
+  return runId === null ? null : { kind: 'person_via_model', way: 'run', sub: approvedBy, runId };
 }

@@ -5,7 +5,11 @@
 // belong to several owners, and a file nothing links to for a day is swept
 // (`_rogo/architecture/attachments.md`).
 
-import type { AttachmentOwnerKind, AttachmentStoredContentType } from '@rogo/api-schemas';
+import {
+  type AttachmentOwnerKind,
+  type AttachmentStoredContentType,
+  attachmentRefsIn,
+} from '@rogo/api-schemas';
 
 import type { PersonActor } from '../../../shared/core/domain/actor.js';
 import { DomainError } from '../../../shared/core/domain/errors.js';
@@ -55,6 +59,7 @@ export type AttachmentRefusal =
   | 'TOO_LARGE'
   | 'UNSUPPORTED_TYPE'
   | 'CONTENT_MISMATCH'
+  | 'UNSAFE_ARCHIVE'
   | 'LINKED'
   | 'TOO_MANY';
 
@@ -94,6 +99,14 @@ export interface Attachments {
   remove(id: string): Promise<void>;
   // One pass of the sweep; null when another process holds its lease.
   sweep(): Promise<AttachmentSweepResult | null>;
+}
+
+export function filesNamedBy(input: object): string[] {
+  const sent = 'attachmentIds' in input ? (input.attachmentIds as string[] | undefined) : undefined;
+  const named = Object.values(input).flatMap((value) =>
+    typeof value === 'string' ? attachmentRefsIn(value) : [],
+  );
+  return [...new Set([...(sent ?? []), ...named])];
 }
 
 export function askConversationOwner(id: string): AttachmentOwner {

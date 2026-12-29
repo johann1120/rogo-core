@@ -153,6 +153,7 @@ import { workFactsOf } from '../../src/work-tracking/core/agent-interface/facts.
 import { namesOf } from '../../src/work-tracking/core/agent-interface/reads.js';
 import { GuardedWorkItemCompletion } from '../../src/work-tracking/core/agent-interface/work-item-completion.js';
 import { FactsWorkStatus } from '../../src/work-tracking/core/agent-interface/work-status.js';
+import { AttachmentAccessService } from '../../src/work-tracking/core/attachments/attachment-access.js';
 import { attachmentSubjectResolvers } from '../../src/work-tracking/core/attachments/subject-customers.js';
 import {
   getAuthorPeople,
@@ -549,6 +550,10 @@ import {
   resetRedoRequests,
 } from '../../src/change-requests/core/ports/RedoRequests.port.js';
 import {
+  registerRequestFiles,
+  resetRequestFiles,
+} from '../../src/change-requests/core/ports/RequestFiles.port.js';
+import {
   registerRestartCloser,
   resetRestartCloser,
 } from '../../src/change-requests/core/ports/RestartCloser.port.js';
@@ -576,6 +581,7 @@ import {
   registerWorkflowDefinitionService,
   resetWorkflowDefinitionService,
 } from '../../src/change-requests/core/ports/WorkflowDefinitionService.port.js';
+import { RequestFilesService } from '../../src/change-requests/core/request-files/RequestFilesService.js';
 import {
   CrStoreRecordPlacement,
   CrStoreRunHistory,
@@ -660,6 +666,7 @@ import {
   resetDocumentCatalog,
 } from '../../src/governance/core/ports/DocumentCatalog.port.js';
 import { InMemoryFunctionalAreaStore } from '../../src/governance/infrastructure/git/InMemoryFunctionalAreaStore.js';
+import { EDITOR_TOOLS } from '../../src/infrastructure/editor-tools.js';
 import { nextActionsService } from '../../src/infrastructure/next-action-subjects.js';
 import { runToolTable } from '../../src/infrastructure/run-tools.js';
 import { configureAsk } from '../../src/models/core/ask/ask.js';
@@ -730,7 +737,6 @@ import {
   resetCustomerService,
 } from '../../src/organization/core/ports/CustomerService.port.js';
 import { registerGrants, resetGrants } from '../../src/organization/core/ports/Grants.port.js';
-import { registerOperatorTools } from '../../src/organization/core/ports/OperatorTools.port.js';
 import {
   getOrgDirectory,
   registerOrgDirectory,
@@ -749,7 +755,6 @@ import {
   resetRepositoryService,
 } from '../../src/organization/core/ports/RepositoryService.port.js';
 import { organizationSubjectResolvers } from '../../src/organization/core/subject-customers.js';
-import { OPERATOR_TOOLS } from '../../src/organization/features/identity/operator-tools.js';
 import { InMemoryApprovalRequests } from '../../src/platform/core/agent-approvals/__fakes__/InMemoryApprovalRequests.js';
 import {
   ApprovalService,
@@ -763,6 +768,7 @@ import {
   registerSignalOutbox,
   resetSignalOutbox,
 } from '../../src/platform/core/agent-signals/SignalOutbox.port.js';
+import { registerEditorTools } from '../../src/platform/core/agent-toolsets/EditorTools.port.js';
 import { resetToolsets } from '../../src/platform/core/agent-toolsets/Toolsets.port.js';
 import {
   DISPATCH_ACTS,
@@ -928,9 +934,24 @@ import {
   resetWorkflowEngine,
 } from '../../src/shared/core/ports/WorkflowEngine.port.js';
 import { workItemAskStart } from '../../src/work-tracking/core/assist-starts/work-item.js';
+import { AttachmentContent } from '../../src/work-tracking/core/attachments/attachment-content.js';
 import { AttachmentsService } from '../../src/work-tracking/core/attachments/attachments.js';
 import { FakeAttachmentStore } from '../../src/work-tracking/core/attachments/ports/__fakes__/FakeAttachmentStore.js';
 import { MOCKUP_GUIDE } from '../../src/work-tracking/core/domain/mockup.js';
+import { FakeArchiveReader } from '../../src/work-tracking/core/ports/__fakes__/FakeArchiveReader.js';
+import {
+  registerArchiveReader,
+  resetArchiveReader,
+} from '../../src/work-tracking/core/ports/ArchiveReader.port.js';
+import {
+  registerAttachmentAccess,
+  resetAttachmentAccess,
+} from '../../src/work-tracking/core/ports/AttachmentAccess.port.js';
+import {
+  registerAttachmentContent,
+  resetAttachmentContent,
+} from '../../src/work-tracking/core/ports/AttachmentContent.port.js';
+import { getAttachmentOwners } from '../../src/work-tracking/core/ports/AttachmentOwners.port.js';
 import {
   AttachmentRefusedError,
   getAttachments,
@@ -955,6 +976,11 @@ import {
   registerWorkItemCreator,
   resetWorkItemCreator,
 } from '../../src/work-tracking/core/ports/WorkItemCreator.port.js';
+import {
+  getWorkItemFiles,
+  registerWorkItemFiles,
+  resetWorkItemFiles,
+} from '../../src/work-tracking/core/ports/WorkItemFiles.port.js';
 import {
   registerWorkItemOrders,
   resetWorkItemOrders,
@@ -1016,6 +1042,7 @@ import { RepositoryFunctionalAreasService } from '../../src/work-tracking/core/w
 import { workItemSubjectResolvers } from '../../src/work-tracking/core/work-items/subject-customers.js';
 import { WorkItemChangeRequestsService } from '../../src/work-tracking/core/work-items/work-item-change-requests.js';
 import { WorkItemCreatorService } from '../../src/work-tracking/core/work-items/work-item-creator.js';
+import { WorkItemFilesService } from '../../src/work-tracking/core/work-items/work-item-files.js';
 import { WorkItemReaderService } from '../../src/work-tracking/core/work-items/work-item-reader.js';
 import { WorkItemsInFlightService } from '../../src/work-tracking/core/work-items/work-items-in-flight.js';
 import { registerWorkActExecutors } from '../../src/work-tracking/features/agent-interface/act-tools.js';
@@ -1423,6 +1450,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   );
   // The CR folder is the store's export (one-cr-store 9.1), as production wires it.
   registerCrFolderExport(new CrFolderExport());
+  registerRequestFiles(new RequestFilesService());
   registerStepCommentService(new TestStepComments(store));
   // cr:test seeds — the real SeedService over the fakes; a seed's run history is restored into
   // the CR store document (3.6, one-cr-store 6.1).
@@ -1602,8 +1630,16 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
     }),
   );
   registerRecordedAuthors(new RecordedAuthorResolver(getAuthorPeople));
+  registerWorkItemFiles(
+    new WorkItemFilesService({
+      store: () => workItems,
+      attachments: getAttachments,
+      changed: (customerId, id) => signalRequest(customerId, id),
+    }),
+  );
   registerRequestWrites(
     new WorkItemRequestWrites({
+      files: getWorkItemFiles,
       store: () => workItems,
       notes: getWorkItemNoteStore,
       attachments: getAttachments,
@@ -1653,7 +1689,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   // wiring does.
   registerCrToolset();
   registerWorkToolset();
-  registerOperatorTools(OPERATOR_TOOLS);
+  registerEditorTools(EDITOR_TOOLS);
   registerBotToolsets();
   registerProductActExecutors();
   registerProductToolset(repositoryQuestionTools());
@@ -1676,7 +1712,22 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
   const signalOutbox = new InMemorySignalOutbox();
   registerSignalOutbox(signalOutbox);
   const attachments = new FakeAttachmentStore();
-  registerAttachments(new AttachmentsService({ store: attachments, retentionHours: 24 }));
+  registerArchiveReader(new FakeArchiveReader());
+  registerAttachmentContent(new AttachmentContent(new FakeArchiveReader()));
+  registerAttachmentAccess(
+    new AttachmentAccessService({
+      attachments: getAttachments,
+      owners: getAttachmentOwners,
+      subjects: getSubjectCustomers,
+    }),
+  );
+  registerAttachments(
+    new AttachmentsService({
+      store: attachments,
+      archives: new FakeArchiveReader(),
+      retentionHours: 24,
+    }),
+  );
   const systems = new FakeSystemStore();
   registerSystemStore(systems);
   registerActors(new ActorResolver(systems, people));
@@ -2210,6 +2261,7 @@ export function resetAllPorts(): void {
   resetProducedDocumentRepository();
   resetCrDocumentRetention();
   resetCrFolderExport();
+  resetRequestFiles();
   resetCrControlInputs();
   resetStepCommentService();
   resetWorkflowDefinitionService();
@@ -2273,6 +2325,10 @@ export function resetAllPorts(): void {
   resetApprovalExecutors();
   resetSignalOutbox();
   resetAttachments();
+  resetArchiveReader();
+  resetAttachmentContent();
+  resetAttachmentAccess();
+  resetWorkItemFiles();
   resetSystemStore();
   resetActors();
   resetGrants();

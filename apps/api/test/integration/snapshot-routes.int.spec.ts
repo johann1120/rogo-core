@@ -20,6 +20,7 @@ import { EVENTS_REPLAY_MAX_AGE_HOURS } from '../../src/platform/core/domain/sett
 import type { EventLogRow } from '../../src/shared/core/domain/event-log.js';
 import { getGitService } from '../../src/shared/core/ports/GitService.port.js';
 import { createCrWithBranch } from '../_helpers/change-requests.js';
+import { closeEditors, editorOf } from '../_helpers/editor-session.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 async function seedCr(): Promise<string> {
@@ -60,6 +61,11 @@ function evidenceAttempt(crId: string, agentId: string, inputData: Record<string
     placeOnRetry: false,
   });
 }
+
+const ofAttempt = (changeRequestId: string, activityRecordId: string) => ({
+  changeRequestId,
+  activityRecordId,
+});
 
 function readEvidence(harness: TestHarness, crId: string, recordId: string) {
   return request(harness.app)
@@ -422,6 +428,10 @@ describe('GET /api/change-requests/:id/events', () => {
     expect((await read(other.id, held.id)).status).toBe(404);
     expect((await read(other.id, foreign.id)).status).toBe(404);
     expect((await read(cr.id, 'not-an-id')).status).toBe(400);
+    const editor = await editorOf(harness, 'tester');
+    expect(await editor.ok('cr_review_evidence', ofAttempt(cr.id, held.id))).toEqual(body);
+    await editor.refused('cr_review_evidence', ofAttempt(other.id, held.id));
+    await closeEditors();
   });
 
   it('GET /:id/step-files and /file read retained CR documents and hide editor drafts', async () => {
@@ -447,6 +457,11 @@ describe('GET /api/change-requests/:id/events', () => {
       .set('Authorization', 'Bearer test');
     expect(list.status).toBe(200);
     expect(list.body.data).toEqual({ dir, files: [`${dir}/result.md`] });
+    const editor = await editorOf(harness, 'tester');
+    expect(
+      await editor.ok('cr_step_files', { changeRequestId: cr.id, stepKey: 'step-1/cycle-1' }),
+    ).toEqual(list.body.data);
+    await closeEditors();
 
     const notes = encodeURIComponent(`${dir}/notes.md`);
     const committed = await request(harness.app)

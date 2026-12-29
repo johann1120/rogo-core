@@ -18,6 +18,31 @@ import { getAgentTraceRepository } from '../../core/ports/AgentTraceRepository.p
 import { authorizeTraceAccess } from './tenant-access.js';
 import { DEFAULT_CR_TURN_LIMIT, requireCr, turnsOf } from './turns.js';
 
+export async function toolCallsOf(changeRequestId: string, activityRecordId: string) {
+  await requireCr(changeRequestId);
+  const turns = await getAgentTraceRepository().listTurnsForActivity(activityRecordId);
+  getLogger().info(
+    { changeRequestId, activityRecordId, action: 'list_activity_tool_calls' },
+    'agent_trace.access',
+  );
+  return {
+    // An activity record id is addressed through its CR; a record of
+    // another CR reads as no turns, never as that CR's calls.
+    turns: turns
+      .filter((turn) => turn.changeRequestId === changeRequestId)
+      .map((turn) => ({
+        agentSessionId: turn.agentSessionId,
+        turnIndex: turn.turnIndex,
+        startedAt: turn.startedAt,
+        toolCalls: turn.toolCalls.map((call) => ({
+          name: call.name,
+          input: call.input,
+          ...(call.isError !== undefined && { isError: call.isError }),
+        })),
+      })),
+  };
+}
+
 export const agentTraceRouter: ExpressRouter = Router();
 
 // All turns captured for a CR (across its activities), oldest first.
@@ -97,30 +122,7 @@ agentToolCallsRouter.get(
   async (req, res, next) => {
     try {
       const { id, activityRecordId } = req.params as { id: string; activityRecordId: string };
-      await requireCr(id);
-      const turns = await getAgentTraceRepository().listTurnsForActivity(activityRecordId);
-      getLogger().info(
-        { changeRequestId: id, activityRecordId, action: 'list_activity_tool_calls' },
-        'agent_trace.access',
-      );
-      res.json({
-        data: {
-          // An activity record id is addressed through its CR; a record of
-          // another CR reads as no turns, never as that CR's calls.
-          turns: turns
-            .filter((turn) => turn.changeRequestId === id)
-            .map((turn) => ({
-              agentSessionId: turn.agentSessionId,
-              turnIndex: turn.turnIndex,
-              startedAt: turn.startedAt,
-              toolCalls: turn.toolCalls.map((call) => ({
-                name: call.name,
-                input: call.input,
-                ...(call.isError !== undefined && { isError: call.isError }),
-              })),
-            })),
-        },
-      });
+      res.json({ data: await toolCallsOf(id, activityRecordId) });
     } catch (error) {
       next(error);
     }

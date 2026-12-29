@@ -73,21 +73,39 @@ async function orHttp<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+export async function knownFactsOf(changeRequestId: string) {
+  const facts = await serviceOrThrow().forChangeRequest(changeRequestId);
+  return facts.map((fact) => wireOf(fact));
+}
+
+export async function decideKnownFact(
+  id: string,
+  actor: KnownFactActor,
+  body: KnownFactDecisionBody,
+) {
+  return wireOf(await orHttp(() => serviceOrThrow().decide(id, actor, body)));
+}
+
+export async function retireKnownFact(
+  id: string,
+  actor: KnownFactActor,
+  { decision }: KnownFactRetirementBody,
+) {
+  return wireOf(await orHttp(() => serviceOrThrow().decideRetirement(id, actor, decision)));
+}
+
 knownFactsRouter.get('/', validate({ query: knownFactsQuerySchema }), async (req, res) => {
   const { changeRequestId } = req.query as unknown as KnownFactsQuery;
-  const facts = await serviceOrThrow().forChangeRequest(changeRequestId);
-  res.json({ data: facts.map((fact) => wireOf(fact)) });
+  res.json({ data: await knownFactsOf(changeRequestId) });
 });
 
 knownFactsRouter.post(
   '/:id/decision',
   validate({ params: factIdParamSchema, body: knownFactDecisionBodySchema }),
   async (req, res) => {
-    const actor = personOf(req);
     const { id } = req.params as { id: string };
     const body = req.body as KnownFactDecisionBody;
-    const fact = await orHttp(() => serviceOrThrow().decide(id, actor, body));
-    res.json({ data: wireOf(fact) });
+    res.json({ data: await decideKnownFact(id, personOf(req), body) });
   },
 );
 
@@ -95,10 +113,8 @@ knownFactsRouter.post(
   '/:id/retirement',
   validate({ params: factIdParamSchema, body: knownFactRetirementBodySchema }),
   async (req, res) => {
-    const actor = personOf(req);
     const { id } = req.params as { id: string };
-    const { decision } = req.body as KnownFactRetirementBody;
-    const fact = await orHttp(() => serviceOrThrow().decideRetirement(id, actor, decision));
-    res.json({ data: wireOf(fact) });
+    const body = req.body as KnownFactRetirementBody;
+    res.json({ data: await retireKnownFact(id, personOf(req), body) });
   },
 );

@@ -5,7 +5,6 @@ import {
   registerStepIns,
   resetStepIns,
 } from '../../src/change-requests/core/ports/StepIns.port.js';
-import { env } from '../../src/env.js';
 import { FakeGrants } from '../../src/organization/core/ports/__fakes__/FakeGrants.js';
 import { FakePeopleStore } from '../../src/organization/core/ports/__fakes__/FakePeopleStore.js';
 import { registerGrants } from '../../src/organization/core/ports/Grants.port.js';
@@ -14,46 +13,15 @@ import { authBypassMiddleware } from '../../src/platform/features/middleware/aut
 import { errorMiddleware } from '../../src/platform/features/middleware/errors.js';
 import { guardPeople } from '../../src/platform/features/middleware/people.js';
 import { routeAccess } from '../../src/platform/features/middleware/route-access.js';
-import { guardSystems, routesOf } from '../../src/platform/features/middleware/systems.js';
+import { guardSystems } from '../../src/platform/features/middleware/systems.js';
 import { buildExpressApp } from '../../src/server.js';
 import { onLoopback } from '../_helpers/loopback.js';
+import { mounted } from '../_helpers/mounted-routes.js';
 import { TestStepIns } from '../_helpers/store-records.js';
 import { buildTestApp, resetAllPorts, TEST_IDS } from './_setup.js';
 
 afterEach(resetAllPorts);
 afterEach(resetStepIns);
-
-function mounted(mode: 'production' | 'development', people: FakePeopleStore) {
-  const original = env.NODE_ENV;
-  const mounts = vi.spyOn(Router.prototype as Router, 'use');
-  try {
-    env.NODE_ENV = mode;
-    const { app, store } = buildTestApp(people);
-    const paths = new Map<unknown, string>();
-    for (const args of mounts.mock.calls as unknown[][]) {
-      const [prefix, ...handlers] = args;
-      if (typeof prefix !== 'string') continue;
-      for (const handler of handlers) paths.set(handler, prefix);
-    }
-    const [root] = app.listeners('request') as unknown as { router: Router }[];
-    if (!root) throw new Error('Missing Express listener');
-    function descend(router: unknown, base: string) {
-      paths.set(router, base);
-      for (const layer of (router as { stack: { handle: { stack?: unknown } }[] }).stack) {
-        if (layer.handle.stack) descend(layer.handle, base + (paths.get(layer.handle) ?? ''));
-      }
-    }
-    descend(root.router, '');
-    const rows = routesOf(root.router).flatMap((route) => {
-      const path = (paths.get(route.router) ?? '') + route.path;
-      return route.methods.map((method) => ({ method, path, people: route.people }));
-    });
-    return { app, rows, store };
-  } finally {
-    mounts.mockRestore();
-    env.NODE_ENV = original;
-  }
-}
 
 const id = '00000000-0000-4000-8000-000000001111';
 const methods = ['get', 'post', 'patch', 'put', 'delete'] as const;

@@ -49,6 +49,7 @@ import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { PersonActor, ToolCaller } from '../../../shared/core/domain/actor.js';
 import { authorOf } from '../../../shared/core/domain/tool-caller.js';
 import { withOtherFields } from '../domain/other-fields.js';
+import { filesNamedBy } from '../ports/Attachments.port.js';
 import { getWorkItemCreator } from '../ports/WorkItemCreator.port.js';
 import {
   type CapturedProposalIdea,
@@ -65,6 +66,7 @@ import { kindRules } from './kinds.js';
 import { logWorkItem } from './log.js';
 import { getWorkItemLog } from './ports/WorkItemLog.port.js';
 import type { WorkItemProposalStore } from './ports/WorkItemProposalStore.port.js';
+import { holdFiles, holdFilesAgain, releaseFiles } from './proposal-files.js';
 import { validateWorkItem } from './validation.js';
 import { createProblems } from './work-item-service.js';
 
@@ -77,6 +79,7 @@ export interface WorkItemProposalsDeps {
       projectId: string;
       title: string;
       body: string;
+      fileIds: string[];
       opId: string;
       by: string;
     },
@@ -161,7 +164,11 @@ export function proposalIdeaBody(proposal: WorkItemProposal): string {
   const sections = Object.entries(proposal.draft)
     .filter(
       ([key, value]) =>
-        key !== 'title' && key !== 'description' && value !== undefined && value !== '',
+        key !== 'title' &&
+        key !== 'description' &&
+        key !== 'attachmentIds' &&
+        value !== undefined &&
+        value !== '',
     )
     .map(([key, value]) => `## ${labels.get(key) ?? key}\n\n${String(value)}`);
   return [proposal.draft.description, ...sections, `## Why\n\n${proposal.rationale}`].join('\n\n');
@@ -208,12 +215,14 @@ export class WorkItemProposalsService implements WorkItemProposals {
       changeRequestId: input.changeRequestId ?? null,
       fileInProjectId: input.fileInProjectId ?? null,
     };
+    await holdFiles(fresh, viewer);
     const added = await this.deps.store.add(fresh, this.createdSignal(fresh));
     if (added !== null) {
       logProposal(added, 'work_item.proposal.proposed');
       await this.relayed();
       return this.linked(added);
     }
+    await releaseFiles(fresh.id);
     // Another call proposed the key first.
     const raced = await this.deps.store.byKey(proposer, customerId, input.key);
     if (raced === null) throw new Error(`proposal ${input.key} vanished after a unique violation`);
@@ -370,12 +379,14 @@ export class WorkItemProposalsService implements WorkItemProposals {
       throw new ProposalRefusedError('NOT_PENDING', 'The proposal was decided meanwhile.');
     }
     logProposal(declined, 'work_item.proposal.declined');
+    await this.released(id);
     await this.relayed();
     return this.listedOne(declined, viewer);
   }
 
   async reconsider(customerId: string, id: string, viewer: Viewer): Promise<ListedProposal> {
-    await this.ownedOrThrow(customerId, id);
+    const declined = await this.ownedOrThrow(customerId, id);
+    if (declined.status === 'declined') await holdFilesAgain(declined);
     const pending = await this.deps.store.reconsider(id);
     if (pending === null) {
       throw new ProposalRefusedError('NOT_DECLINED', 'Only a declined proposal is reconsidered.');
@@ -394,6 +405,14 @@ export class WorkItemProposalsService implements WorkItemProposals {
       await this.deps.relay();
     } catch (error) {
       this.deps.warn?.({ err: error }, 'work_item_proposal.relay_failed');
+    }
+  }
+
+  private async released(proposalId: string): Promise<void> {
+    try {
+      await releaseFiles(proposalId);
+    } catch (error) {
+      this.deps.warn?.({ proposalId, err: error }, 'work_item_proposal.files_release_failed');
     }
   }
 
@@ -599,11 +618,13 @@ export class WorkItemProposalsService implements WorkItemProposals {
           projectId: proposal.projectId,
           title: proposal.draft.title,
           body: proposalIdeaBody(proposal),
+          fileIds: filesNamedBy(proposal.draft),
           opId: proposal.id,
           by: proposal.decidedBy ?? person.sub,
         },
         viewer,
       );
+      await this.released(proposal.id);
       const idea = { id: captured.id, title: captured.title };
       const listed = await this.listedOne(proposal, viewer);
       return {
@@ -646,6 +667,7 @@ export class WorkItemProposalsService implements WorkItemProposals {
         { proposalId: proposal.id },
         { customerId: proposal.customerId },
       );
+      await this.released(proposal.id);
       const current = linked ?? (await this.deps.store.get(proposal.id)) ?? proposal;
       return {
         proposal: await this.listedOne(current, viewer),

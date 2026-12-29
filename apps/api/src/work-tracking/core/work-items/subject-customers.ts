@@ -26,6 +26,7 @@ export function workItemSubjectResolvers() {
       return customerId ? { customerId } : null;
     },
     afterWorkItemId: placeOfWorkItem,
+    toWorkItemId: placeOfWorkItem,
     duplicateOfId: placeOfWorkItem,
     id: placeOfWorkItem,
   };

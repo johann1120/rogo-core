@@ -64,8 +64,8 @@ import {
   workItemInputSchema,
 } from '@rogo/api-schemas';
 import type { ZodObject } from 'zod';
-
 import { getChangeRequestGateway } from '../../../change-requests/core/ports/ChangeRequestGateway.port.js';
+import { lackingSaid } from '../../../change-requests/core/ports/RequestFiles.port.js';
 import type { ApprovalRequest } from '../../../platform/core/agent-approvals/ApprovalRequests.port.js';
 import {
   type ApprovalExecutor,
@@ -100,7 +100,7 @@ import { completeIfStillReady } from '../../core/work-items/complete-guarded.js'
 import { completionExpectationOf } from '../../core/work-items/completion.js';
 import { convertToEpic } from '../../core/work-items/convert-to-epic.js';
 import { ChainRefusedError, WorkItemNotFoundError } from '../../core/work-items/errors.js';
-import { displayNumber, kindFields, kindRules } from '../../core/work-items/kinds.js';
+import { displayNumber, kindRules, writableFields } from '../../core/work-items/kinds.js';
 import type { OrderEdge } from '../../core/work-items/order.js';
 import {
   putChangeRequestOrder,
@@ -367,14 +367,6 @@ const setStatus = workActTool({
 
 // ── edit_work_item ─────────────────────────────────────────────────────────
 
-// The fields of the kind an edit may write: the kind's fields (`kindFields`) but the settled ones,
-// which an edit leaves alone.
-function editableOf(item: WorkItem): Set<string> {
-  const settled = new Set(kindRules(item.kind).settled.map((field) => field.field));
-  const projects = kindRules(item.kind).projects === 'none' ? [] : ['projectIds'];
-  return new Set([...kindFields(item.kind), ...projects].filter((field) => !settled.has(field)));
-}
-
 type EditArgs = ReturnType<typeof editWorkItemInputSchema.parse>;
 
 // The fields an edit names, in the order a form shows them.
@@ -383,9 +375,9 @@ const namedFields = (args: EditArgs): EditableField[] =>
   EDITABLE_FIELDS.filter((field) => args[field] !== undefined);
 
 // The full input an edit saves: the work item as it is now, with the named fields applied and its
-// status pinned; its files left as they are (`attachmentIds` absent). Its kind and client stay.
+// status pinned; its files left as they are unless `attachmentIds` is named. Its kind and client stay.
 function editedInput(item: WorkItem, args: EditArgs): WorkItemInput {
-  const own = editableOf(item);
+  const own = writableFields(item.kind);
   const outside = namedFields(args).filter((field) => !own.has(field));
   if (outside.length > 0) {
     throw problemsError(
@@ -403,10 +395,24 @@ function editedInput(item: WorkItem, args: EditArgs): WorkItemInput {
   return input;
 }
 
+async function editedAreas(input: WorkItemInput, args: EditArgs, viewer: Viewer) {
+  if (args.projectIds === undefined) return input.functionalAreas;
+  const kept = await areasInProjects(input.functionalAreas, input.projectIds, viewer);
+  if (args.functionalAreas !== undefined && kept.length < input.functionalAreas.length) {
+    throw problemsError([
+      {
+        field: 'functionalAreas',
+        message: 'Name functional areas in the repositories of its projects.',
+      },
+    ]);
+  }
+  return kept;
+}
+
 const editWorkItem = workActTool({
   name: 'edit_work_item',
   description:
-    'Change a work item’s words: its title, description, “Done when” (`acceptanceCriteria`, one line each), its proposed approach (`guidance`, a Request’s, a Bug’s or Tech debt’s: the steps design follows unless the code says otherwise) and its kind’s own text (an Initiative’s `successMeasure`; an Epic’s `outOfScope`; a Request’s `why`; a Bug’s `expected`, `steps`, `environment`, `evidence`, `proposedFix`; Tech debt’s `cost`, `proposedFix`, `foundIn`). `projectIds` files it under other projects: the full list (one, or an Epic’s several); functional areas outside them are removed. Only the fields named change; its status, kind and files stay. Always asks a person first (your editor asks you before it runs).',
+    'Change a work item’s fields: its title, description, “Done when” (`acceptanceCriteria`, one line each), its proposed approach (`guidance`, a Request’s, a Bug’s or Tech debt’s: the steps design follows unless the code says otherwise) and its kind’s own text (an Initiative’s `successMeasure`; an Epic’s `outOfScope`; a Request’s `why`; a Bug’s `expected`, `steps`, `environment`, `evidence`, `proposedFix`; Tech debt’s `cost`, `proposedFix`, `foundIn`), what its form settles (a Bug’s `severity`, a Request’s `requestType`, Tech debt’s `category`), its `reporter`, an Epic’s `initiativeId` (null takes it out of its Initiative) and its `functionalAreas` (the full list, the primary first). `projectIds` files it under other projects: the full list (one, or an Epic’s several); functional areas outside them are removed. Only the fields named change; its status and kind stay. `attachmentIds` is its files, the full list: one left out is taken off, unless the text still names it. Always asks a person first (your editor asks you before it runs).',
   input: editWorkItemInputSchema,
   async gather(_system, { customerId, workItemId }, viewer: Viewer) {
     return gatheredOf('edit_work_item', await factsOf(customerId, workItemId, viewer), null);
@@ -415,10 +421,7 @@ const editWorkItem = workActTool({
     refusing(async () => {
       const { workItem: item } = await getWorkItem(args.customerId, args.workItemId, viewer);
       const input = editedInput(item, args);
-      const functionalAreas =
-        args.projectIds === undefined
-          ? input.functionalAreas
-          : await areasInProjects(input.functionalAreas, input.projectIds, viewer);
+      const functionalAreas = await editedAreas(input, args, viewer);
       const removed = input.functionalAreas.length - functionalAreas.length;
       const dropped =
         removed > 0
@@ -431,9 +434,10 @@ const editWorkItem = workActTool({
         viewer,
         context.audit,
       );
+      const running = await lackingSaid(item.id, args.attachmentIds ?? [], viewer);
       return {
         status: 'done',
-        says: `${displayNumber(updated.kind, updated.number)} was edited: ${namedFields(args).join(', ')}.${dropped}`,
+        says: `${displayNumber(updated.kind, updated.number)} was edited: ${namedFields(args).join(', ')}.${dropped}${running}`,
         output: { workItem: itemOut(updated), fields: namedFields(args) },
         audited: true,
       };
@@ -778,7 +782,7 @@ type DuplicateArgs = ReturnType<typeof workItemDuplicateInputSchema.parse>;
 async function duplicateInput(item: WorkItem, args: DuplicateArgs): Promise<WorkItemInput> {
   const edits = args.edits ?? {};
   const outside = Object.entries(edits)
-    .filter(([field, value]) => value !== undefined && !editableOf(item).has(field))
+    .filter(([field, value]) => value !== undefined && !writableFields(item.kind).has(field))
     .map(([field]) => field);
   if (outside.length > 0) {
     throw problemsError(

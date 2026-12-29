@@ -174,7 +174,7 @@ async function removeFiles(root: string): Promise<void> {
   const dir = childOf(root, INTAKE_FILES_DIR);
   const st = await lstat(dir).catch(fsFallback(null, { op: 'removeFiles.lstat', path: dir }));
   if (st === null) return;
-  if (st.isDirectory()) await chmodOne(dir, writable);
+  if (st.isDirectory()) await openFolders(dir);
   await rm(dir, { recursive: true, force: true });
 }
 
@@ -186,12 +186,45 @@ async function writeFiles(root: string, files: readonly IntakeFile[]): Promise<s
   const paths: string[] = [];
   for (const file of files) {
     const target = childOf(dir, file.name);
-    await writeFile(target, file.content, { flag: 'wx' });
-    await chmodOne(target, readOnly);
+    if (Buffer.isBuffer(file.content)) {
+      await writeFile(target, file.content, { flag: 'wx' });
+      await chmodOne(target, readOnly);
+    } else {
+      await writeFolder(target, file.content);
+    }
     paths.push(target);
   }
   await chmodOne(dir, readOnly);
   return paths;
+}
+
+async function writeFolder(
+  folder: string,
+  files: readonly { readonly path: string; readonly content: Buffer }[],
+): Promise<void> {
+  const folders = new Set([folder]);
+  await mkdir(folder);
+  for (const file of files) {
+    let at = folder;
+    const parts = file.path.split('/');
+    const name = parts.pop() ?? '';
+    for (const part of parts) {
+      at = childOf(at, part);
+      if (!folders.has(at)) await mkdir(at);
+      folders.add(at);
+    }
+    const target = childOf(at, name);
+    await writeFile(target, file.content, { flag: 'wx' });
+    await chmodOne(target, readOnly);
+  }
+  for (const made of folders) await chmodOne(made, readOnly);
+}
+
+async function openFolders(dir: string): Promise<void> {
+  await chmodOne(dir, writable);
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) await openFolders(path.join(dir, entry.name));
+  }
 }
 
 function assertCommit(sha: string): void {

@@ -108,6 +108,21 @@ describe('a look-only copy of the CR worktree (real git)', () => {
     expect(took).toBeLessThan(10_000);
   });
 
+  it('holds the files of the change request, read-only and no change of its own', async () => {
+    const inFolder = path.join('_rogo', 'change-requests', 'CR-1-look', 'files', 'node_modules');
+    await mkdir(path.join(wt, inFolder, 'app', 'src'), { recursive: true });
+    await writeFile(path.join(wt, inFolder, 'app', 'src', 'page.html'), '<h1>Sample</h1>');
+    const copy = await svc.openLookOnlyCopy(REPO_ID, CR_ID, 'copy-1');
+
+    const placed = path.join(copy.path, inFolder, 'app', 'src', 'page.html');
+    expect(await readFile(placed, 'utf8')).toBe('<h1>Sample</h1>');
+    expect((await stat(placed)).mode & 0o222).toBe(0);
+    expect(await status(copy.path)).not.toContain('_rogo');
+    expect((await svc.lookOnlyCopyChanges(copy)).paths).toEqual([]);
+    await svc.removeLookOnlyCopy(copy);
+    expect(await exists(copy.path)).toBe(false);
+  });
+
   it('reports a write, a delete, a create, a stage and an unstage — none reaching the worktree', async () => {
     const before = { status: await status(wt), staged: await diff(wt, '--cached') };
     const copy = await svc.openLookOnlyCopy(REPO_ID, CR_ID, 'copy-1');

@@ -39,6 +39,7 @@ export const EDITOR_PATH = '/api/agent-tools/mcp';
 // What a bridge-side tool reads through: the api's tools by name, each answer parsed as JSON.
 export interface Upstream {
   call(tool: string, args: Record<string, unknown>): Promise<unknown>;
+  request(path: string, init?: RequestInit): Promise<Response>;
   // The api's tool names, as listed at start.
   readonly offered: ReadonlySet<string>;
 }
@@ -254,8 +255,23 @@ export async function startBridge(options: BridgeOptions): Promise<Bridge> {
     }
   }
 
+  const send = authedFetch(options);
+  async function request(route: string, init?: RequestInit): Promise<Response> {
+    try {
+      return await send(new URL(route, profile.apiUrl), init);
+    } catch (error) {
+      if (isUnauthorized(error))
+        throw new BridgeToolError('UNAUTHENTICATED', loginLine(profile.env, options.client));
+      throw new BridgeToolError(
+        'UNAVAILABLE',
+        `The api at ${profile.apiUrl} did not answer: ${errorMessage(error)}`,
+      );
+    }
+  }
+
   const upstream: Upstream = {
     offered,
+    request,
     call: async (tool, args) => {
       await ensureConnected();
       if (active && !offered.has(tool)) {

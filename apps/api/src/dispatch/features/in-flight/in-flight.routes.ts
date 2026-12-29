@@ -37,6 +37,7 @@ import { type Router as ExpressRouter, type Request, Router } from 'express';
 import { actorOf } from '../../../platform/features/middleware/actor.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
 import { viewerOf } from '../../../platform/features/middleware/viewer.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { LinkViewer } from '../../../shared/core/domain/link-viewer.js';
 import { HttpError, notFound } from '../../../shared/features/_shared/httpErrors.js';
 import { getInFlightService, InFlightNotFoundError } from '../../core/in-flight/InFlightService.js';
@@ -95,36 +96,51 @@ inFlightRouter.get('/count', validate({ query: inFlightCountQuerySchema }), asyn
   res.json({ data: await getInFlightService().count(customerId, viewerOf(res)) });
 });
 
-inFlightRouter.get('/areas', validate({ query: inFlightAreasQuerySchema }), async (req, res) => {
-  const { customerId, productId, repositoryId, done } = req.query as unknown as InFlightAreasQuery;
-  const data = await orNotFound(() =>
-    getInFlightService().areas(
-      { customerId, productId, repositoryId, done: done ?? null },
-      viewerOf(res),
+export function openWorkByArea(query: InFlightAreasQuery, viewer: Viewer) {
+  const { customerId, productId, repositoryId, done } = query;
+  return orNotFound(() =>
+    getInFlightService().areas({ customerId, productId, repositoryId, done: done ?? null }, viewer),
+  );
+}
+
+export function openWorkInArea(query: InFlightAreaAnswerQuery, viewer: Viewer) {
+  const { customerId, productId, repositoryId, areaId, done } = query;
+  return orNotFound(() =>
+    getInFlightService().answer(
+      { customerId, productId, repositoryId, areaId, done: done ?? null },
+      viewer,
     ),
   );
-  res.json({ data });
+}
+
+export async function openWorkInCapability(query: InFlightCapabilityAnswerQuery, viewer: Viewer) {
+  const { customerId, productId, capabilityId, done } = query;
+  const answer = await getInFlightService().answerCapability(
+    { customerId, productId, capabilityId, done: done ?? null },
+    viewer,
+  );
+  if (answer === null) throw notFound('Capability', capabilityId);
+  return answer;
+}
+
+export async function areasOfWorkItem(customerId: string, workItemId: string, viewer: Viewer) {
+  const data = await getInFlightService().workItemAreas(customerId, workItemId, viewer);
+  if (data === null) throw notFound('Work item', workItemId);
+  return data;
+}
+
+inFlightRouter.get('/areas', validate({ query: inFlightAreasQuerySchema }), async (req, res) => {
+  res.json({
+    data: await openWorkByArea(req.query as unknown as InFlightAreasQuery, viewerOf(res)),
+  });
 });
 
 inFlightRouter.get(
   '/areas/answer',
   validate({ query: inFlightAreaAnswerQuerySchema }),
   async (req, res) => {
-    const { customerId, productId, repositoryId, areaId, done } =
-      req.query as unknown as InFlightAreaAnswerQuery;
-    const data = await orNotFound(() =>
-      getInFlightService().answer(
-        {
-          customerId,
-          productId,
-          repositoryId,
-          areaId,
-          done: done ?? null,
-        },
-        viewerOf(res),
-      ),
-    );
-    res.json({ data });
+    const query = req.query as unknown as InFlightAreaAnswerQuery;
+    res.json({ data: await openWorkInArea(query, viewerOf(res)) });
   },
 );
 
@@ -134,19 +150,8 @@ inFlightRouter.get(
   '/areas/capability',
   validate({ query: inFlightCapabilityAnswerQuerySchema }),
   async (req, res) => {
-    const { customerId, productId, capabilityId, done } =
-      req.query as unknown as InFlightCapabilityAnswerQuery;
-    const answer = await getInFlightService().answerCapability(
-      {
-        customerId,
-        productId,
-        capabilityId,
-        done: done ?? null,
-      },
-      viewerOf(res),
-    );
-    if (answer === null) throw notFound('Capability', capabilityId);
-    res.json({ data: answer });
+    const query = req.query as unknown as InFlightCapabilityAnswerQuery;
+    res.json({ data: await openWorkInCapability(query, viewerOf(res)) });
   },
 );
 
@@ -156,8 +161,6 @@ inFlightRouter.get(
   async (req, res) => {
     const { id } = req.params as unknown as { id: string };
     const { customerId } = req.query as unknown as { customerId: string };
-    const data = await getInFlightService().workItemAreas(customerId, id, viewerOf(res));
-    if (data === null) throw notFound('Work item', id);
-    res.json({ data });
+    res.json({ data: await areasOfWorkItem(customerId, id, viewerOf(res)) });
   },
 );

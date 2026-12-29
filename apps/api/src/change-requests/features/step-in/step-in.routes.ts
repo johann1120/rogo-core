@@ -43,7 +43,7 @@ function personOf(req: Request): string {
   return actor.sub;
 }
 
-function httpErrorOf(error: unknown): unknown {
+export function httpErrorOf(error: unknown): unknown {
   if (error instanceof StepInRefusedError) {
     return new HttpError(error.status, error.code, error.message, undefined, {
       retriable: error.code === 'NOT_PARKED_YET' || error.status === 503,

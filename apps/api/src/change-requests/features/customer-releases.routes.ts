@@ -22,13 +22,39 @@ function recordOf(release: CustomerRelease): CustomerReleaseRecord {
   return { ...release, at: release.at.toISOString() };
 }
 
+export async function customerReleasesOf(repositoryId: string) {
+  const releases = await getCustomerReleases().ofRepository(repositoryId);
+  return { releases: releases.map((release) => recordOf(release)) };
+}
+
+export async function recordCustomerRelease(repositoryId: string, commit: string, by: string) {
+  try {
+    const { release, repeated } = await getCustomerReleases().mark({
+      repositoryId,
+      commit,
+      source: OPERATOR_RELEASE_SOURCE.id,
+      by,
+    });
+    return { release: recordOf(release), repeated };
+  } catch (error) {
+    if (error instanceof CustomerReleaseRefused && error.reason === 'unknown_commit')
+      throw new HttpError(
+        422,
+        'UNKNOWN_COMMIT',
+        'The repository does not hold this commit.',
+        undefined,
+        { cause: error },
+      );
+    throw error;
+  }
+}
+
 customerReleasesRouter.get(
   '/:id/customer-releases',
   validate({ params: idParamSchema }),
   async (req, res) => {
     const { id } = req.params as { id: string };
-    const releases = await getCustomerReleases().ofRepository(id);
-    res.json({ data: { releases: releases.map((release) => recordOf(release)) } });
+    res.json({ data: await customerReleasesOf(id) });
   },
 );
 
@@ -38,24 +64,7 @@ customerReleasesRouter.post(
   async (req, res) => {
     const { id } = req.params as { id: string };
     const { commit } = req.body as CustomerReleaseMark;
-    try {
-      const { release, repeated } = await getCustomerReleases().mark({
-        repositoryId: id,
-        commit,
-        source: OPERATOR_RELEASE_SOURCE.id,
-        by: actorId(actorOf(req)),
-      });
-      res.status(repeated ? 200 : 201).json({ data: recordOf(release) });
-    } catch (error) {
-      if (error instanceof CustomerReleaseRefused && error.reason === 'unknown_commit')
-        throw new HttpError(
-          422,
-          'UNKNOWN_COMMIT',
-          'The repository does not hold this commit.',
-          undefined,
-          { cause: error },
-        );
-      throw error;
-    }
+    const { release, repeated } = await recordCustomerRelease(id, commit, actorId(actorOf(req)));
+    res.status(repeated ? 200 : 201).json({ data: release });
   },
 );

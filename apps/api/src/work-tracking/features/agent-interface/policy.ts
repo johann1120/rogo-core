@@ -61,8 +61,7 @@ function markDone(facts: WorkItemFacts): PolicyVerdict {
 
 const ALWAYS_APPROVAL: Record<Exclude<WorkActToolName, 'mark_done'>, string> = {
   set_status: 'A status change is a person’s decision: it always needs approval.',
-  edit_work_item:
-    'An edit of a work item’s words or projects is a person’s decision: it always needs approval.',
+  edit_work_item: 'An edit of a work item is a person’s decision: it always needs approval.',
   start_anyway:
     'Starting a draft past an ended predecessor is a person’s decision: it always needs approval.',
   order_after: 'A change to the chain is a person’s decision: it always needs approval.',

@@ -10,7 +10,6 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-
 import { simpleGit } from 'simple-git';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { crDocsDirRel } from '../../src/change-requests/core/deliverables/layout.js';
@@ -21,7 +20,12 @@ import {
   prepareRedo,
   redoRef,
 } from '../../src/change-requests/core/pipeline/redo/prepare-redo.js';
+import { FakeRequestFiles } from '../../src/change-requests/core/ports/__fakes__/FakeRequestFiles.js';
 import type { RedoRequest } from '../../src/change-requests/core/ports/RedoRequests.port.js';
+import {
+  registerRequestFiles,
+  resetRequestFiles,
+} from '../../src/change-requests/core/ports/RequestFiles.port.js';
 import {
   registerFrozenSettings,
   resetFrozenSettings,
@@ -241,6 +245,7 @@ describe('prepareRedo (real git, temp dirs)', { timeout: 90_000 }, () => {
   beforeEach(async () => {
     documents.clear();
     registerFrozenSettings(new FakeFrozenSettings());
+    registerRequestFiles(new FakeRequestFiles());
     const sourceRoot = await mkdtemp(path.join(tmpdir(), 'rogo-redo-source-'));
     seed = await mkdtemp(path.join(tmpdir(), 'rogo-redo-seed-'));
     const originDir = await mkdtemp(path.join(tmpdir(), 'rogo-redo-origin-'));
@@ -274,6 +279,7 @@ describe('prepareRedo (real git, temp dirs)', { timeout: 90_000 }, () => {
 
   afterEach(async () => {
     resetFrozenSettings();
+    resetRequestFiles();
     await Promise.all(scratch.map((d) => rm(d, { recursive: true, force: true })));
   });
 

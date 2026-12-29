@@ -17,6 +17,7 @@ import type {
   IPlanCheckStore,
   PlanCheckKeep,
   PlanCheckKey,
+  PlanCheckOwner,
   PlanCheckRecord,
 } from '../../../core/ports/PlanCheckStore.port.js';
 import { ProductError } from '../../../core/subjects/errors.js';
@@ -121,6 +122,18 @@ export class PrismaPlanCheckStore implements IPlanCheckStore {
     return this.db.$transaction(async (tx) => {
       const row = await tx.productPlanCheck.findFirst({ where: { id: checkId, customerId } });
       return row === null ? null : recordOf(row);
+    });
+  }
+
+  async ownerOf(checkId: string): Promise<PlanCheckOwner | null> {
+    return this.db.$transaction(async (tx) => {
+      const row = await tx.productPlanCheck.findUnique({ where: { id: checkId } });
+      if (row === null) return null;
+      const record = recordOf(row);
+      return {
+        customerId: record.customerId,
+        projectId: record.formatVersion === 2 ? record.scope.projectId : null,
+      };
     });
   }
 

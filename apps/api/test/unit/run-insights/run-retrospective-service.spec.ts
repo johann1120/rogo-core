@@ -252,6 +252,17 @@ describe('run retrospectives', () => {
       );
     });
 
+    it('starts one of its own when a note is added, on a completed change request too', async () => {
+      const { crId } = await completedCr();
+      const run = await service.runFor(crId, COST, requesters[1], CUSTOMER, 'Look at the retries.');
+      expect(run.created).toBe(true);
+      expect(run.retrospective).toMatchObject({
+        trigger: 'manual',
+        note: 'Look at the retries.',
+        requestedBy: requesters[1],
+      });
+    });
+
     it.each(
       requesters,
     )('refuses a $kind caller outside the CR customer before storing or launching', async (requester) => {

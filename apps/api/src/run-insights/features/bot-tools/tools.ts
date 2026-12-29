@@ -62,6 +62,7 @@ import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import {
   OtherFieldsTooLongError,
   withOtherFields,
+  withPersonFields,
 } from '../../../work-tracking/core/domain/other-fields.js';
 import {
   getWorkItemCreator,
@@ -270,7 +271,7 @@ async function retroRead(
 
 async function retroRun(
   caller: ToolCaller,
-  { changeRequestId, typeId }: z.infer<typeof retroRunInputSchema>,
+  { changeRequestId, typeId, note }: z.infer<typeof retroRunInputSchema>,
 ): Promise<unknown> {
   await reach(caller, { changeRequest: changeRequestId });
   const customerId = await customerOfSubject(caller, () => customerOfCr(changeRequestId));
@@ -281,7 +282,7 @@ async function retroRun(
       : { kind: 'person' as const, id: caller.sub };
   const service = getRunRetrospectiveService();
   const { retrospective, created } = await orHttp(() =>
-    service.runFor(changeRequestId, typeId, requester, customerId),
+    service.runFor(changeRequestId, typeId, requester, customerId, note),
   );
   return {
     created,
@@ -445,9 +446,13 @@ async function projectsOf(
 
 // The call with every field its kind does not take kept in the description under "Other fields"
 // (`withOtherFields`); over the description's limit, refused as the route refuses a work item.
-function keptOtherFields<T extends Record<string, unknown>>(kind: WorkItemKind, args: T): T {
+function keptOtherFields<T extends Record<string, unknown>>(
+  kind: WorkItemKind,
+  args: T,
+  keep: (kind: WorkItemKind, args: T) => T = withOtherFields,
+): T {
   try {
-    return withOtherFields(kind, args);
+    return keep(kind, args);
   } catch (error) {
     if (!(error instanceof OtherFieldsTooLongError)) throw error;
     throw new HttpError(
@@ -464,7 +469,8 @@ function keptOtherFields<T extends Record<string, unknown>>(kind: WorkItemKind, 
 type CreateArgs = z.infer<typeof workItemCreateInputSchema>;
 type ProposeArgs = z.infer<typeof workItemProposeInputSchema>;
 
-const createKept = (args: CreateArgs): CreateArgs => keptOtherFields(args.kind, args);
+const createKept = (args: CreateArgs): CreateArgs =>
+  keptOtherFields(args.kind, args, withPersonFields);
 
 // A proposal's draft with its other fields kept, as the proposals service keeps them: the
 // proposal's own args (why, its key, which bot) are not the work item's.
@@ -485,7 +491,8 @@ async function workItemCreate(
   args: CreateArgs,
   viewer: Viewer,
 ): Promise<unknown> {
-  const { changeRequestId, projectIds, ...fields } = createKept(args);
+  const { changeRequestId, projectIds, ...fields } =
+    caller.kind === 'system' ? keptOtherFields(args.kind, args) : createKept(args);
   // The guard already checked the CR's customer before an editor's call reaches this runner.
   // A System keeps its own customer; only an unpinned person derives one from that subject.
   const customerId =
@@ -508,7 +515,7 @@ async function workItemCreate(
       : await projectsOf(caller, customerId, changeRequestId, viewer);
   const customer = await getOrgDirectory().customer(customerId);
   if (customer === null) throw notFound(`customer ${customerId}`);
-  const projects = projectIds ?? fromCr;
+  const projects = projectIds ?? (args.kind === 'initiative' ? [] : fromCr);
   const parsed = workItemInputSchema.safeParse({
     ...fields,
     customerId,
@@ -588,7 +595,7 @@ const TOOLS: Record<BotToolName, { description: string; run: Runner }> = {
   },
   retro_run: {
     description:
-      'Run a retrospective type on a change request, requested by you or your System. On a completed CR whose type runs by itself you get its automatic retrospective, never a second; `created` says which.',
+      'Run a retrospective type on a change request, requested by you or your System. On a completed CR whose type runs by itself you get its automatic retrospective, never a second, unless you add a `note` to its question; `created` says which.',
     run: retroRun,
   },
   retro_follow_up: {
@@ -609,7 +616,7 @@ const TOOLS: Record<BotToolName, { description: string; run: Runner }> = {
   },
   work_item_create: {
     description:
-      'File a Request, a Bug or Tech debt in the customer\'s projects, or the project of its change request. Every kind takes `title`, `description` and `acceptanceCriteria`. A Request: `requestType`, `why`. A Bug: `expected` (required), `severity`, `steps`, `environment`, `evidence`, `proposedFix`. Tech debt: `cost` (required), `proposedFix`, `foundIn`, `category`. A field its kind does not take is kept in the description under "Other fields". From your editor it runs as you; a System files only on a person\'s approval.',
+      'File a Request, a Bug, Tech debt, an Epic or an Initiative in the customer\'s projects, or the project of its change request (a Request, a Bug or Tech debt takes one project, an Epic one or more, an Initiative none). Every kind takes `title`, `description`, `reporter` and, but an Initiative, `acceptanceCriteria` and `functionalAreas` (the primary first). A Request, a Bug and Tech debt take `guidance`, the proposed approach. A Request: `requestType`, `why`. A Bug: `expected` (required), `severity`, `steps`, `environment`, `evidence`, `proposedFix`. Tech debt: `cost` (required), `proposedFix`, `foundIn`, `category`. An Epic: `initiativeId`, `outOfScope`. An Initiative: `successMeasure`. A field its kind does not take is kept in the description under "Other fields". `attachmentIds` attaches files already uploaded with file_upload. From your editor it runs as you; a System files a Request, a Bug or Tech debt only, on a person\'s approval.',
     run: workItemCreate,
   },
   finding_decide: {

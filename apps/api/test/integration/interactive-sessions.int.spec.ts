@@ -26,6 +26,7 @@ import {
 } from '../../src/agent-execution/infrastructure/agents/sessions/AgentSessionService.js';
 import { registerSubjectResolvers } from '../../src/platform/core/ports/SubjectCustomers.port.js';
 
+import { closeEditors, editorOf } from '../_helpers/editor-session.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const auth = { 'x-test-user': 'operator' };
@@ -85,7 +86,8 @@ describe('interactive session routes (Phase 3)', () => {
   beforeEach(() => {
     harness = buildTestApp();
   });
-  afterEach(() => {
+  afterEach(async () => {
+    await closeEditors();
     resetAllPorts();
     resetAgentSessionBridge();
   });
@@ -275,6 +277,31 @@ describe('interactive session routes (Phase 3)', () => {
         verdict: { outcome: 'completed', comments: 'shipped', resolvedByUserId: 'operator' },
       },
     ]);
+  });
+
+  it('a session starts, reads and submits a ticket for the person', async () => {
+    seedTicket(harness);
+    registerSubjectResolvers({
+      changeRequestId: (id) =>
+        Promise.resolve(id === CR_ID ? { customerId: TEST_IDS.customerId } : null),
+    });
+    const editor = await editorOf(harness);
+    const ticket = { changeRequestId: CR_ID, ticketId: TICKET_ID };
+    await editor.ok('ticket_session_start', ticket);
+    expect(harness.agentSessions.startCalls).toMatchObject([{ ticketId: TICKET_ID }]);
+    expect(await editor.ok('ticket_session_read', ticket)).toMatchObject({
+      session: { ticketId: TICKET_ID },
+      events: [],
+    });
+    await editor.ok('ticket_session_submit', { ...ticket, outcome: 'completed', comments: 'ok' });
+    expect(harness.agentSessions.submitted).toMatchObject([
+      { ticketId: TICKET_ID, verdict: { outcome: 'completed', comments: 'ok' } },
+    ]);
+    await editor.refused('ticket_session_submit', { ...ticket, outcome: 'banana' });
+    await editor.refused('ticket_workspace_open', {
+      ...ticket,
+      ticketId: '00000000-0000-4000-8000-00000000aa99',
+    });
   });
 
   it('POST .../session/submit is 400 when the orchestrator rejects without comments', async () => {

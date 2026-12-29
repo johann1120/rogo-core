@@ -128,38 +128,38 @@ export function projectSessionState(events: readonly SessionEvent[]): SessionSta
 // flags + the folded state + a cursor the client can `events?since=` from.
 export async function getSessionSnapshotHandler(req: Request, res: Response): Promise<void> {
   const { id, ticketId } = req.params as { id: string; ticketId: string };
+  res.json({ data: await sessionSnapshotOf(id, ticketId) });
+}
+
+export async function sessionSnapshotOf(id: string, ticketId: string) {
   const ticket = await requireTicketOnCr(id, ticketId);
 
   const bridge = getAgentSessionBridge();
   const events = await getAgentSessionLog().readLatest(ticketId, SNAPSHOT_TAIL_LIMIT);
   const cursor = events.at(-1)?.seq ?? 0;
 
-  res.json({
-    data: {
-      ticketId,
-      crId: id,
-      correlationId: ticket.correlationId,
-      // Live in-memory truth: a session is open in the orchestrator registry and
-      // a relay is attached on the bridge. Divergence here is itself a signal.
-      hasSession: getAgentSessionService().hasSession(ticketId),
-      attached: bridge?.isAttached(ticketId) ?? false,
-      // Folded over the TAIL, not the whole transcript: this is a "what is
-      // going on right now" read, and a long session's early history cannot
-      // change whether a permission is pending.
-      state: projectSessionState(events),
-      loggedEvents: events.length,
-      // The next `events?since=` cursor — pass this to replay only newer events.
-      cursor,
-    },
-  });
+  return {
+    ticketId,
+    crId: id,
+    correlationId: ticket.correlationId,
+    // Live in-memory truth: a session is open in the orchestrator registry and
+    // a relay is attached on the bridge. Divergence here is itself a signal.
+    hasSession: getAgentSessionService().hasSession(ticketId),
+    attached: bridge?.isAttached(ticketId) ?? false,
+    // Folded over the TAIL, not the whole transcript: this is a "what is
+    // going on right now" read, and a long session's early history cannot
+    // change whether a permission is pending.
+    state: projectSessionState(events),
+    loggedEvents: events.length,
+    // The next `events?since=` cursor — pass this to replay only newer events.
+    cursor,
+  };
 }
 
 // GET …/session/events?since=N&limit=M — the transcript from a cursor. `since`
 // is a seq, exclusive: pass the highest seq you already have.
 export async function getSessionEventsHandler(req: Request, res: Response): Promise<void> {
   const { id, ticketId } = req.params as { id: string; ticketId: string };
-  await requireTicketOnCr(id, ticketId);
-
   const parsed = sessionEventsQuerySchema.safeParse(req.query);
   if (!parsed.success) {
     throw new HttpError(
@@ -168,21 +168,26 @@ export async function getSessionEventsHandler(req: Request, res: Response): Prom
       '`since` must be a non-negative integer cursor and `limit` a positive integer up to 500',
     );
   }
-  const { since, limit } = parsed.data;
+  res.json({ data: await sessionEventsOf(id, ticketId, parsed.data) });
+}
 
+export async function sessionEventsOf(
+  id: string,
+  ticketId: string,
+  { since, limit }: { since?: number | undefined; limit?: number | undefined },
+) {
+  await requireTicketOnCr(id, ticketId);
   const log = getAgentSessionLog();
   const events =
     since === undefined
       ? await log.readLatest(ticketId, limit ?? SNAPSHOT_TAIL_LIMIT)
       : await log.readSince(ticketId, since, limit);
 
-  res.json({
-    data: {
-      ticketId,
-      events,
-      cursor: events.at(-1)?.seq ?? since ?? 0,
-      // True when the page filled: ask again with cursor as `since`.
-      hasMore: limit !== undefined && events.length === limit,
-    },
-  });
+  return {
+    ticketId,
+    events,
+    cursor: events.at(-1)?.seq ?? since ?? 0,
+    // True when the page filled: ask again with cursor as `since`.
+    hasMore: limit !== undefined && events.length === limit,
+  };
 }

@@ -56,11 +56,17 @@ export interface CrMaterializeInput {
   readonly clear?: boolean;
 }
 
+export type CrFilesInput = Pick<
+  CrMaterializeInput,
+  'changeRequestId' | 'worktreePath' | 'crDocsDir'
+>;
+
 export interface ICrFolderExport {
   delivery(input: CrDeliveryExportInput): Promise<CrDeliveryExport>;
   // The worktree's CR folder cleared and written again: each path's newest revision (before
   // `asOf`). Returns the paths written.
   materialize(input: CrMaterializeInput): Promise<readonly string[]>;
+  writeFiles(input: CrFilesInput): Promise<void>;
   acknowledge(changeRequestId: string, entries: readonly string[]): Promise<void>;
   written(input: CrWrittenInput): Promise<void>;
 }

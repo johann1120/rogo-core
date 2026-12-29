@@ -92,6 +92,14 @@ export class FakeIntakeCheckouts implements IntakeCheckouts {
       if (files.length > 0 && path.posix.join(root, INTAKE_FILES_DIR) === dir) {
         return files.map((file) => file.name).toSorted(byName);
       }
+      const folder = files.find(
+        (file) => path.posix.join(root, INTAKE_FILES_DIR, file.name) === dir,
+      );
+      if (folder !== undefined && !Buffer.isBuffer(folder.content)) {
+        return [...new Set(folder.content.map((one) => one.path.split('/')[0] ?? ''))].toSorted(
+          byName,
+        );
+      }
     }
     return [];
   }

@@ -125,6 +125,7 @@ export const planWorkItemSchema = z.object({
   newFunctionalAreas: z.array(z.string()).default([]),
   // The kind's own fields by the input's key (`why`, `severity`, `expected`, …).
   fields: z.record(z.string(), z.string()),
+  attachmentIds: z.array(z.uuid()).default([]),
   // In the grid's order.
   phaseIds: z.array(phaseRef),
   dependsOn: z.array(planDependencySchema),

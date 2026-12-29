@@ -5,7 +5,7 @@
 // URL, revoked when the image goes or its id changes. Outside the authed layout (no browser api)
 // and while it loads or after it failed, the name stands in its place.
 
-import { isAttachmentMockup } from '@rogo/api-schemas';
+import { ATTACHMENT_MOCKUP_MAX_BYTES, isAttachmentMockup } from '@rogo/api-schemas';
 import { useEffect, useState } from 'react';
 
 import { useOptionalBrowserApi } from '@/shared/lib/browserApi';
@@ -32,6 +32,7 @@ export function AttachmentImage({
   const [shown, setShown] = useState<
     | { id: string; customerId: string; url: string }
     | { id: string; customerId: string; html: string }
+    | { id: string; customerId: string; download: string }
     | { id: string; customerId: string; failed: true }
     | null
   >(null);
@@ -42,7 +43,11 @@ export function AttachmentImage({
     let url: string | null = null;
     const load = async (): Promise<void> => {
       const blob = await fetchAttachmentBlob(client, customerId, id, controller.signal);
-      if (isAttachmentMockup(blob.type)) {
+      if (isAttachmentMockup(blob.type) && blob.size > ATTACHMENT_MOCKUP_MAX_BYTES) {
+        if (controller.signal.aborted) return;
+        url = URL.createObjectURL(blob.slice(0, blob.size, 'application/octet-stream'));
+        setShown({ id, customerId, download: url });
+      } else if (isAttachmentMockup(blob.type)) {
         const html = await blob.text();
         if (!controller.signal.aborted) setShown({ id, customerId, html });
       } else {
@@ -68,6 +73,21 @@ export function AttachmentImage({
         title={alt}
         {...(className === undefined ? {} : { className })}
       />
+    );
+  }
+  if (current !== null && 'download' in current) {
+    return (
+      <a
+        href={current.download}
+        download={alt}
+        data-slot="attachment-download"
+        className={cn(
+          'inline-flex items-center rounded-md border px-2 py-1 text-xs underline underline-offset-2',
+          className,
+        )}
+      >
+        {`Download ${alt}`}
+      </a>
     );
   }
   if (current !== null && 'url' in current) {

@@ -3,6 +3,7 @@ import { type Router as ExpressRouter, Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../../platform/features/middleware/validate.js';
 import { viewerOf } from '../../../platform/features/middleware/viewer.js';
+import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { getAreaService } from '../../core/areas/AreaService.js';
 import { getAreaSynchronizationService } from '../../core/areas/AreaSynchronizationService.js';
 import { getSubjectService } from '../../core/subjects/SubjectService.js';
@@ -14,6 +15,14 @@ const title = z.string().trim().min(1).max(255);
 const rename = z.object({ ...versionFields, title });
 const remove = z.object(versionFields);
 export const areasRouter: ExpressRouter = Router();
+
+export function areaSyncStatus(customerId: string, productId: string, viewer: Viewer) {
+  return productReply(async () => {
+    await getSubjectService().resolve(customerId, 'product', productId, viewer);
+    return getAreaSynchronizationService().status(customerId, productId);
+  });
+}
+
 areasRouter.get('/areas/:id', validate({ params, query: customerQuery }), async (req, res) => {
   person(req);
   const { id } = params.parse(req.params),
@@ -96,10 +105,7 @@ areasRouter.get(
     const { id } = params.parse(req.params),
       { customerId } = customerQuery.parse(req.query);
     res.json({
-      data: await productReply(async () => {
-        await getSubjectService().resolve(customerId, 'product', id, viewerOf(res));
-        return getAreaSynchronizationService().status(customerId, id);
-      }),
+      data: await areaSyncStatus(customerId, id, viewerOf(res)),
     });
   },
 );

@@ -14,14 +14,15 @@ import {
   ATTACHMENT_GENERATED_TYPES,
   ATTACHMENT_MAX_BYTES,
   ATTACHMENT_MAX_PER_OWNER,
-  ATTACHMENT_MOCKUP_MAX_BYTES,
   type AttachmentContentType,
   type AttachmentStoredContentType,
+  isAttachmentArchive,
 } from '@rogo/api-schemas';
 import type { Logger } from 'pino';
 
 import { actorId, type PersonActor } from '../../../shared/core/domain/actor.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
+import type { ArchiveReader } from '../ports/ArchiveReader.port.js';
 import {
   type AttachmentFile,
   type AttachmentOwner,
@@ -31,6 +32,7 @@ import {
   type AttachmentUpload,
   type LinkedAttachmentFile,
 } from '../ports/Attachments.port.js';
+import { contentTypeOf, isText, MAGIC, TEXT_TYPES } from './file-types.js';
 import type { AttachmentStore } from './ports/AttachmentStore.port.js';
 
 // Longer than any pass; a process that died mid-pass frees it by expiry.
@@ -39,85 +41,27 @@ const SWEEP_BATCH = 200;
 // Bytes with no row younger than this may be an upload between its two writes.
 const ORPHAN_GRACE_MS = 60 * 60_000;
 
-const BY_EXTENSION: Record<string, AttachmentContentType> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-  pdf: 'application/pdf',
-  txt: 'text/plain',
-  md: 'text/markdown',
-  markdown: 'text/markdown',
-  csv: 'text/csv',
-  html: 'text/html',
-  log: 'text/x-log',
-  json: 'application/json',
-  ndjson: 'application/x-ndjson',
-  jsonl: 'application/x-ndjson',
-};
-
-const isZip = (b: Buffer) => b.subarray(0, 4).equals(Buffer.from('504b0304', 'hex'));
-
-const MAGIC: Partial<Record<AttachmentStoredContentType, (head: Buffer) => boolean>> = {
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': isZip,
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': isZip,
-  'image/png': (b) => b.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')),
-  'image/jpeg': (b) => b.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex')),
-  'image/gif': (b) => ['GIF87a', 'GIF89a'].includes(b.subarray(0, 6).toString('latin1')),
-  'image/webp': (b) =>
-    b.subarray(0, 4).toString('latin1') === 'RIFF' &&
-    b.subarray(8, 12).toString('latin1') === 'WEBP',
-  'application/pdf': (b) => b.subarray(0, 5).toString('latin1') === '%PDF-',
-};
-
-const TEXT_TYPES: ReadonlySet<string> = new Set<AttachmentContentType>([
-  'text/plain',
-  'text/markdown',
-  'text/html',
-  'text/csv',
-  'text/x-log',
-  'application/json',
-  'application/x-ndjson',
-]);
-
 function isAllowed(type: string): type is AttachmentContentType {
   return (ATTACHMENT_CONTENT_TYPES as readonly string[]).includes(type);
 }
 
 function isGenerated(type: string): type is AttachmentStoredContentType {
+  if (isAttachmentArchive(type)) return false;
   return isAllowed(type) || (ATTACHMENT_GENERATED_TYPES as readonly string[]).includes(type);
 }
 
 interface UploadRules {
   allowed: (type: string) => type is AttachmentStoredContentType;
   htmlMax: number;
-  htmlLabel: string;
 }
 
-const ORDINARY: UploadRules = {
-  allowed: isAllowed,
-  htmlMax: ATTACHMENT_MOCKUP_MAX_BYTES,
-  htmlLabel: 'An HTML mockup',
-};
+const ORDINARY: UploadRules = { allowed: isAllowed, htmlMax: ATTACHMENT_MAX_BYTES };
 const GENERATED: UploadRules = {
   allowed: isGenerated,
   htmlMax: ATTACHMENT_GENERATED_MAX_BYTES,
-  htmlLabel: 'A rendered HTML document',
 };
 
-function extensionOf(filename: string): string {
-  const dot = filename.lastIndexOf('.');
-  return dot === -1 ? '' : filename.slice(dot + 1).toLowerCase();
-}
-
-// The type the upload is checked as: the declared one without its parameters, or the
-// extension's when the browser could not name one.
-export function contentTypeOf(declared: string, filename: string): string {
-  const bare = (declared.split(';')[0] ?? '').trim().toLowerCase();
-  if (bare !== '' && bare !== 'application/octet-stream') return bare;
-  return BY_EXTENSION[extensionOf(filename)] ?? bare;
-}
+const PLAN_CHECK_HOLD_MS = 30 * 24 * 60 * 60_000;
 
 // The last path segment, no control characters, at most 255 characters.
 export function safeFilename(filename: string): string {
@@ -131,19 +75,9 @@ export function safeFilename(filename: string): string {
   return clean === '' || clean === '.' || clean === '..' ? 'attachment' : clean;
 }
 
-function isText(content: Buffer): boolean {
-  if (content.includes(0)) return false;
-  try {
-    new TextDecoder('utf-8', { fatal: true }).decode(content);
-    return true;
-  } catch {
-    // silent-catch-ok: not UTF-8 is the answer, not a failure
-    return false;
-  }
-}
-
 export interface AttachmentsDeps {
   store: AttachmentStore;
+  archives: ArchiveReader;
   // How long a file nothing links to is kept.
   retentionHours: number;
   logger?: Pick<Logger, 'info' | 'warn'>;
@@ -194,7 +128,7 @@ export class AttachmentsService implements Attachments {
     if (contentType === 'text/html' && content.byteLength > rules.htmlMax) {
       throw new AttachmentRefusedError(
         'TOO_LARGE',
-        `${rules.htmlLabel} is at most ${String(rules.htmlMax)} bytes.`,
+        `A rendered HTML document is at most ${String(rules.htmlMax)} bytes.`,
       );
     }
     // eslint-disable-next-line security/detect-object-injection -- an allowed type, checked above
@@ -208,6 +142,7 @@ export class AttachmentsService implements Attachments {
     if (TEXT_TYPES.has(contentType) && !isText(content)) {
       throw new AttachmentRefusedError('CONTENT_MISMATCH', 'The file is not UTF-8 text.');
     }
+    if (isAttachmentArchive(contentType)) await this.deps.archives.unpack(content);
     return this.deps.store.create(
       {
         id: randomUUID(),
@@ -288,6 +223,7 @@ export class AttachmentsService implements Attachments {
       await store.migrateLegacyContent(SWEEP_BATCH);
       const now = this.now().getTime();
       const before = new Date(now - this.deps.retentionHours * 60 * 60_000);
+      await store.unlinkHeldBefore('plan_check', new Date(now - PLAN_CHECK_HOLD_MS), this.now());
       let removed = 0;
       for (const id of await store.unreferencedBefore(before, SWEEP_BATCH)) {
         // A link made since the read keeps it: `remove` deletes only a file with none.

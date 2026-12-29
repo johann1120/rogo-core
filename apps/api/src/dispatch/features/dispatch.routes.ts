@@ -40,6 +40,7 @@ import { type Router as ExpressRouter, Router } from 'express';
 import { actorOf } from '../../platform/features/middleware/actor.js';
 import { validate } from '../../platform/features/middleware/validate.js';
 import { viewerOf } from '../../platform/features/middleware/viewer.js';
+import type { Viewer } from '../../shared/core/domain/access-scope.js';
 import { actorId } from '../../shared/core/domain/actor.js';
 import { HttpError } from '../../shared/features/_shared/httpErrors.js';
 import {
@@ -84,14 +85,18 @@ dispatchRouter.post('/dismiss', validate({ body: dismissBodySchema }), async (re
   res.status(204).send();
 });
 
+export async function setDispatchActs(body: DispatchSettingsBody, by: string, viewer: Viewer) {
+  const service = getDispatchService();
+  await service.setActs(body.customerId, body.acts, by);
+  return withFindingOffers(await service.report(body.customerId, viewer));
+}
+
 dispatchRouter.put(
   '/settings',
   validate({ body: dispatchSettingsBodySchema }),
   async (req, res) => {
     const body = req.body as DispatchSettingsBody;
-    const service = getDispatchService();
-    await service.setActs(body.customerId, body.acts, actorId(actorOf(req)));
-    res.json({ data: withFindingOffers(await service.report(body.customerId, viewerOf(res))) });
+    res.json({ data: await setDispatchActs(body, actorId(actorOf(req)), viewerOf(res)) });
   },
 );
 
@@ -101,28 +106,27 @@ dispatchRouter.get('/permissions', validate({ query: dispatchQuerySchema }), asy
   res.json({ data: permissions.map((p) => permissionWire(p)) });
 });
 
+export async function releaseUnmerged(body: ReleaseUnmergedBody, viewer: Viewer): Promise<void> {
+  try {
+    await getDispatchService().releaseUnmerged(body.customerId, body.changeRequestId, viewer);
+  } catch (error) {
+    if (error instanceof DispatchNotFoundError)
+      throw new HttpError(404, 'NOT_FOUND', error.message, undefined, { cause: error });
+    if (error instanceof DispatchRefusedError) {
+      throw new HttpError(409, error.code, error.message, undefined, {
+        retriable: false,
+        cause: error,
+      });
+    }
+    throw error;
+  }
+}
+
 dispatchRouter.post(
   '/released',
   validate({ body: releaseUnmergedBodySchema }),
   async (req, res) => {
-    const body = req.body as ReleaseUnmergedBody;
-    try {
-      await getDispatchService().releaseUnmerged(
-        body.customerId,
-        body.changeRequestId,
-        viewerOf(res),
-      );
-    } catch (error) {
-      if (error instanceof DispatchNotFoundError)
-        throw new HttpError(404, 'NOT_FOUND', error.message, undefined, { cause: error });
-      if (error instanceof DispatchRefusedError) {
-        throw new HttpError(409, error.code, error.message, undefined, {
-          retriable: false,
-          cause: error,
-        });
-      }
-      throw error;
-    }
+    await releaseUnmerged(req.body as ReleaseUnmergedBody, viewerOf(res));
     res.status(204).send();
   },
 );

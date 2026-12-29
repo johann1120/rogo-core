@@ -9,6 +9,7 @@ import {
   getProductWorkService,
   ProductWorkService,
 } from '../../../src/product/core/work/ProductWorkService.js';
+import { getAttachmentAccess } from '../../../src/work-tracking/core/ports/AttachmentAccess.port.js';
 import { getAttachments } from '../../../src/work-tracking/core/ports/Attachments.port.js';
 import { getWorkItemCreator } from '../../../src/work-tracking/core/ports/WorkItemCreator.port.js';
 import { getWorkItemEdits } from '../../../src/work-tracking/core/ports/WorkItemEdits.port.js';
@@ -129,6 +130,7 @@ describe('ProductWorkService preserved recovery', () => {
       creator: getWorkItemCreator,
       reader: getWorkItemReader(),
       attachments: getAttachments(),
+      access: getAttachmentAccess,
       intake: getIntakeActions,
       logger: { warn: vi.fn() },
     });

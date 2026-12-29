@@ -116,6 +116,16 @@ export function describePlanCheckStoreContract(
       await expect(h.port.keep(current)).rejects.toMatchObject({ code: 'PLAN_CHANGED' });
     });
 
+    it('names the customer and project a check belongs to, by its id alone', async () => {
+      const { port } = factory();
+      const kept = await port.keep(check());
+      await expect(port.ownerOf(kept.id)).resolves.toEqual({
+        customerId: kept.customerId,
+        projectId: SCOPE.projectId,
+      });
+      await expect(port.ownerOf(randomUUID())).resolves.toBeNull();
+    });
+
     it('finds nothing of another customer', async () => {
       const { port } = factory();
       const kept = await port.keep(check());

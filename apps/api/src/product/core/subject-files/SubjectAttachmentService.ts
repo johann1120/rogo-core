@@ -1,4 +1,4 @@
-import { ATTACHMENT_MAX_PER_OWNER, type ProductSubjectRef } from '@rogo/api-schemas';
+import { ATTACHMENT_MAX_PER_OWNER } from '@rogo/api-schemas';
 import type { Logger } from 'pino';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { canonicalJson, sha256 } from '../../../shared/core/domain/content-digest.js';
@@ -6,6 +6,10 @@ import {
   AttachmentRefusedError,
   type Attachments,
 } from '../../../work-tracking/core/ports/Attachments.port.js';
+import {
+  FileNamedInTextError,
+  type WorkItemFiles,
+} from '../../../work-tracking/core/ports/WorkItemFiles.port.js';
 import { productChanged } from '../activity/changed.js';
 import { applyAttachmentOperation } from '../attachment-ops/AttachmentOpsWorker.js';
 import type { AttachmentOperation, ProductWrite } from '../domain/types.js';
@@ -17,13 +21,22 @@ import type {
 import type { IProductReceipts } from '../ports/ProductReceipts.port.js';
 import { ProductError } from '../subjects/errors.js';
 import type { SubjectService } from '../subjects/SubjectService.js';
+import { type FileSubject, ownerFiles } from './file-subjects.js';
 
 export interface SubjectAttachmentWrite extends ProductWrite {
-  subject: ProductSubjectRef;
+  subject: FileSubject;
   fileId: string;
 }
 export interface SubjectAttachmentMove extends SubjectAttachmentWrite {
-  toSubject: ProductSubjectRef;
+  toSubject: FileSubject;
+}
+async function namedInText(check: () => Promise<void>): Promise<void> {
+  try {
+    await check();
+  } catch (error) {
+    if (!(error instanceof FileNamedInTextError)) throw error;
+    throw new ProductError('FILE_IN_TEXT', error.message);
+  }
 }
 export class SubjectAttachmentService {
   constructor(
@@ -32,6 +45,7 @@ export class SubjectAttachmentService {
       ops: IAttachmentOps;
       receipts: IProductReceipts;
       attachments: Attachments;
+      workItems: () => WorkItemFiles;
       logger?: Pick<Logger, 'warn'>;
     },
   ) {}
@@ -47,8 +61,8 @@ export class SubjectAttachmentService {
   private async write(
     input: SubjectAttachmentWrite,
     op: AttachmentOperation['op'],
-    from: ProductSubjectRef | null,
-    to: ProductSubjectRef | null,
+    from: FileSubject | null,
+    to: FileSubject | null,
     viewer: Viewer,
   ): Promise<AttachmentOperation> {
     const command: AttachmentEnqueue = {
@@ -79,13 +93,13 @@ export class SubjectAttachmentService {
   }
   private async check(
     input: SubjectAttachmentWrite,
-    from: ProductSubjectRef | null,
-    to: ProductSubjectRef | null,
+    from: FileSubject | null,
+    to: FileSubject | null,
     viewer: Viewer,
   ): Promise<void> {
-    const { subjects, attachments } = this.deps;
-    await subjects.resolve(input.customerId, input.subject.kind, input.subject.id, viewer);
-    if (to !== null) await subjects.resolve(input.customerId, to.kind, to.id, viewer);
+    const { attachments } = this.deps;
+    await this.requireSubject(input.customerId, input.subject, viewer);
+    if (to !== null) await this.requireSubject(input.customerId, to, viewer);
     const file = await attachments.get(input.fileId);
     if (file?.customerId !== input.customerId)
       throw new ProductError('NOT_FOUND', 'Attachment not found');
@@ -93,12 +107,28 @@ export class SubjectAttachmentService {
       const source = await attachments.ofOwner(from);
       if (!source.some((row) => row.id === input.fileId))
         throw new ProductError('NOT_FOUND', 'Attachment is not on this subject');
+      if (from.kind === 'work_item')
+        await namedInText(() =>
+          this.deps.workItems().refuseNamed(input.customerId, from.id, [input.fileId]),
+        );
     }
     if (to !== null) {
       const held = await attachments.ofOwner(to);
       if (!held.some((row) => row.id === input.fileId) && held.length >= ATTACHMENT_MAX_PER_OWNER)
         throw new ProductError('TOO_MANY', 'The destination has too many attachments');
     }
+  }
+  private async requireSubject(
+    customerId: string,
+    subject: FileSubject,
+    viewer: Viewer,
+  ): Promise<void> {
+    if (subject.kind !== 'work_item') {
+      await this.deps.subjects.resolve(customerId, subject.kind, subject.id, viewer);
+      return;
+    }
+    if (!(await this.deps.workItems().present(customerId, subject.id, viewer)))
+      throw new ProductError('NOT_FOUND', 'Work item not found');
   }
   private async drain(customerId: string, id: string): Promise<void> {
     // Drain this customer's older commands first; a receipt survives failed external steps.
@@ -107,7 +137,7 @@ export class SubjectAttachmentService {
       const [first] = await this.deps.ops.pending(1, customerId);
       if (first === undefined) return;
       const result = await this.deps.ops.process(first.id, 5, (row) =>
-        applyAttachmentOperation(this.deps.attachments, row),
+        applyAttachmentOperation(ownerFiles(this.deps.attachments, this.deps.workItems), row),
       );
       if (result === null)
         throw new Error(
@@ -136,6 +166,8 @@ export class SubjectAttachmentService {
         ? 'product.attachment_op.gave_up'
         : 'product.attachment_op.failed',
     );
+    if (result.error instanceof FileNamedInTextError)
+      throw new ProductError('FILE_IN_TEXT', result.error.message);
     if (result.error instanceof AttachmentRefusedError)
       throw new ProductError(
         result.error.refusal === 'TOO_MANY' ? 'TOO_MANY' : 'NOT_FOUND',

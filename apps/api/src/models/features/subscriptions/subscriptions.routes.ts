@@ -147,100 +147,121 @@ subscriptionsRouter.get(
   },
 );
 
+export async function changeSubscription(
+  harness: HarnessId,
+  body: UpdateSubscriptionBody,
+): Promise<Subscription> {
+  await subscriptionOr404(harness);
+  const updated = await getSubscriptionStore().updateSettings(harness, {
+    ...(body.enabled !== undefined && { enabled: body.enabled }),
+    ...(body.maxConcurrent !== undefined && { maxConcurrent: body.maxConcurrent }),
+    ...(body.minPercentLeft !== undefined && { minPercentLeft: body.minPercentLeft }),
+    ...(body.maxAnalysis !== undefined && { maxAnalysis: body.maxAnalysis }),
+    ...(body.maxQuestions !== undefined && { maxQuestions: body.maxQuestions }),
+    ...(body.planPriceUsdMonthly !== undefined && {
+      planPriceUsdMonthly: body.planPriceUsdMonthly,
+    }),
+  });
+  getLogger().info({ harness, ...body }, 'subscription.settings_changed');
+  return wire(updated);
+}
+
 subscriptionsRouter.patch(
   '/:harness',
   validate({ params: harnessParamsSchema, body: updateSubscriptionBodySchema }),
   async (req, res) => {
     const { harness } = req.params as { harness: HarnessId };
-    await subscriptionOr404(harness);
-    const body = req.body as UpdateSubscriptionBody;
-    const updated = await getSubscriptionStore().updateSettings(harness, {
-      ...(body.enabled !== undefined && { enabled: body.enabled }),
-      ...(body.maxConcurrent !== undefined && { maxConcurrent: body.maxConcurrent }),
-      ...(body.minPercentLeft !== undefined && { minPercentLeft: body.minPercentLeft }),
-      ...(body.maxAnalysis !== undefined && { maxAnalysis: body.maxAnalysis }),
-      ...(body.maxQuestions !== undefined && { maxQuestions: body.maxQuestions }),
-      ...(body.planPriceUsdMonthly !== undefined && {
-        planPriceUsdMonthly: body.planPriceUsdMonthly,
-      }),
-    });
-    getLogger().info({ harness, ...body }, 'subscription.settings_changed');
-    res.json({ data: await wire(updated) });
+    res.json({ data: await changeSubscription(harness, req.body as UpdateSubscriptionBody) });
   },
 );
+
+export async function clearSubscriptionCooldown(harness: HarnessId): Promise<Subscription> {
+  const before = await subscriptionOr404(harness);
+  // A refused login comes back only once there is one again (D7): the check
+  // is the harness's own (`hasLogin`). `pnpm harness:smoke -- --harness
+  // <id>` proves the login works end to end.
+  if (before.cooldown?.reason === 'needs_login' && !(await hasSubscriptionLogin(harness))) {
+    throw conflict(
+      `${harnessCapabilities(harness).displayName} has no login in this environment yet: log in first, then clear the cooldown.`,
+    );
+  }
+  await getSubscriptionStore().clearCooldown(harness);
+  getLogger().info(
+    { harness, cleared: before.cooldown?.reason ?? null },
+    'subscription.cooldown_cleared',
+  );
+  return wire(await subscriptionOr404(harness));
+}
 
 subscriptionsRouter.post(
   '/:harness/clear-cooldown',
   validate({ params: harnessParamsSchema }),
   async (req, res) => {
     const { harness } = req.params as { harness: HarnessId };
-    const before = await subscriptionOr404(harness);
-    // A refused login comes back only once there is one again (D7): the check
-    // is the harness's own (`hasLogin`). `pnpm harness:smoke -- --harness
-    // <id>` proves the login works end to end.
-    if (before.cooldown?.reason === 'needs_login' && !(await hasSubscriptionLogin(harness))) {
-      throw conflict(
-        `${harnessCapabilities(harness).displayName} has no login in this environment yet: log in first, then clear the cooldown.`,
-      );
-    }
-    await getSubscriptionStore().clearCooldown(harness);
-    getLogger().info(
-      { harness, cleared: before.cooldown?.reason ?? null },
-      'subscription.cooldown_cleared',
-    );
-    res.json({ data: await wire(await subscriptionOr404(harness)) });
+    res.json({ data: await clearSubscriptionCooldown(harness) });
   },
 );
 
 // Reads the plan's usage now, where the harness has a way to ask (Codex), under
 // a `usage_probe` lease: a probe may refresh the login, which must not race a
 // run (D8). A subscription busy to its limit answers 409 rather than waiting.
+export async function refreshSubscriptionUsage(
+  harness: HarnessId,
+  by: string,
+): Promise<Subscription> {
+  await subscriptionOr404(harness);
+  const probe = getSubscriptionUsageProbe(harness);
+  const name = harnessCapabilities(harness).displayName;
+  if (probe === null) {
+    throw conflict(`${name} does not report its usage on demand; its runs report it.`);
+  }
+  const store = getSubscriptionStore();
+  const lease = await store.acquireLease(harness, {
+    kind: 'usage_probe',
+    holder: `refresh:${by}`,
+    ttlMs: LEASE_TTL_MS,
+  });
+  if (lease === null) {
+    throw conflict(`${name} is busy to its limit: refresh again when a run has finished.`);
+  }
+  try {
+    const usage = await probe.read().catch((error: unknown) => {
+      throw new HttpError(
+        502,
+        'USAGE_NOT_READ',
+        `${name} did not report its usage: ${String(error)}`,
+        undefined,
+        { cause: error },
+      );
+    });
+    await store.recordUsage(harness, usage);
+  } finally {
+    await store.releaseLease(lease.id);
+  }
+  return wire(await subscriptionOr404(harness));
+}
+
 subscriptionsRouter.post(
   '/:harness/refresh-usage',
   validate({ params: harnessParamsSchema }),
   async (req, res) => {
     const { harness } = req.params as { harness: HarnessId };
-    await subscriptionOr404(harness);
-    const probe = getSubscriptionUsageProbe(harness);
-    const name = harnessCapabilities(harness).displayName;
-    if (probe === null) {
-      throw conflict(`${name} does not report its usage on demand; its runs report it.`);
-    }
-    const store = getSubscriptionStore();
-    const lease = await store.acquireLease(harness, {
-      kind: 'usage_probe',
-      holder: `refresh:${actorId(actorOf(req))}`,
-      ttlMs: LEASE_TTL_MS,
-    });
-    if (lease === null) {
-      throw conflict(`${name} is busy to its limit: refresh again when a run has finished.`);
-    }
-    try {
-      const usage = await probe.read().catch((error: unknown) => {
-        throw new HttpError(
-          502,
-          'USAGE_NOT_READ',
-          `${name} did not report its usage: ${String(error)}`,
-          undefined,
-          { cause: error },
-        );
-      });
-      await store.recordUsage(harness, usage);
-    } finally {
-      await store.releaseLease(lease.id);
-    }
-    res.json({ data: await wire(await subscriptionOr404(harness)) });
+    res.json({ data: await refreshSubscriptionUsage(harness, actorId(actorOf(req))) });
   },
 );
+
+export async function releaseSubscriptionLeases(harness: HarnessId): Promise<Subscription> {
+  await subscriptionOr404(harness);
+  await getSubscriptionStore().clearLeases(harness);
+  getLogger().info({ harness }, 'subscription.leases_cleared');
+  return wire(await subscriptionOr404(harness));
+}
 
 subscriptionsRouter.delete(
   '/:harness/leases',
   validate({ params: harnessParamsSchema }),
   async (req, res) => {
     const { harness } = req.params as { harness: HarnessId };
-    await subscriptionOr404(harness);
-    await getSubscriptionStore().clearLeases(harness);
-    getLogger().info({ harness }, 'subscription.leases_cleared');
-    res.json({ data: await wire(await subscriptionOr404(harness)) });
+    res.json({ data: await releaseSubscriptionLeases(harness) });
   },
 );

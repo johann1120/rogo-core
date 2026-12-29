@@ -19,6 +19,7 @@ import {
   resetRunBaselineSource,
 } from '../../src/change-requests/core/ports/RunBaselineSource.port.js';
 
+import { closeEditors, editorOf } from '../_helpers/editor-session.js';
 import { buildTestApp, resetAllPorts, type TestHarness } from './_setup.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -152,7 +153,8 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await closeEditors();
   resetRunBaselineSource();
   resetAllPorts();
 });
@@ -221,6 +223,11 @@ describe('GET /api/run-baselines', () => {
     vi.setSystemTime(clock + 10 * MINUTE_MS);
     expect(rowOf(await baselines(since(at)), 'cr', STEP)).toMatchObject({ runs: 2 });
     expect(source.reads).toBe(3);
+  });
+
+  it('answers a session the same figures', async () => {
+    const editor = await editorOf(h, 'baselines@example.com');
+    expect(await editor.ok('run_baselines', {})).toEqual(await baselines());
   });
 
   it('refuses a System: a person-only read', async () => {

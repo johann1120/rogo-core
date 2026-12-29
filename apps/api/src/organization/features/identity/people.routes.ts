@@ -43,28 +43,37 @@ async function saved<T>(change: Promise<T>): Promise<T> {
   }
 }
 
+export async function registerPerson(body: PersonCreateBody) {
+  const { id, name } = await saved(getPeopleStore().create(body));
+  return { id, name };
+}
+export async function giveGrant(personId: string, { role, place }: GrantCreateBody, by: string) {
+  const grant = await saved(getPeopleStore().give(personId, role, place));
+  changed('grant.given', by, grant);
+  return grant;
+}
+export async function removeGrant(grantId: string, by: string) {
+  const grant = await saved(getPeopleStore().remove(grantId));
+  if (!grant) throw new HttpError(404, 'NOT_FOUND', 'Not found.');
+  changed('grant.removed', by, grant);
+  return grant;
+}
+
 peopleRouter.post('/', validate({ body: personCreateBodySchema }), async (req, res) => {
   storedOperator(req);
-  const { id, name } = await saved(getPeopleStore().create(req.body as PersonCreateBody));
-  res.status(201).json({ data: { id, name } });
+  res.status(201).json({ data: await registerPerson(req.body as PersonCreateBody) });
 });
 peopleRouter.post(
   '/:id/grants',
   validate({ params: idParamSchema, body: grantCreateBodySchema }),
   async (req, res) => {
     const by = storedOperator(req);
-    const { role, place } = req.body as GrantCreateBody;
-    const grant = await saved(
-      getPeopleStore().give((req.params as { id: string }).id, role, place),
-    );
-    changed('grant.given', by, grant);
-    res.status(201).json({ data: grant });
+    const { id } = req.params as { id: string };
+    res.status(201).json({ data: await giveGrant(id, req.body as GrantCreateBody, by) });
   },
 );
 peopleRouter.delete('/grants/:id', validate({ params: idParamSchema }), async (req, res) => {
   const by = storedOperator(req);
-  const grant = await saved(getPeopleStore().remove((req.params as { id: string }).id));
-  if (!grant) throw new HttpError(404, 'NOT_FOUND', 'Not found.');
-  changed('grant.removed', by, grant);
+  await removeGrant((req.params as { id: string }).id, by);
   res.status(204).end();
 });

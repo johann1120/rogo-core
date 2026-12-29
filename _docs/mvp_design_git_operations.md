@@ -386,7 +386,8 @@ All agent-produced content for a CR lives in a well-known directory within the w
 _docs/change-requests/CR-{number}-{slug}/
 ├── requirements.md    # Written by user (during requirements phase)
 ├── design.md          # Written by solution_architect agent
-└── plan.md            # Written by release_planner agent
+├── plan.md            # Written by release_planner agent
+└── files/             # The request's attached files, a zip unpacked into its own folder
 ```
 
 The path is deterministic:

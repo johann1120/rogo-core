@@ -195,28 +195,39 @@ function assertChoice(use: ModelUseDeclaration, all: Rows, body: PutModelUseBody
   }
 }
 
-modelUsesRouter.get('/', async (_req, res) => {
+export async function listModelUses(): Promise<ModelUse[]> {
   const all = await rows();
-  const data = await Promise.all(MODEL_USES.map((use) => serialise(use, all)));
-  res.json({ data });
+  return Promise.all(MODEL_USES.map((use) => serialise(use, all)));
+}
+
+modelUsesRouter.get('/', async (_req, res) => {
+  res.json({ data: await listModelUses() });
 });
+
+export async function setModelUse(
+  useId: string,
+  body: PutModelUseBody,
+  by: string,
+): Promise<ModelUse> {
+  const use = modelUse(useId);
+  if (use === null) throw unprocessable('useId', `No model use is '${useId}'.`);
+  const all = await rows();
+  assertProviderChoiceAllowed(use, body);
+  assertChoice(use, all, body);
+  await getModelUses().set(
+    useId,
+    { entryId: body.entryId, fallbackEntryIds: body.fallbackEntryIds },
+    by,
+  );
+  return serialise(use, all);
+}
 
 modelUsesRouter.put(
   '/:useId',
   validate({ params: modelUseParamsSchema, body: putModelUseBodySchema }),
   async (req, res) => {
     const { useId } = req.params as { useId: string };
-    const use = modelUse(useId);
-    if (use === null) throw unprocessable('useId', `No model use is '${useId}'.`);
-    const body = req.body as PutModelUseBody;
-    const all = await rows();
-    assertProviderChoiceAllowed(use, body);
-    assertChoice(use, all, body);
-    await getModelUses().set(
-      useId,
-      { entryId: body.entryId, fallbackEntryIds: body.fallbackEntryIds },
-      actorId(actorOf(req)),
-    );
-    res.json({ data: await serialise(use, all) });
+    const data = await setModelUse(useId, req.body as PutModelUseBody, actorId(actorOf(req)));
+    res.json({ data });
   },
 );

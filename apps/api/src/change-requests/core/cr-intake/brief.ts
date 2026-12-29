@@ -41,11 +41,6 @@ function workItemPart(workItem: WorkItemForIntake): string[] {
       '',
     );
   }
-  // Its files by name (_plans/target-chat-and-attachments.md, 2.5): the CR's workspace does not
-  // hold them, so design reads that they exist and what they are called.
-  if (workItem.attachments.length > 0) {
-    lines.push('### Attached', '', ...workItem.attachments.map((file) => `- ${file.filename}`), '');
-  }
   if (workItem.doneWhen.length > 0) {
     lines.push('### Done when', '', ...workItem.doneWhen.map((l) => `- **${l.id}** ${l.text}`), '');
   }

@@ -60,6 +60,7 @@ import { createInMemoryStore } from '../../../src/shared/core/ports/__fakes__/st
 import { mapAgent } from '../../../src/shared/infrastructure/data/prisma/mappers.js';
 import { AttachmentsService } from '../../../src/work-tracking/core/attachments/attachments.js';
 import { FakeAttachmentStore } from '../../../src/work-tracking/core/attachments/ports/__fakes__/FakeAttachmentStore.js';
+import { FakeArchiveReader } from '../../../src/work-tracking/core/ports/__fakes__/FakeArchiveReader.js';
 import {
   type ChatTarget,
   registerChatTarget,
@@ -197,7 +198,11 @@ describe('TargetChatService', () => {
     folders = new FakeChatFolders();
     host = new RecordingSessionHost();
     attachmentStore = new FakeAttachmentStore();
-    attachments = new AttachmentsService({ store: attachmentStore, retentionHours: 24 });
+    attachments = new AttachmentsService({
+      store: attachmentStore,
+      archives: new FakeArchiveReader(),
+      retentionHours: 24,
+    });
     agentFor = vi.fn(() => Promise.resolve<string | null>(CLAUDE_AGENT));
     clock = new Date();
     ids = 0;

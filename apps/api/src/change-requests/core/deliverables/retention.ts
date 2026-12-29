@@ -12,7 +12,7 @@ import type {
 import { getCrFolderExport, type ICrFolderExport } from '../ports/CrFolderExport.port.js';
 import { getCrStore, type ICrDecisions } from '../ports/CrStore.port.js';
 import type { IProducedDocumentRepository } from '../ports/ProducedDocumentRepository.port.js';
-import { crDocsDirRel } from './layout.js';
+import { crDocsDirRel, REQUEST_FILES_DIR } from './layout.js';
 import { serialisedByWorktree } from './produce.js';
 
 export class CrDocumentRetention implements ICrDocumentRetention {
@@ -75,6 +75,7 @@ export class CrDocumentRetention implements ICrDocumentRetention {
     const worktree = await this.deps.git.resolveWorktreePath(cr.repositoryId, cr.id);
     const prefix = `${crDocsDirRel(cr.crNumber, cr.slug)}/`;
     for (const path of await this.deps.git.listWorktreeFiles(worktree, prefix)) {
+      if (path.startsWith(`${prefix}${REQUEST_FILES_DIR}/`)) continue;
       assertRelativePath(path);
       if (!path.startsWith(prefix)) throw new Error('CR document path is outside its folder');
       const content = await this.deps.git.readFile(cr.repositoryId, cr.id, path);

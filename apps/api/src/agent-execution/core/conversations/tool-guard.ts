@@ -420,6 +420,7 @@ async function authorizePlaces(
   places: readonly Place[],
   customerId: string | null,
   access: ToolAccess,
+  args: Readonly<Record<string, unknown>>,
 ): Promise<void> {
   let forbidden = false;
   for (const place of places) {
@@ -427,7 +428,11 @@ async function authorizePlaces(
     if (decision === 404) throw refuse('NOT_FOUND');
     if (decision === 403) forbidden = true;
   }
-  if (access.customerWide || (places.length === 0 && !access.filtered)) {
+  if (
+    access.customerWide ||
+    access.customerWideWhen?.(args) ||
+    (places.length === 0 && !access.filtered)
+  ) {
     const decision = await decisionFor(
       view,
       permission,
@@ -501,7 +506,7 @@ async function checkAgainst(
   }
   const places = await targetPlaces(tool.name, access, args, customerId);
   await checkApprovalSubject(view, toolset, tool, args);
-  await authorizePlaces(view, permission, places, customerId, access);
+  await authorizePlaces(view, permission, places, customerId, access, args);
   return { args, customerId, viewer: view };
 }
 

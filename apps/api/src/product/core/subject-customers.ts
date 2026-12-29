@@ -7,6 +7,7 @@ import { getDescriptionStore } from './ports/DescriptionStore.port.js';
 import { getFeatureStore } from './ports/FeatureStore.port.js';
 import { getIdeaStore } from './ports/IdeaStore.port.js';
 import { getNoteStore } from './ports/NoteStore.port.js';
+import { getPlanCheckStore } from './ports/PlanCheckStore.port.js';
 
 async function locate(
   owner: Pick<Area, 'customerId' | 'productId' | 'projectId'> | null,
@@ -60,6 +61,12 @@ export function productSubjectResolvers() {
     toProjectId: places.project,
     toFeatureId: places.feature,
     toIdeaId: places.idea,
+    planCheckId: async (id: string) => {
+      const check = await getPlanCheckStore().ownerOf(id);
+      return check?.projectId == null
+        ? null
+        : locate({ customerId: check.customerId, productId: null, projectId: check.projectId });
+    },
     noteId: note,
     sourceNoteIds: note,
     descriptionRevisionId: async (id: string) =>

@@ -13,6 +13,7 @@ import {
   type FakeProviderRegistry,
   fakeProvider,
 } from '../../src/shared/core/ports/__fakes__/FakeProviderRegistry.js';
+import { closeEditors, editorOf } from '../_helpers/editor-session.js';
 import { buildTestApp, resetAllPorts, type TestHarness } from './_setup.js';
 
 const auth = { 'x-test-user': 'tester' };
@@ -290,6 +291,11 @@ describe('preset entries', () => {
       });
       expect(JSON.stringify(res.body)).not.toContain('sk-or-inference');
       expect(stub.calls.map((call) => call.method)).toEqual(['GET', 'POST']);
+      const editor = await editorOf(harness, 'tester');
+      expect(
+        await editor.refused('model_entry_add', { providerId: 'openrouter', ...QWEN_PRESET }),
+      ).toContain('management key required');
+      await closeEditors();
       expect(await entries()).toEqual([]);
       expect((await history()).map((change) => change.eventType)).toEqual(['provider.created']);
     });

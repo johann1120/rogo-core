@@ -4,7 +4,7 @@ import {
   forwardQuestionBodySchema,
   idParamSchema,
 } from '@rogo/api-schemas';
-import { type Router as ExpressRouter, type Request, Router } from 'express';
+import { type Router as ExpressRouter, Router } from 'express';
 import { actorOf } from '../../../platform/features/middleware/actor.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
 import { actorId } from '../../../shared/core/domain/actor.js';
@@ -45,20 +45,50 @@ function viewOf(question: ForwardedQuestion): Omit<ForwardedQuestionView, 'answe
   };
 }
 
-async function customerOf(req: Request): Promise<{ id: string; customerId: string }> {
-  const { id } = req.params as { id: string };
+async function customerOf(id: string): Promise<string> {
   const owner = await getWorkItemStore().ownerOf(id);
   if (owner === null) throw new HttpError(404, 'NOT_FOUND', `No work item ${id}`);
-  return { id, customerId: owner.customerId };
+  return owner.customerId;
+}
+
+export async function forwardedQuestionsOf(id: string): Promise<ForwardedQuestionView[]> {
+  return viewsOf(await getForwardedQuestions().ofWorkItem(await customerOf(id), id));
+}
+
+export async function forwardQuestion(
+  id: string,
+  body: ForwardQuestionBody,
+  by: string,
+): Promise<ForwardedQuestionView | undefined> {
+  const customerId = await customerOf(id);
+  try {
+    const question = await getForwardedQuestions().forward(
+      customerId,
+      id,
+      { text: body.text, why: body.why ?? null, choices: body.choices },
+      by,
+    );
+    const [view] = await viewsOf([question]);
+    return view;
+  } catch (error) {
+    if (error instanceof ForwardedQuestionRefused)
+      throw new HttpError(
+        error.code === 'NOT_FOUND' ? 404 : 400,
+        error.code,
+        'The question was refused',
+        undefined,
+        { cause: error },
+      );
+    throw error;
+  }
 }
 
 forwardedQuestionsRouter.get(
   '/:id/forwarded-questions',
   validate({ params: idParamSchema }),
   async (req, res) => {
-    const { id, customerId } = await customerOf(req);
-    const questions = await getForwardedQuestions().ofWorkItem(customerId, id);
-    res.json({ data: await viewsOf(questions) });
+    const { id } = req.params as { id: string };
+    res.json({ data: await forwardedQuestionsOf(id) });
   },
 );
 
@@ -66,27 +96,8 @@ forwardedQuestionsRouter.post(
   '/:id/forwarded-questions',
   validate({ params: idParamSchema, body: forwardQuestionBodySchema }),
   async (req, res) => {
-    const { id, customerId } = await customerOf(req);
+    const { id } = req.params as { id: string };
     const body = req.body as ForwardQuestionBody;
-    try {
-      const question = await getForwardedQuestions().forward(
-        customerId,
-        id,
-        { text: body.text, why: body.why ?? null, choices: body.choices },
-        actorId(actorOf(req)),
-      );
-      const [view] = await viewsOf([question]);
-      res.status(201).json({ data: view });
-    } catch (error) {
-      if (error instanceof ForwardedQuestionRefused)
-        throw new HttpError(
-          error.code === 'NOT_FOUND' ? 404 : 400,
-          error.code,
-          'The question was refused',
-          undefined,
-          { cause: error },
-        );
-      throw error;
-    }
+    res.status(201).json({ data: await forwardQuestion(id, body, actorId(actorOf(req))) });
   },
 );

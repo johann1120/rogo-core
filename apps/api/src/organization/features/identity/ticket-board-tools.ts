@@ -1,20 +1,10 @@
-import type {
-  TicketBoardConnectInput,
-  TicketBoardDiscoverInput,
-  TicketBoardMapInput,
-  TicketBoardPreviewInput,
-  TicketBoardRunInput,
-  TicketBoardShowInput,
-} from '@rogo/api-schemas';
-
+import type { EditorTools } from '../../../platform/core/agent-toolsets/EditorTools.port.js';
 import {
   getTicketBoardAdmin,
   TicketBoardRefusedError,
 } from '../../../product/core/ports/TicketBoardAdmin.port.js';
 import { getTicketBoardControls } from '../../../product/core/ports/TicketBoardControls.port.js';
-import type { ToolCaller } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
-import type { OperatorTools } from '../../core/ports/OperatorTools.port.js';
 
 const STATUS: Record<TicketBoardRefusedError['code'], number> = {
   PREVIEW_STALE: 409,
@@ -50,49 +40,41 @@ async function boardAdmin<T>(change: Promise<T>): Promise<T> {
   }
 }
 
-export const TICKET_BOARD_TOOLS: Pick<
-  OperatorTools,
-  | 'ticket_board_connect'
-  | 'ticket_board_show'
-  | 'ticket_board_map'
-  | 'ticket_board_discover'
-  | 'ticket_board_preview'
-  | 'ticket_board_run'
-> = {
+export const TICKET_BOARD_TOOLS = {
   ticket_board_connect: {
+    effect: 'act',
     description:
       'Connect existing Monday boards by column IDs and label mappings. Supply the System and a token on first connect. Set the module map before triage.',
-    run: (_caller: ToolCaller, args: TicketBoardConnectInput) =>
-      boardAdmin(getTicketBoardAdmin().connect(args)),
+    run: (_by, args) => boardAdmin(getTicketBoardAdmin().connect(args)),
   },
   ticket_board_show: {
+    effect: 'read',
     description:
       "A customer's ticket board connections (`customerId`): boards, column ids, module map, the System, `triageFrom`, whether it is enabled, whether it has a token, and the tickets triage failed on (attempts, last failure, when it gave up, whether the failed label was written). Never the token.",
-    run: (_caller: ToolCaller, args: TicketBoardShowInput) =>
-      boardAdmin(getTicketBoardAdmin().show(args)),
+    run: (_by, args) => boardAdmin(getTicketBoardAdmin().show(args)),
   },
   ticket_board_discover: {
+    effect: 'read',
     description:
       'Read Monday columns, labels, users, modules and parent items using a connection ID or token and board IDs.',
-    run: (_caller: ToolCaller, args: TicketBoardDiscoverInput) =>
-      boardAdmin(getTicketBoardAdmin().discover(args)),
+    run: (_by, args) => boardAdmin(getTicketBoardAdmin().discover(args)),
   },
   ticket_board_preview: {
+    effect: 'read',
     description:
       'Preview one Monday ticket by connection ID and ticket ID. Returns a stored preview ID and planned writes without changing Monday.',
-    run: (_caller: ToolCaller, args: TicketBoardPreviewInput) =>
-      boardAdmin(getTicketBoardControls().of(args.connectionId, args.ticketId)),
+    run: (_by, args) => boardAdmin(getTicketBoardControls().of(args.connectionId, args.ticketId)),
   },
   ticket_board_run: {
+    effect: 'act',
     description:
       'Write to Monday for one connection using exactly one stored preview ID or work item ID. Can run while automatic triage is off.',
-    run: (_caller: ToolCaller, args: TicketBoardRunInput) =>
-      boardAdmin(getTicketBoardControls().run(args)),
+    run: (_by, args) => boardAdmin(getTicketBoardControls().run(args)),
   },
   ticket_board_map: {
+    effect: 'act',
     description:
       'Replace the module owners, projects, repositories, parent items and catch-all for a connected board pair.',
-    run: (_caller: ToolCaller, args: TicketBoardMapInput) =>
-      boardAdmin(getTicketBoardAdmin().map({ ...args })),
+    run: (_by, args) => boardAdmin(getTicketBoardAdmin().map({ ...args })),
   },
-};
+} satisfies Partial<EditorTools>;

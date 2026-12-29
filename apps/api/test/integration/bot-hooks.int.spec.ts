@@ -31,6 +31,7 @@ import type { PastEvent } from '../../src/run-insights/core/bot-hooks/ports/Past
 import { HttpHookSender } from '../../src/run-insights/infrastructure/events/bot-hooks/HttpHookSender.js';
 import { SecretBox } from '../../src/shared/core/domain/secrets.js';
 import { createCrWithBranch } from '../_helpers/change-requests.js';
+import { closeEditors, editorOf } from '../_helpers/editor-session.js';
 import { EVERYONE } from '../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
@@ -140,6 +141,7 @@ describe('a System’s hooks', () => {
   });
 
   afterEach(async () => {
+    await closeEditors();
     resetBotHooks();
     resetBotHookDispatcher();
     resetAllPorts();
@@ -187,6 +189,29 @@ describe('a System’s hooks', () => {
     expect(ping?.headers['x-rogo-delivery']).toBe(test.body.data.id);
     expect(ping !== undefined && signed(secret, ping)).toBe(true);
     expect(JSON.parse(ping?.body ?? '{}')).toMatchObject({ type: 'ping', changeRequestId: null });
+  });
+
+  it('a session lists, tests, changes and removes a hook, and never sees its secret', async () => {
+    const { id: hookId, secret } = await aHook();
+    const editor = await editorOf(h, 'ada@example.com', { systemId });
+    const listed = await editor.ok('hooks_list', {});
+    expect(listed).toMatchObject({ hooks: [{ id: hookId, url, active: true }] });
+    expect(JSON.stringify(listed)).not.toContain(secret);
+    expect(await editor.ok('hook_test', { hookId })).toMatchObject({
+      type: 'ping',
+      lastStatus: 204,
+    });
+    expect(received).toHaveLength(1);
+    expect(await editor.ok('hook_redeliver', { hookId, since: new Date(0).toISOString() })).toEqual(
+      { queued: 0, truncated: false },
+    );
+    expect(await editor.ok('hook_change', { hookId, active: false })).toMatchObject({
+      url,
+      active: false,
+    });
+    await editor.refused('hook_change', { hookId });
+    await editor.ok('hook_remove', { hookId });
+    expect(await editor.ok('hooks_list', {})).toEqual({ hooks: [] });
   });
 
   it('redelivers a past event of its customer, signed, as a new delivery', async () => {

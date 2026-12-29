@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { registerSubscriptionLogin } from '../../src/models/core/ports/SubscriptionLogin.port.js';
 import { registerSubscriptionUsageProbe } from '../../src/models/core/ports/SubscriptionUsageProbe.port.js';
+import { closeEditors, editorOf } from '../_helpers/editor-session.js';
 import { buildTestApp, resetAllPorts, type TestHarness } from './_setup.js';
 
 const auth = { 'x-test-user': 'tester' };
@@ -227,6 +228,12 @@ describe('/api/subscriptions', () => {
       source: 'account/rateLimits/read',
     });
     expect(res.body.data.leases).toEqual([]);
+    const editor = await editorOf(harness, 'tester');
+    expect(await editor.ok('subscription_refresh_usage', { harness: 'codex' })).toMatchObject({
+      usage: { windows: [{ name: 'five_hour', usedPercent: 33 }] },
+      leases: [],
+    });
+    await closeEditors();
 
     await harness.subscriptions.updateSettings('codex', { maxConcurrent: 1 });
     await harness.subscriptions.acquireLease('codex', {

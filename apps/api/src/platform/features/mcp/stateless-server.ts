@@ -15,6 +15,8 @@ import { schemaIssueList } from '@rogo/api-schemas';
 import { toolResultText } from '@rogo/api-schemas/primitives';
 import type { Request, Response } from 'express';
 import { ZodError, type ZodRawShape, z } from 'zod';
+import { sessionToolResultEnvelope } from '../../../agent-execution/core/ports/session-tool-response.js';
+import { SessionToolImage } from '../../../agent-execution/core/ports/session-tools.js';
 import { crLogger, getLogger } from '../../../logger.js';
 import { type RunIds, withRunContext } from '../../../run-context.js';
 import { actorId, type SystemActor, type ToolCaller } from '../../../shared/core/domain/actor.js';
@@ -176,6 +178,7 @@ export function statelessServer<S extends ToolCaller>({
             log.debug({ ...call, ms, ok: refused === null }, 'mcp.tool.called');
             if (refused !== null) log.warn({ ...call, ms, ...refused }, 'mcp.tool.refused');
             // Over the inline cap, one field per line (cr-assist-tool-limits 1.1).
+            if (result instanceof SessionToolImage) return sessionToolResultEnvelope(result);
             return { content: [{ type: 'text' as const, text: toolResultText(result) }] };
           } catch (error) {
             const refusal = errorOf(error);

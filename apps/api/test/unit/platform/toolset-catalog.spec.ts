@@ -36,8 +36,8 @@ import {
   crErrorOf,
   registerCrToolset,
 } from '../../../src/change-requests/features/agent-interface/mcp.routes.js';
-import { registerOperatorTools } from '../../../src/organization/core/ports/OperatorTools.port.js';
-import { OPERATOR_TOOLS } from '../../../src/organization/features/identity/operator-tools.js';
+import { EDITOR_TOOLS } from '../../../src/infrastructure/editor-tools.js';
+import { registerEditorTools } from '../../../src/platform/core/agent-toolsets/EditorTools.port.js';
 import {
   getToolset,
   mountableTools,
@@ -137,7 +137,7 @@ const EDITOR: PersonViaEditor = {
 function registerAll(): void {
   registerCrToolset();
   registerWorkToolset();
-  registerOperatorTools(OPERATOR_TOOLS);
+  registerEditorTools(EDITOR_TOOLS);
   registerBotToolsets();
   registerProductToolset(repositoryQuestionTools());
 }

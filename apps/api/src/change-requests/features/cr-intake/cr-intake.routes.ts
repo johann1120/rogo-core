@@ -72,6 +72,18 @@ function idOf(req: Request): string {
 // The intake, when it is the customer's (the check the agent interface's IntakeActions makes too).
 const intakeOf = intakeOfCustomer;
 
+export async function setIntakeQuestionLevel(
+  intakeId: string,
+  questionId: string,
+  { customerId, level }: IntakeQuestionLevelBody,
+  by: string,
+) {
+  const intake = await intakeOf(intakeId, customerId);
+  return serialiseQuestion(
+    await getIntakeStore().setQuestionLevel(intake.id, questionId, level, by),
+  );
+}
+
 // Everything the workspace shows: the intake with its run (whether anything is working on it,
 // _plans/intake-reruns-and-ask-about-intake.md 2.2), its latest proposal, the questions with their
 // answers, the decisions, the comments and the change requests approving created.
@@ -241,16 +253,11 @@ crIntakeRouter.put(
   validate({ params: intakeAnswerParamsSchema, body: intakeQuestionLevelBodySchema }),
   async (req, res, next) => {
     try {
+      const { questionId } = req.params as { questionId: string };
       const body = req.body as IntakeQuestionLevelBody;
-      const intake = await intakeOf(idOf(req), body.customerId);
-      const questionId = (req.params as { questionId: string }).questionId;
-      const question = await getIntakeStore().setQuestionLevel(
-        intake.id,
-        questionId,
-        body.level,
-        actorId(actorOf(req)),
-      );
-      res.json({ data: serialiseQuestion(question) });
+      res.json({
+        data: await setIntakeQuestionLevel(idOf(req), questionId, body, actorId(actorOf(req))),
+      });
     } catch (error) {
       next(toHttpError(error));
     }

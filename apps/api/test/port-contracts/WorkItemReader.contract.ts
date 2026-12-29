@@ -20,6 +20,7 @@ import { Viewer } from '../../src/shared/core/domain/access-scope.js';
 import { FakeModelUses } from '../../src/shared/core/ports/__fakes__/FakeModelUses.js';
 import { AttachmentsService } from '../../src/work-tracking/core/attachments/attachments.js';
 import { FakeAttachmentStore } from '../../src/work-tracking/core/attachments/ports/__fakes__/FakeAttachmentStore.js';
+import { FakeArchiveReader } from '../../src/work-tracking/core/ports/__fakes__/FakeArchiveReader.js';
 import { registerAttachments } from '../../src/work-tracking/core/ports/Attachments.port.js';
 import { registerWorkItemStore } from '../../src/work-tracking/core/work-items/ports/WorkItemStore.port.js';
 import { WorkItemReaderService } from '../../src/work-tracking/core/work-items/work-item-reader.js';
@@ -134,7 +135,11 @@ export function describeWorkItemReaderContract(
       registerOrgDirectory(orgs.directory);
       // Its files (_plans/target-chat-and-attachments.md, 2.5) are read through Attachments.
       registerAttachments(
-        new AttachmentsService({ store: new FakeAttachmentStore(), retentionHours: 24 }),
+        new AttachmentsService({
+          store: new FakeAttachmentStore(),
+          archives: new FakeArchiveReader(),
+          retentionHours: 24,
+        }),
       );
     });
 

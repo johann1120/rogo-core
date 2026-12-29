@@ -4,9 +4,9 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { registerCrToolset } from '../../../src/change-requests/features/agent-interface/mcp.routes.js';
+import { EDITOR_TOOLS } from '../../../src/infrastructure/editor-tools.js';
 import { repositoryQuestionTools } from '../../../src/models/features/repository-questions/tools.js';
-import { registerOperatorTools } from '../../../src/organization/core/ports/OperatorTools.port.js';
-import { OPERATOR_TOOLS } from '../../../src/organization/features/identity/operator-tools.js';
+import { registerEditorTools } from '../../../src/platform/core/agent-toolsets/EditorTools.port.js';
 import {
   resetToolsets,
   toolsets,
@@ -91,7 +91,7 @@ beforeEach(() => {
   resetToolsets();
   registerCrToolset();
   registerWorkToolset();
-  registerOperatorTools(OPERATOR_TOOLS);
+  registerEditorTools(EDITOR_TOOLS);
   registerBotToolsets();
   registerProductToolset(repositoryQuestionTools());
 });
@@ -107,12 +107,13 @@ describe('editor tool permissions', () => {
     );
     expect(acts).toEqual(expect.arrayContaining([...BASELINE_ACTS]));
   });
-  it.each(SERVERS)('%s asks for every catalog act and no read', (server) => {
-    const acts = new Set(
-      toolsets().flatMap((toolset) =>
+  it.each(SERVERS)('%s asks for every catalog act, a file saved here, and no read', (server) => {
+    const acts = new Set([
+      'file_download',
+      ...toolsets().flatMap((toolset) =>
         toolset.tools.filter((tool) => tool.effect === 'act').map((tool) => tool.name),
       ),
-    );
+    ]);
     const prefix = `mcp__${server}__`;
     expect(
       settings.permissions.ask

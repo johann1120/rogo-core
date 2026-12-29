@@ -29,6 +29,11 @@ import {
   registerNoteStore,
   resetNoteStore,
 } from '../../../src/product/core/ports/NoteStore.port.js';
+import {
+  type IPlanCheckStore,
+  registerPlanCheckStore,
+  resetPlanCheckStore,
+} from '../../../src/product/core/ports/PlanCheckStore.port.js';
 import { productSubjectResolvers } from '../../../src/product/core/subject-customers.js';
 import { FakeOrgDirectory } from '../../../src/shared/core/ports/__fakes__/FakeOrgDirectory.js';
 import { attachmentSubjectResolvers } from '../../../src/work-tracking/core/attachments/subject-customers.js';
@@ -230,6 +235,7 @@ afterEach(() => {
   resetIdeaStore();
   resetAreaStore();
   resetNoteStore();
+  resetPlanCheckStore();
   resetDescriptionStore();
   resetNextActions();
   resetOrgDirectory();
@@ -389,6 +395,7 @@ describe('a subject’s place is the same for every caller', () => {
       after: 'cr-a',
       workItemId: 'wi-a',
       afterWorkItemId: 'wi-a',
+      toWorkItemId: 'wi-a',
       duplicateOfId: 'wi-a',
       id: 'wi-a',
       intakeId: 'intake-a',
@@ -399,6 +406,7 @@ describe('a subject’s place is the same for every caller', () => {
       ticketId: 'ticket-a',
       stepInId: 'step-in-a',
       workProposalId: 'proposal-a',
+      planCheckId: 'check-a',
       subject: 'job:j-owned',
       conversationId: 'chat',
       attachmentId: 'file',
@@ -433,6 +441,9 @@ describe('a subject’s place is the same for every caller', () => {
     registerFeatureStore({
       ownerOf: byId({ 'feature-a': PRODUCT_OWNER }),
     } as unknown as InMemoryFeatureStore);
+    registerPlanCheckStore({
+      ownerOf: byId({ 'check-a': { customerId: 'cust-a', projectId: 'proj-a' } }),
+    } as unknown as IPlanCheckStore);
     registerNoteStore({ ownerOf: byId({ 'note-a': CONTENT_OWNER }) } as unknown as INoteStore);
     registerDescriptionStore({
       revisionOwner: byId({ 'revision-a': CONTENT_OWNER }),

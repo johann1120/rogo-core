@@ -50,6 +50,7 @@ export function rawPlanItemInput(
       repositoryId: scope.repositoryId,
       functionalAreaId,
     })),
+    ...(item.attachmentIds.length > 0 && { attachmentIds: item.attachmentIds }),
   };
 }
 
@@ -67,6 +68,7 @@ const KEPT_FIELDS: ReadonlySet<string> = new Set([
   'customerId',
   'status',
   'projectIds',
+  'attachmentIds',
 ]);
 
 export function planItemChanges(

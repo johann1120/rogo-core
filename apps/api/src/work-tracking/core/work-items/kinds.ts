@@ -218,8 +218,8 @@ export const SHARED_TEXT_FIELDS = ['title', 'description', 'acceptanceCriteria']
 
 // Every field a kind's work item is written with, its routing aside: the shared text, its
 // proposed approach when it takes one, its own text, its first "Done when" and what its form
-// settles. Create, propose and edit judge a field by this one list (edit leaves the settled
-// fields alone).
+// settles. A proposal's draft holds exactly these; `writableFields` adds what a person's form
+// also writes.
 export function kindFields(kind: WorkItemKind): ReadonlySet<string> {
   const rules = kindRules(kind);
   return new Set<string>([
@@ -228,5 +228,17 @@ export function kindFields(kind: WorkItemKind): ReadonlySet<string> {
     ...rules.ownText.map((f) => f.field),
     ...(rules.firstDoneWhen === null ? [] : [rules.firstDoneWhen.field]),
     ...rules.settled.map((f) => f.field),
+  ]);
+}
+
+export function writableFields(kind: WorkItemKind): ReadonlySet<string> {
+  const rules = kindRules(kind);
+  return new Set<string>([
+    ...kindFields(kind),
+    'reporter',
+    'attachmentIds',
+    ...(rules.hasInitiative ? ['initiativeId'] : []),
+    ...(rules.hasFunctionalAreas ? ['functionalAreas'] : []),
+    ...(rules.projects === 'none' ? [] : ['projectIds']),
   ]);
 }

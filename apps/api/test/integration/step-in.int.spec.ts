@@ -64,6 +64,7 @@ import type { Agent } from '../../src/shared/core/domain/types.js';
 import { getWorkflowEngine } from '../../src/shared/core/ports/WorkflowEngine.port.js';
 import { mapAgent } from '../../src/shared/infrastructure/data/prisma/mappers.js';
 import { RecordingSessionHost } from '../_helpers/cr-intake-harness.js';
+import { closeEditors, editorOf } from '../_helpers/editor-session.js';
 import { placeFixtureAttempts } from '../_helpers/projected-cr-fixture.js';
 import { TestRunInterventions } from '../_helpers/store-interventions.js';
 import { TestStepIns } from '../_helpers/store-records.js';
@@ -176,7 +177,8 @@ beforeEach(() => {
   registerStepInService(service);
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await closeEditors();
   resetStepInService();
   resetStepIns();
   resetRunInterventions();
@@ -649,6 +651,30 @@ describe('step-in routes', () => {
     });
   });
 
+  it('a session steps in, withdraws, and carries a stopped step on for the person', async () => {
+    const crId = await startedCr();
+    const activityRecordId = runningRecord(crId);
+    const editor = await editorOf(harness, 'ann');
+    const run = { changeRequestId: crId, activityRecordId };
+    expect(await editor.ok('step_in_offer', run)).toMatchObject({ stepIn: true });
+    const first = await editor.ok('step_in_open', { ...run, mode: 'steer' });
+    await editor.ok('step_in_delete', { stepInId: first['stepInId'] });
+    expect(await editor.ok('step_ins_list', {})).toEqual({ stepIns: [] });
+    const { stepInId } = await editor.ok('step_in_open', { ...run, mode: 'steer' });
+    await stopped(String(stepInId));
+    await parkedOn(crId, String(stepInId));
+    setStatus(crId, 'stepped_in');
+    await editor.ok('step_in_carry_on', { stepInId, message: 'Use the existing table.' });
+    expect(await stepIns.get(String(stepInId))).toMatchObject({
+      outcome: 'carried_on',
+      carryOnMessage: 'Use the existing table.',
+      carriedOnBy: 'ann',
+    });
+    expect((await editor.ok('step_ins_list', { changeRequestId: crId }))['stepIns']).toHaveLength(
+      2,
+    );
+  });
+
   it('a System cannot step in', async () => {
     const crId = await startedCr();
     const res = await request(harness.app)
@@ -912,6 +938,24 @@ describe('ask a copy, and its notes', () => {
         'mcp__rogo-work__explain_work_item',
       ]),
     );
+  });
+
+  it('a session asks a copy, sends its note to the run, and closes it', async () => {
+    const crId = await startedCr();
+    const activityRecordId = runningRecord(crId);
+    await anchorRun(crId);
+    const editor = await editorOf(harness, 'ann');
+    const { stepInId } = await editor.ok('step_in_open', {
+      changeRequestId: crId,
+      activityRecordId,
+      mode: 'copy',
+    });
+    await editor.ok('step_in_note', { stepInId, text: 'The table exists.' });
+    expect(interventions.notes.get(`${crId}:${SLOT}`)).toMatchObject([
+      { text: 'The table exists.', by: 'ann' },
+    ]);
+    await editor.ok('step_in_close', { stepInId });
+    expect(await stepIns.get(String(stepInId))).toMatchObject({ outcome: 'closed' });
   });
 
   it('close: the copy’s row closed, its session closed and its slot released; a second close is harmless', async () => {

@@ -2,6 +2,7 @@ import type { WorkItemInput } from '@rogo/api-schemas';
 
 import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
+import { filesNamedBy } from '../../../work-tracking/core/ports/Attachments.port.js';
 import { ProductError } from '../subjects/errors.js';
 import { getProductWorkService } from './ProductWorkService.js';
 
@@ -31,7 +32,7 @@ export async function fileProposedWork(
       projectId: input.projectId,
       draft: input.draft,
       areaIds: [],
-      keepAttachmentIds: [],
+      keepAttachmentIds: filesNamedBy(input.draft),
       opId: input.opId,
       by: { kind: 'person', sub: input.by },
     },

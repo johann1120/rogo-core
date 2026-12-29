@@ -123,10 +123,13 @@ export async function listOpenTicketsHandler(req: Request, res: Response): Promi
 // A POST, not a GET: it provisions. Snapshot reads stay free of side effects.
 export async function openVscodeWorkspaceHandler(req: Request, res: Response): Promise<void> {
   const { id, ticketId } = req.params as { id: string; ticketId: string };
+  res.json({ data: await openTicketWorkspace(id, ticketId, linkViewerOf(req)) });
+}
+
+export async function openTicketWorkspace(id: string, ticketId: string, viewer: LinkViewer) {
   const ticket = await getInteractiveTicketService().findById(ticketId);
   if (ticket?.changeRequestId !== id) throw notFound('InteractiveTicket', ticketId);
 
-  const viewer = linkViewerOf(req);
   // Same null rules as the read path — if there is no link to give, there is
   // nothing to provision either, and a worktree nobody can open is litter.
   const links = await deepLinksForTicket(ticket, viewer);
@@ -186,24 +189,22 @@ export async function openVscodeWorkspaceHandler(req: Request, res: Response): P
     viewer === null ? null : await getInteractiveTicketService().claim(ticketId, viewer.userId);
   const claimedByOther =
     viewer !== null && owner !== null && owner.assigneeUserId !== viewer.userId;
-  res.json({
-    data: {
-      deepLink: links.vscodeRemote,
-      worktreePath: info.path,
-      branch: info.branch,
-      assigneeUserId: owner?.assigneeUserId ?? null,
-      ...(claimedByOther && { claimedBy: owner.assigneeUserId }),
-      // A reused worktree is brought up to the CR branch tip so this cycle's
-      // brief and the reviewer's findings are actually in the tree that
-      // opens. When it could NOT be — the dev has uncommitted work, or their
-      // own commits — the caller has to say so: designing against last
-      // cycle's brief is silent otherwise. See `DevWorktreeRefresh`.
-      refresh: info.refresh.state,
-      ...(staleWarning(info.refresh, info.baseBranch) !== null && {
-        warning: staleWarning(info.refresh, info.baseBranch),
-      }),
-    },
-  });
+  return {
+    deepLink: links.vscodeRemote,
+    worktreePath: info.path,
+    branch: info.branch,
+    assigneeUserId: owner?.assigneeUserId ?? null,
+    ...(claimedByOther && { claimedBy: owner.assigneeUserId }),
+    // A reused worktree is brought up to the CR branch tip so this cycle's
+    // brief and the reviewer's findings are actually in the tree that
+    // opens. When it could NOT be — the dev has uncommitted work, or their
+    // own commits — the caller has to say so: designing against last
+    // cycle's brief is silent otherwise. See `DevWorktreeRefresh`.
+    refresh: info.refresh.state,
+    ...(staleWarning(info.refresh, info.baseBranch) !== null && {
+      warning: staleWarning(info.refresh, info.baseBranch),
+    }),
+  };
 }
 
 // Plain English for the two states that leave the developer behind. Both are

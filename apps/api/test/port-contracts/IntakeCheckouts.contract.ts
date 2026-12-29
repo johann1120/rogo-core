@@ -219,6 +219,28 @@ export function describeIntakeCheckoutsContract(
       expect(await h.entries(prepared.root)).toEqual(['api']);
     });
 
+    it('writes an unpacked zip as a folder, and makes it again', async () => {
+      const api = await h.addRepository('api');
+      const pins = await h.port.pin([{ repositoryId: api }]);
+      const app = {
+        name: 'dddddddd-app',
+        content: [
+          { path: 'index.html', content: Buffer.from('<p>') },
+          { path: 'src/deep/page.js', content: Buffer.from('1') },
+        ],
+      };
+      const intakeId = randomUUID();
+      const prepared = await h.port.prepare(intakeId, pins, [app]);
+      const folder = path.join(prepared.root, '_attachments', 'dddddddd-app');
+      expect(prepared.files).toEqual([folder]);
+      expect(await h.entries(folder)).toEqual(['index.html', 'src']);
+      expect(await h.writable(folder)).toBe(false);
+      await h.port.prepare(intakeId, pins, [app]);
+      expect(await h.entries(folder)).toEqual(['index.html', 'src']);
+      await h.port.release(intakeId);
+      expect(await h.entries(prepared.root)).toEqual([]);
+    });
+
     it('refuses a file name that is not a plain name', async () => {
       const api = await h.addRepository('api');
       const pins = await h.port.pin([{ repositoryId: api }]);

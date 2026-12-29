@@ -12,6 +12,7 @@ import {
   RequestWriteRefused,
   type RequestWrites,
 } from '../ports/RequestWrites.port.js';
+import type { WorkItemFiles } from '../ports/WorkItemFiles.port.js';
 import { WORK_ITEM_OWNER } from './attachments.js';
 import { ChainRefusedError } from './errors.js';
 import { type IWorkItemNoteStore, WorkItemNoteRefused } from './ports/WorkItemNoteStore.port.js';
@@ -21,7 +22,8 @@ import { siteKindOf } from './site-kinds.js';
 interface Deps {
   store: () => Pick<IWorkItemStore, 'findById' | 'editRequest'>;
   notes: () => IWorkItemNoteStore;
-  attachments: () => Pick<Attachments, 'upload' | 'link' | 'unlink' | 'ofOwner'>;
+  attachments: () => Pick<Attachments, 'upload' | 'ofOwner'>;
+  files: () => WorkItemFiles;
   authors: () => RecordedAuthors;
   putAfter: (
     customerId: string,
@@ -38,6 +40,7 @@ const FILE_REFUSALS = new Map<string, RequestWriteRefusal>([
   ['TOO_LARGE', 'FILE_TOO_LARGE'],
   ['UNSUPPORTED_TYPE', 'FILE_TYPE'],
   ['CONTENT_MISMATCH', 'FILE_TYPE'],
+  ['UNSAFE_ARCHIVE', 'FILE_TYPE'],
   ['TOO_MANY', 'TOO_MANY_FILES'],
 ]);
 
@@ -125,10 +128,9 @@ export class WorkItemRequestWrites implements RequestWrites {
         const stored = await this.deps
           .attachments()
           .upload(by, { customerId: scope.customerId, ...upload });
-        await this.deps.attachments().link(scope.customerId, owner, [stored.id]);
+        await this.deps.files().link(scope.customerId, id, [stored.id]);
         return stored;
       }));
-    if (!same) await this.deps.changed(scope.customerId, id);
     return {
       id: file.id,
       name: file.filename,
@@ -145,11 +147,7 @@ export class WorkItemRequestWrites implements RequestWrites {
     viewer: Viewer,
   ): Promise<boolean> {
     if (!(await this.visible(scope, id, viewer))) return false;
-    const owner = { kind: WORK_ITEM_OWNER, id };
-    const held = await this.deps.attachments().ofOwner(owner);
-    if (held.some((file) => file.id === fileId)) return true;
-    await refusing(() => this.deps.attachments().link(scope.customerId, owner, [fileId]));
-    await this.deps.changed(scope.customerId, id);
+    await refusing(() => this.deps.files().link(scope.customerId, id, [fileId]));
     return true;
   }
 
@@ -160,11 +158,7 @@ export class WorkItemRequestWrites implements RequestWrites {
     viewer: Viewer,
   ): Promise<boolean> {
     if (!(await this.visible(scope, id, viewer))) return false;
-    const owner = { kind: WORK_ITEM_OWNER, id };
-    const held = await this.deps.attachments().ofOwner(owner);
-    if (!held.some((file) => file.id === fileId)) return true;
-    await this.deps.attachments().unlink(owner, [fileId]);
-    await this.deps.changed(scope.customerId, id);
+    await this.deps.files().unlink(scope.customerId, id, [fileId]);
     return true;
   }
 

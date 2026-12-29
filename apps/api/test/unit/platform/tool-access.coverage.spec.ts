@@ -18,9 +18,9 @@ import {
   ACT_ALONE_TOOL_NAMES,
   GATED_TOOL_NAMES,
 } from '../../../src/change-requests/features/agent-interface/policy.js';
+import { EDITOR_TOOLS } from '../../../src/infrastructure/editor-tools.js';
 import { repositoryQuestionTools } from '../../../src/models/features/repository-questions/tools.js';
-import { registerOperatorTools } from '../../../src/organization/core/ports/OperatorTools.port.js';
-import { OPERATOR_TOOLS } from '../../../src/organization/features/identity/operator-tools.js';
+import { registerEditorTools } from '../../../src/platform/core/agent-toolsets/EditorTools.port.js';
 import {
   type CatalogTool,
   getToolset,
@@ -49,7 +49,63 @@ const RESOLVED_BY: ReadonlySet<string> = new Set(SUBJECT_ARG_NAMES);
 
 // Ids no resolver reads, each with why: the service checks it against the tool's primary subject
 // (the CR, the work item, the intake), or it names no customer's data.
+const ROGO_ADMIN_IDS = [
+  'agent_delete.agentId',
+  'capability_add.members[].repositoryId',
+  'capability_change.capabilityId',
+  'capability_change.members[].repositoryId',
+  'capability_remove.capabilityId',
+  'hook_change.hookId',
+  'hook_change.systemId',
+  'hook_redeliver.changeRequestId',
+  'hook_redeliver.hookId',
+  'hook_redeliver.systemId',
+  'hook_remove.hookId',
+  'hook_remove.systemId',
+  'hook_test.hookId',
+  'hook_test.systemId',
+  'hooks_list.systemId',
+  'model_entry_change.modelEntryId',
+  'model_use_set.entryId',
+  'model_use_set.fallbackEntryIds',
+  'model_use_set.fallbackEntryIds[]',
+  'model_use_set.useId',
+  'notifications_mark_read.notificationId',
+  'org_delete.id',
+  'org_delete_preview.id',
+  'org_edit.id',
+  'person_grant.personId',
+  'person_grant.place.id',
+  'person_grant_remove.grantId',
+  'repositories_list.projectId',
+  'repositories_list.repositoryId',
+  'repository_area_map.repositoryId',
+  'repository_delete.repositoryId',
+  'repository_edit.repositoryId',
+  'repository_register.projectId',
+  'setting_clear.scope.id',
+  'setting_set.scope.id',
+  'system_add.auth0ClientId',
+  'system_add.proposesForCustomerId',
+  'system_change.auth0ClientId',
+  'system_change.proposesForCustomerId',
+  'system_change.systemId',
+];
 const NOT_SUBJECTS: Record<string, string> = {
+  ...Object.fromEntries(
+    ROGO_ADMIN_IDS.map((id) => [
+      id,
+      'rogo.admin holds this tool across Rogo: no customer narrows it',
+    ]),
+  ),
+  functionalAreaId:
+    'a key of a repository’s code map: read inside the repository the call names, which is a subject',
+  'forwarded_question_send.choices[].id': 'the caller’s own name for a choice of the question',
+  'known_facts_list.changeRequestId': 'rogo.admin reads known facts of any customer',
+  'known_fact_decide.knownFactId': 'rogo.admin decides known facts of any customer',
+  'known_fact_retire.knownFactId': 'rogo.admin decides known facts of any customer',
+  'in_flight_areas.capabilityId':
+    'read among the named customer’s capabilities, which the caller must hold whole',
   'customer_create.clientId':
     'an operator tool held by rogo.admin across Rogo: no customer scope narrows it',
   'site_remove.siteId':
@@ -337,7 +393,7 @@ const entriesOf = (id: ToolsetId): [string, ToolAccess][] =>
 beforeAll(() => {
   registerCrToolset();
   registerWorkToolset();
-  registerOperatorTools(OPERATOR_TOOLS);
+  registerEditorTools(EDITOR_TOOLS);
   registerBotToolsets();
   registerProductToolset(repositoryQuestionTools());
 });
@@ -472,7 +528,7 @@ describe('reading the map', () => {
   it('finds an approval request’s entry by its executor name (C2)', () => {
     expect(accessOfExecutor('pause_cr')).toMatchObject({
       toolset: 'rogo-cr',
-      access: { permission: 'cr.process' },
+      access: { permission: 'work.control' },
     });
     expect(accessOfExecutor('start_anyway')).toMatchObject({
       toolset: 'rogo-work',

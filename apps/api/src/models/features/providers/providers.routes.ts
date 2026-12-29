@@ -62,7 +62,12 @@ import { actorOf } from '../../../platform/features/middleware/actor.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
 import { actorId } from '../../../shared/core/domain/actor.js';
 import type { Agent } from '../../../shared/core/domain/types.js';
-import { badRequest, conflict, notFound } from '../../../shared/features/_shared/httpErrors.js';
+import {
+  badRequest,
+  conflict,
+  HttpError,
+  notFound,
+} from '../../../shared/features/_shared/httpErrors.js';
 import type { ModelEntryPatch, ProviderPatch } from '../../core/domain/providers/changes.js';
 import { searchModels } from '../../core/domain/providers/discovery.js';
 import {
@@ -251,14 +256,28 @@ async function writePreset(
 
 // A preset the provider did not take is a 502 naming its URL and quoting its
 // answer, as "fetch models" is, so the form says where the problem is.
-function presetRefused(res: Response, error: PresetApiError): void {
-  res.status(502).json({
-    error: {
-      code: 'PRESET_NOT_WRITTEN',
-      message: `The preset was not written to the provider, so nothing was saved. ${error.message}`,
-      retriable: FAILOVER_CLASSES.has(error.errorClass),
-    },
-  });
+function presetRefused(error: PresetApiError): HttpError {
+  return new HttpError(
+    502,
+    'PRESET_NOT_WRITTEN',
+    `The preset was not written to the provider, so nothing was saved. ${error.message}`,
+    undefined,
+    { retriable: FAILOVER_CLASSES.has(error.errorClass), cause: error },
+  );
+}
+
+async function answerSavedEntry(
+  res: Response,
+  status: number,
+  save: () => Promise<SavedModelEntry>,
+): Promise<void> {
+  try {
+    res.status(status).json(await save());
+  } catch (error) {
+    if (!(error instanceof HttpError) || error.code !== 'PRESET_NOT_WRITTEN') throw error;
+    const { code, message, retriable } = error;
+    res.status(error.statusCode).json({ error: { code, message, retriable } });
+  }
 }
 
 // Every agent, named as the roster names them, a page at a time.
@@ -394,24 +413,26 @@ async function assertEntryEditAllowed(
 // What each provider kind is (`core/domain/providers/kinds.ts`): its name,
 // default wire, the account settings it takes, the request settings per
 // format (plan 5b.4) and its decision wires. Declared before `/:id`.
-providersRouter.get('/kinds', (_req, res) => {
-  res.json({
-    data: providerKindSchema.options.map((kind) => {
-      const declared = providerKind(kind);
-      return {
-        kind,
-        displayName: declared.displayName,
-        defaultWire: declared.defaultWire,
-        presets: declared.presets,
-        accountFields: declared.accountFields,
-        formats: Object.entries(declared.formats).map(([wire, format]) => ({
-          wire: wire as Wire,
-          settings: [...format.settings],
-        })),
-        decisionWires: [...declared.decisionWires],
-      };
-    }),
+export function providerKinds() {
+  return providerKindSchema.options.map((kind) => {
+    const declared = providerKind(kind);
+    return {
+      kind,
+      displayName: declared.displayName,
+      defaultWire: declared.defaultWire,
+      presets: declared.presets,
+      accountFields: declared.accountFields,
+      formats: Object.entries(declared.formats).map(([wire, format]) => ({
+        wire: wire as Wire,
+        settings: [...format.settings],
+      })),
+      decisionWires: [...declared.decisionWires],
+    };
   });
+}
+
+providersRouter.get('/kinds', (_req, res) => {
+  res.json({ data: providerKinds() });
 });
 
 // Model rates (CR-14): what a subscription request on each model is priced at, as an
@@ -451,31 +472,51 @@ function serialiseRate(row: ModelRateView): ModelRateRow {
   };
 }
 
-providersRouter.get('/model-rates', async (_req, res) => {
+export async function listModelRates() {
   const list = await getModelRates().list();
-  res.json({
+  return {
     data: list.rows.map((row) => serialiseRate(row)),
     unit: MODEL_RATE_UNIT,
     snapshotValid: list.snapshotValid,
-  });
+  };
+}
+
+export async function setModelRate(
+  body: SetModelRateOverrideBody,
+  changedBy: string,
+): Promise<ModelRateRow> {
+  const started = Date.now();
+  const change = await getModelRates().set(
+    body.model,
+    { prompt: body.prompt, completion: body.completion, cacheRead: body.cacheRead },
+    changedBy,
+  );
+  getLogger().info(
+    { existed: change.existed, durationMs: Date.now() - started },
+    'models.rate_override.set',
+  );
+  return serialiseRate(change.row);
+}
+
+export async function clearModelRate(model: string): Promise<ModelRateRow> {
+  const started = Date.now();
+  const change = await getModelRates().clear(model);
+  getLogger().info(
+    { existed: change.existed, durationMs: Date.now() - started },
+    'models.rate_override.cleared',
+  );
+  return serialiseRate(change.row);
+}
+
+providersRouter.get('/model-rates', async (_req, res) => {
+  res.json(await listModelRates());
 });
 
 providersRouter.put(
   '/model-rates',
   validate({ body: setModelRateOverrideBodySchema }),
   async (req, res) => {
-    const body = req.body as SetModelRateOverrideBody;
-    const started = Date.now();
-    const change = await getModelRates().set(
-      body.model,
-      { prompt: body.prompt, completion: body.completion, cacheRead: body.cacheRead },
-      by(req),
-    );
-    getLogger().info(
-      { existed: change.existed, durationMs: Date.now() - started },
-      'models.rate_override.set',
-    );
-    res.json({ data: serialiseRate(change.row) });
+    res.json({ data: await setModelRate(req.body as SetModelRateOverrideBody, by(req)) });
   },
 );
 
@@ -484,13 +525,7 @@ providersRouter.delete(
   validate({ query: clearModelRateOverrideQuerySchema }),
   async (req, res) => {
     const { model } = req.query as { model: string };
-    const started = Date.now();
-    const change = await getModelRates().clear(model);
-    getLogger().info(
-      { existed: change.existed, durationMs: Date.now() - started },
-      'models.rate_override.cleared',
-    );
-    res.json({ data: serialiseRate(change.row) });
+    res.json({ data: await clearModelRate(model) });
   },
 );
 
@@ -503,8 +538,7 @@ providersRouter.get('/', async (_req, res) => {
   });
 });
 
-providersRouter.post('/', validate({ body: createProviderBodySchema }), async (req, res) => {
-  const body = req.body as CreateProviderBody;
+export async function addProvider(body: CreateProviderBody, changedBy: string): Promise<Provider> {
   assertAccountFits(body.kind, body.account);
   // A built format, or its kind's decision wire as its default (jev-openrouter-and-fallback 1.2).
   const unspoken = wireReason(body.kind, body.wire, `Provider '${body.id}'`, 'provider');
@@ -521,34 +555,45 @@ providersRouter.post('/', validate({ body: createProviderBodySchema }), async (r
         account: body.account ?? {},
         settings: body.settings ?? {},
       },
-      by(req),
+      changedBy,
     );
     edited();
-    res.status(201).json({ data: serialiseProvider(created) });
+    return serialiseProvider(created);
   } catch (error) {
     if (error instanceof ProviderTakenError) throw conflict(error.message, error);
     throw error;
   }
+}
+
+providersRouter.post('/', validate({ body: createProviderBodySchema }), async (req, res) => {
+  res.status(201).json({ data: await addProvider(req.body as CreateProviderBody, by(req)) });
 });
+
+export async function changeProvider(
+  id: string,
+  body: UpdateProviderBody,
+  changedBy: string,
+): Promise<Provider> {
+  const provider = await providerOr404(id);
+  assertAccountFits(provider.kind, body.account);
+  // Its headers go with every request to it: on its own wire and each
+  // entry's.
+  assertKeyHeaders(
+    [provider.wire, ...provider.entries.flatMap((entry) => entry.wire ?? [])],
+    body.settings?.headers,
+    `Provider '${id}'`,
+  );
+  const updated = await getProviderAdmin().updateProvider(id, providerPatchOf(body), changedBy);
+  edited();
+  return serialiseProvider(updated);
+}
 
 providersRouter.patch(
   '/:id',
   validate({ params: providerParamsSchema, body: updateProviderBodySchema }),
   async (req, res) => {
     const { id } = req.params as { id: string };
-    const provider = await providerOr404(id);
-    const body = req.body as UpdateProviderBody;
-    assertAccountFits(provider.kind, body.account);
-    // Its headers go with every request to it: on its own wire and each
-    // entry's.
-    assertKeyHeaders(
-      [provider.wire, ...provider.entries.flatMap((entry) => entry.wire ?? [])],
-      body.settings?.headers,
-      `Provider '${id}'`,
-    );
-    const updated = await getProviderAdmin().updateProvider(id, providerPatchOf(body), by(req));
-    edited();
-    res.json({ data: serialiseProvider(updated) });
+    res.json({ data: await changeProvider(id, req.body as UpdateProviderBody, by(req)) });
   },
 );
 
@@ -580,75 +625,87 @@ providersRouter.get(
   },
 );
 
+export interface SavedModelEntry {
+  readonly data: ModelEntry;
+  readonly presetWritten: PresetWritten | null;
+  readonly catalogueUnread: string | null;
+}
+
+export async function addModelEntry(
+  id: string,
+  body: CreateModelEntryBody,
+  changedBy: string,
+): Promise<SavedModelEntry> {
+  const provider = await providerOr404(id);
+  const preset = body.preset ?? null;
+  const reason = newEntryPresetReason(provider.kind, body.servedName, preset);
+  if (reason !== null) throw badRequest(reason);
+  // Refused before a preset is written for an entry that would not be saved.
+  if (provider.entries.some((entry) => entry.servedName === body.servedName)) {
+    throw conflict(new ModelEntryTakenError(id, body.servedName).message);
+  }
+  const wire = body.wire ?? provider.wire;
+  const settings = body.settings ?? {};
+  const entryName = `Model entry '${id}/${body.servedName}'`;
+  const levels = body.levels ?? [];
+  // A built format, or a decision wire without a preset or levels (jev-openrouter-and-fallback
+  // 1.2).
+  const unfit =
+    wireReason(provider.kind, wire, entryName, { preset, levels }) ??
+    levelsReason(provider.kind, wire, levels, entryName);
+  if (unfit !== null) throw badRequest(unfit);
+  assertKeyHeaders(
+    [wire],
+    { ...provider.settings.headers, ...settings.headers },
+    `Model entry '${id}/${body.servedName}'`,
+  );
+  const catalogue = await readCatalogue(provider, wire, body.servedName, preset);
+  assertSettingsFit(
+    provider,
+    wire,
+    catalogue.supported,
+    `${id}/${body.servedName}`,
+    settings.body ?? {},
+    preset,
+  );
+  const presetWritten = preset === null ? null : await writePreset(provider, preset);
+  if (presetWritten instanceof PresetApiError) throw presetRefused(presetWritten);
+  try {
+    const created = await getProviderAdmin().createEntry(
+      {
+        providerId: id,
+        servedName: body.servedName,
+        label: body.label,
+        family: body.family ?? null,
+        contextWindow: body.contextWindow ?? null,
+        levels,
+        wire: body.wire ?? null,
+        preset,
+        settings,
+        supportedSettings: catalogue.supported,
+      },
+      changedBy,
+    );
+    edited();
+    return {
+      data: serialiseEntry(created),
+      presetWritten,
+      catalogueUnread: catalogue.unread,
+    };
+  } catch (error) {
+    if (error instanceof ModelEntryTakenError) throw conflict(error.message, error);
+    throw error;
+  }
+}
+
 providersRouter.post(
   '/:id/entries',
   validate({ params: providerParamsSchema, body: createModelEntryBodySchema }),
   async (req, res) => {
     const { id } = req.params as { id: string };
-    const body = req.body as CreateModelEntryBody;
-    const provider = await providerOr404(id);
-    const preset = body.preset ?? null;
-    const reason = newEntryPresetReason(provider.kind, body.servedName, preset);
-    if (reason !== null) throw badRequest(reason);
-    // Refused before a preset is written for an entry that would not be saved.
-    if (provider.entries.some((entry) => entry.servedName === body.servedName)) {
-      throw conflict(new ModelEntryTakenError(id, body.servedName).message);
-    }
-    const wire = body.wire ?? provider.wire;
-    const settings = body.settings ?? {};
-    const entryName = `Model entry '${id}/${body.servedName}'`;
-    const levels = body.levels ?? [];
-    // A built format, or a decision wire without a preset or levels (jev-openrouter-and-fallback
-    // 1.2).
-    const unfit =
-      wireReason(provider.kind, wire, entryName, { preset, levels }) ??
-      levelsReason(provider.kind, wire, levels, entryName);
-    if (unfit !== null) throw badRequest(unfit);
-    assertKeyHeaders(
-      [wire],
-      { ...provider.settings.headers, ...settings.headers },
-      `Model entry '${id}/${body.servedName}'`,
+    await answerSavedEntry(res, 201, () =>
+      addModelEntry(id, req.body as CreateModelEntryBody, by(req)),
     );
-    const catalogue = await readCatalogue(provider, wire, body.servedName, preset);
-    assertSettingsFit(
-      provider,
-      wire,
-      catalogue.supported,
-      `${id}/${body.servedName}`,
-      settings.body ?? {},
-      preset,
-    );
-    const presetWritten = preset === null ? null : await writePreset(provider, preset);
-    if (presetWritten instanceof PresetApiError) {
-      presetRefused(res, presetWritten);
-      return;
-    }
-    try {
-      const created = await getProviderAdmin().createEntry(
-        {
-          providerId: id,
-          servedName: body.servedName,
-          label: body.label,
-          family: body.family ?? null,
-          contextWindow: body.contextWindow ?? null,
-          levels,
-          wire: body.wire ?? null,
-          preset,
-          settings,
-          supportedSettings: catalogue.supported,
-        },
-        by(req),
-      );
-      edited();
-      res.status(201).json({
-        data: serialiseEntry(created),
-        presetWritten,
-        catalogueUnread: catalogue.unread,
-      });
-    } catch (error) {
-      if (error instanceof ModelEntryTakenError) throw conflict(error.message, error);
-      throw error;
-    }
   },
 );
 
@@ -716,31 +773,38 @@ function assertPresetAndLevelsFit(
   if (reason !== null) throw badRequest(reason);
 }
 
+export async function changeModelEntry(
+  id: string,
+  body: UpdateModelEntryBody,
+  changedBy: string,
+): Promise<SavedModelEntry> {
+  const entry = await getProviderAdmin().findEntry(id);
+  if (entry === null) throw notFound('Model entry', id);
+  const patch = entryPatchOf(body);
+  const settingsMove = patch.preset !== undefined || patch.settings !== undefined;
+  const provider =
+    settingsMove || patch.levels !== undefined ? await providerOr404(entry.providerId) : null;
+  if (provider !== null) assertPresetAndLevelsFit(entry, provider, patch);
+  await assertEntryEditAllowed(entry, patch);
+  const catalogueUnread =
+    provider !== null && settingsMove ? await checkSettingsMove(entry, provider, patch) : null;
+  const presetWritten =
+    provider === null || patch.preset === undefined
+      ? null
+      : await writePreset(provider, patch.preset);
+  if (presetWritten instanceof PresetApiError) throw presetRefused(presetWritten);
+  const updated = await getProviderAdmin().updateEntry(id, patch, changedBy);
+  edited();
+  return { data: serialiseEntry(updated), presetWritten, catalogueUnread };
+}
+
 modelEntriesRouter.patch(
   '/:id',
   validate({ params: idParamSchema, body: updateModelEntryBodySchema }),
   async (req, res) => {
     const { id } = req.params as { id: string };
-    const entry = await getProviderAdmin().findEntry(id);
-    if (entry === null) throw notFound('Model entry', id);
-    const patch = entryPatchOf(req.body as UpdateModelEntryBody);
-    const settingsMove = patch.preset !== undefined || patch.settings !== undefined;
-    const provider =
-      settingsMove || patch.levels !== undefined ? await providerOr404(entry.providerId) : null;
-    if (provider !== null) assertPresetAndLevelsFit(entry, provider, patch);
-    await assertEntryEditAllowed(entry, patch);
-    const catalogueUnread =
-      provider !== null && settingsMove ? await checkSettingsMove(entry, provider, patch) : null;
-    const presetWritten =
-      provider === null || patch.preset === undefined
-        ? null
-        : await writePreset(provider, patch.preset);
-    if (presetWritten instanceof PresetApiError) {
-      presetRefused(res, presetWritten);
-      return;
-    }
-    const updated = await getProviderAdmin().updateEntry(id, patch, by(req));
-    edited();
-    res.json({ data: serialiseEntry(updated), presetWritten, catalogueUnread });
+    await answerSavedEntry(res, 200, () =>
+      changeModelEntry(id, req.body as UpdateModelEntryBody, by(req)),
+    );
   },
 );

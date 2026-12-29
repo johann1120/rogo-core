@@ -24,6 +24,7 @@ export const agentActionTakenPayloadSchema = z.object({
       'feature',
       'area',
       'idea',
+      'customer',
     ]),
     id: z.string().min(1),
   }),

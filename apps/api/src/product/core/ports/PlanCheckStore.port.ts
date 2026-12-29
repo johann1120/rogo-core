@@ -42,10 +42,16 @@ export interface LegacyPlanCheckRecord extends PlanCheckKey {
 export type PlanCheckRecord = CurrentPlanCheckRecord | LegacyPlanCheckRecord;
 export type PlanCheckKeep = Omit<CurrentPlanCheckRecord, 'id' | 'createdAt' | 'formatVersion'>;
 
+export interface PlanCheckOwner {
+  readonly customerId: string;
+  readonly projectId: string | null;
+}
+
 export interface IPlanCheckStore {
   find(key: PlanCheckKey): Promise<PlanCheckRecord | null>;
   // Another customer's check is not found.
   get(customerId: string, checkId: string): Promise<PlanCheckRecord | null>;
+  ownerOf(checkId: string): Promise<PlanCheckOwner | null>;
   // Kept once per key: keeping a key already kept returns the record kept first, unchanged.
   keep(check: PlanCheckKeep): Promise<CurrentPlanCheckRecord>;
 }

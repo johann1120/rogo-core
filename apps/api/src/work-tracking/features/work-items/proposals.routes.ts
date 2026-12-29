@@ -77,7 +77,7 @@ export function wireProposal(listed: ListedProposal): WorkItemProposalWire {
   };
 }
 
-function wireFiled(filed: FiledProposal): WorkItemProposalFiled {
+export function wireFiled(filed: FiledProposal): WorkItemProposalFiled {
   return {
     proposal: wireProposal(filed.proposal),
     workItem: filed.workItem,

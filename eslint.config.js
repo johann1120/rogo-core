@@ -848,6 +848,9 @@ export default [
   {
     files: [
       'apps/api/scripts/activity-bench/bank.ts',
+      'apps/api/src/platform/features/mcp/editor/files/*.ts',
+      'apps/api/test/integration/request-files.int.spec.ts',
+      'apps/api/test/unit/platform/editor-local-files.spec.ts',
       'apps/api/src/shared/infrastructure/git/{workspace,workspace-lfs}.ts',
       'apps/api/test/integration/activity-replay-*.process.spec.ts',
       'apps/api/test/integration/repository-question-checkouts.process.spec.ts',

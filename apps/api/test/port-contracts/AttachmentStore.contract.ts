@@ -199,6 +199,22 @@ export function describeAttachmentStoreContract(
       expect((await h.store.get(b.id))?.unreferencedSince).toEqual(at);
     });
 
+    it('lets go of links of one owner kind made before a time, and of no other', async () => {
+      const a = await add();
+      const b = await add();
+      const held = { kind: 'plan_check' as const, id: randomUUID() };
+      await h.store.link(customerId, held, [a.id, b.id], 20);
+      await h.store.link(customerId, owner, [b.id], 20);
+      const at = new Date();
+      await h.store.unlinkHeldBefore('plan_check', new Date(at.getTime() - 60_000), at);
+      expect(await h.store.ofOwner(held)).toHaveLength(2);
+      await h.store.unlinkHeldBefore('plan_check', new Date(at.getTime() + 60_000), at);
+      expect(await h.store.ofOwner(held)).toEqual([]);
+      expect((await h.store.get(a.id))?.unreferencedSince).toEqual(at);
+      expect((await h.store.get(b.id))?.unreferencedSince).toBeNull();
+      expect(await h.store.ofOwner(owner)).toHaveLength(1);
+    });
+
     it('removes an unlinked file, row and bytes; refuses a linked one', async () => {
       const a = await add();
       const b = await add();

@@ -1,4 +1,5 @@
 import type { Request, RequestHandler, Router } from 'express';
+import type { ZodType } from 'zod';
 import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { SystemActor } from '../../../shared/core/domain/actor.js';
 import { getSubjectCustomers } from '../../core/ports/SubjectCustomers.port.js';
@@ -12,6 +13,7 @@ import {
   type RouteLike,
   routeLayers,
 } from './people-routes.js';
+import { carrySchemas, schemasOf } from './validate.js';
 import { setViewer } from './viewer.js';
 
 // What a system may call (_plans/initiatives-and-epics/detailed-design-stage4.md, 11; decision
@@ -172,6 +174,7 @@ function refusingFirst(handle: RequestHandler): RequestHandler {
     return handle(req, res, next);
   };
   refusing.add(wrapped);
+  carrySchemas(handle, wrapped);
   return wrapped;
 }
 
@@ -205,6 +208,7 @@ export interface GuardedRoute {
   path: string;
   methods: string[];
   people?: { path: string; frozen: boolean };
+  body?: ZodType;
   allowsSystems: boolean;
   // Every handler refuses a system first.
   refusesSystems: boolean;
@@ -214,6 +218,7 @@ export interface GuardedRoute {
 export function routesOf(router: unknown): GuardedRoute[] {
   return [...routeLayers(router as { stack: Layer[] })].map(({ router: holder, route }) => {
     const people = peopleDeclarationOf(route);
+    const body = route.stack.map((layer) => schemasOf(layer.handle)?.body).find(Boolean);
     return {
       router: holder,
       path: route.path,
@@ -221,6 +226,7 @@ export function routesOf(router: unknown): GuardedRoute[] {
         .filter(([, handles]) => handles === true)
         .map(([method]) => method),
       ...(people && { people }),
+      ...(body && { body }),
       allowsSystems: allows(route),
       refusesSystems:
         route.stack.length > 0 &&

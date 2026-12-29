@@ -94,6 +94,8 @@ export const planAmendInputSchema = z
   );
 export type PlanAmendInput = z.infer<typeof planAmendInputSchema>;
 
+export const crFilesRefreshInputSchema = z.object({ changeRequestId, reason });
+
 export const CR_ACT_TOOL_INPUTS = {
   reconcile_cr: reconcileCrInputSchema,
   retry_step: retryStepInputSchema,
@@ -102,6 +104,7 @@ export const CR_ACT_TOOL_INPUTS = {
   unblock_cr: unblockCrInputSchema,
   skip_step: skipStepInputSchema,
   plan_amend: planAmendInputSchema,
+  cr_files_refresh: crFilesRefreshInputSchema,
 } as const;
 
 export type CrActToolName = keyof typeof CR_ACT_TOOL_INPUTS;

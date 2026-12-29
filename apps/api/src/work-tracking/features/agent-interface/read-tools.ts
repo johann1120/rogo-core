@@ -10,6 +10,8 @@
 // request's run; never duplicated here), or nothing, it is moving.
 
 import {
+  type AttachedFile,
+  aidDraftSchema,
   type BlockedDraft,
   type CrStatus,
   type EndedPredecessorExplained,
@@ -63,6 +65,7 @@ import {
   staleNext,
   work,
 } from '../../core/next-actions/work-next-action.js';
+import { type AttachmentOwner, getAttachments } from '../../core/ports/Attachments.port.js';
 import { getWorkItemProposals } from '../../core/ports/WorkItemProposals.port.js';
 import { getWorkItemReader } from '../../core/ports/WorkItemReader.port.js';
 import { getWorkStatus } from '../../core/ports/WorkStatus.port.js';
@@ -275,6 +278,16 @@ function explainWords(
   return parts.join(' ');
 }
 
+export async function attachedFilesOf(owner: AttachmentOwner): Promise<AttachedFile[]> {
+  const files = await getAttachments().ofOwner(owner);
+  return files.map(({ id, filename, contentType, bytes }) => ({
+    id,
+    filename,
+    contentType,
+    bytes,
+  }));
+}
+
 export async function explainWorkItem(
   _caller: ToolCaller,
   { customerId, id, number }: z.infer<typeof explainWorkItemInputSchema>,
@@ -305,6 +318,7 @@ export async function explainWorkItem(
     sections: words.sections,
     settled: words.settled,
     guidance: words.guidance,
+    files: await attachedFilesOf({ kind: 'work_item', id: workItemId }),
     changeRequests,
     doneWhen: item.doneWhen.map((line) => ({ ...line })),
     uncovered: item.uncovered.map((line) => ({ ...line })),
@@ -510,21 +524,40 @@ export async function staleWork(
 
 // ── similar_work ────────────────────────────────────────────────────────────
 
+type SimilarWorkArgs = z.infer<typeof similarWorkInputSchema>;
+
+async function comparedWork(args: SimilarWorkArgs, viewer: Viewer) {
+  const { customerId, id, kind, ...text } = args;
+  if (kind !== undefined) {
+    const draft = aidDraftSchema.parse({
+      ...text,
+      customerId,
+      clientId: await clientOfCustomer(customerId),
+      kind,
+      ...(id !== undefined && { id }),
+    });
+    return { draft, workItem: null, named: 'this draft' };
+  }
+  const workItemId = id ?? '';
+  const draft = await aidDraftOf(customerId, workItemId, viewer);
+  const item = await factsOf(customerId, workItemId, viewer);
+  return { draft, workItem: refOf(item), named: item.displayNumber };
+}
+
 export async function similarWorkTool(
   _caller: ToolCaller,
-  { customerId, id }: z.infer<typeof similarWorkInputSchema>,
+  args: SimilarWorkArgs,
   viewer: Viewer,
 ): Promise<SimilarWorkResult> {
-  const draft = await aidDraftOf(customerId, id, viewer);
-  const item = await factsOf(customerId, id, viewer);
+  const { draft, workItem, named } = await comparedWork(args, viewer);
   const suggestions = await similarWork(draft, viewer);
   return {
     says:
       suggestions.length === 0
-        ? `The model found no open work item like ${item.displayNumber}.`
-        : `The model finds ${listOf(suggestions.map((s) => s.workItem.displayNumber))} like ${item.displayNumber}; a suggestion, never a decision.`,
-    customerId,
-    workItem: refOf(item),
+        ? `The model found no open work item like ${named}.`
+        : `The model finds ${listOf(suggestions.map((s) => s.workItem.displayNumber))} like ${named}; a suggestion, never a decision.`,
+    customerId: args.customerId,
+    workItem,
     suggestions: suggestions.map((s) => ({
       ...s,
       nextAction: work(

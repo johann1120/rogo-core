@@ -15,10 +15,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { person } from '../../../src/shared/core/domain/actor.js';
 import {
   AttachmentsService,
-  contentTypeOf,
   safeFilename,
 } from '../../../src/work-tracking/core/attachments/attachments.js';
+import { contentTypeOf } from '../../../src/work-tracking/core/attachments/file-types.js';
 import { FakeAttachmentStore } from '../../../src/work-tracking/core/attachments/ports/__fakes__/FakeAttachmentStore.js';
+import {
+  FakeArchiveReader,
+  fakeArchive,
+} from '../../../src/work-tracking/core/ports/__fakes__/FakeArchiveReader.js';
 import { AttachmentRefusedError } from '../../../src/work-tracking/core/ports/Attachments.port.js';
 
 const CUSTOMER = '11111111-1111-4111-8111-111111111111';
@@ -35,7 +39,15 @@ const PDF = Buffer.from('%PDF-1.7\n');
 
 function service(now = () => new Date()) {
   const store = new FakeAttachmentStore();
-  return { store, attachments: new AttachmentsService({ store, retentionHours: 24, now }) };
+  return {
+    store,
+    attachments: new AttachmentsService({
+      store,
+      archives: new FakeArchiveReader(),
+      retentionHours: 24,
+      now,
+    }),
+  };
 }
 
 async function refusal(run: () => Promise<unknown>): Promise<string> {
@@ -107,21 +119,19 @@ describe('upload', () => {
           contentType: declared,
           content,
         });
-      expect((await up(Buffer.alloc(ATTACHMENT_MOCKUP_MAX_BYTES, 'a'))).contentType).toBe(
-        'text/html',
-      );
-      expect(await refusal(() => up(Buffer.alloc(ATTACHMENT_MOCKUP_MAX_BYTES + 1, 'a')))).toBe(
+      expect((await up(Buffer.alloc(ATTACHMENT_MAX_BYTES, 'a'))).contentType).toBe('text/html');
+      expect(await refusal(() => up(Buffer.alloc(ATTACHMENT_MAX_BYTES + 1, 'a')))).toBe(
         'TOO_LARGE',
       );
       expect(await refusal(() => up(Buffer.from([0])))).toBe('CONTENT_MISMATCH');
       expect(await refusal(() => up(Buffer.from([255])))).toBe('CONTENT_MISMATCH');
-      expect(await refusal(() => up(Buffer.from('é'.repeat(ATTACHMENT_MOCKUP_MAX_BYTES))))).toBe(
+      expect(await refusal(() => up(Buffer.from('é'.repeat(ATTACHMENT_MAX_BYTES))))).toBe(
         'TOO_LARGE',
       );
     }
   });
 
-  it('takes rendered Office documents and large HTML only on the generated path', async () => {
+  it('takes rendered Office documents only on the generated path, its HTML under its own limit', async () => {
     const { attachments } = service();
     const ZIP = Buffer.concat([Buffer.from('504b0304', 'hex'), Buffer.from('rest')]);
     const html = Buffer.alloc(ATTACHMENT_MOCKUP_MAX_BYTES + 1, 'a');
@@ -140,7 +150,6 @@ describe('upload', () => {
         await refusal(() => attachments.uploadGenerated(ADA, file(type, Buffer.from('text')))),
       ).toBe('CONTENT_MISMATCH');
     }
-    expect(await refusal(() => attachments.upload(ADA, file('text/html', html)))).toBe('TOO_LARGE');
     expect((await attachments.uploadGenerated(ADA, file('text/html', html))).bytes).toBe(
       html.byteLength,
     );
@@ -155,6 +164,20 @@ describe('upload', () => {
     expect(
       await refusal(() => attachments.uploadGenerated(ADA, file('application/zip', ZIP))),
     ).toBe('UNSUPPORTED_TYPE');
+  });
+
+  it('opens a zip before it keeps it, named or not', async () => {
+    const { attachments, store } = service();
+    const up = (contentType: string, content: Buffer) => () =>
+      attachments.upload(ADA, { customerId: CUSTOMER, filename: 'app.zip', contentType, content });
+    const app = fakeArchive([{ path: 'index.html', content: '<h1>hi</h1>' }]);
+    for (const declared of ['application/zip', 'application/octet-stream'])
+      expect((await up(declared, app)()).contentType).toBe('application/zip');
+    const kept = store.files.size;
+    const escaping = fakeArchive([{ path: '../x', content: 'x' }]);
+    expect(await refusal(up('application/zip', escaping))).toBe('UNSAFE_ARCHIVE');
+    expect(await refusal(up('application/zip', PNG))).toBe('CONTENT_MISMATCH');
+    expect(store.files.size).toBe(kept);
   });
 
   it('reads the type from the extension when the browser named none', async () => {

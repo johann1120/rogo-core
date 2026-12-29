@@ -31,6 +31,8 @@ import type {
   CrRecoveryToolName,
   CrSignalToolName,
   CrTicketToolName,
+  EDITOR_ADMIN_TOOL_INPUTS,
+  EDITOR_WORK_TOOL_INPUTS,
   OpsToolName,
   WorkActToolInputName,
   WorkReadToolName,
@@ -78,14 +80,19 @@ export interface ToolAccess {
   readonly subjects?: readonly string[];
   readonly filtered?: true;
   readonly customerWide?: true;
+  readonly customerWideWhen?: (args: Readonly<Record<string, unknown>>) => boolean;
   // Why it is never offered to a person, though it is not keyed to a System (decided in 12 or 11).
   readonly notOffered?: string;
 }
 
 const CR = ['changeRequestId'] as const;
 
+const oneProject = (projectIds: unknown): boolean =>
+  Array.isArray(projectIds) && projectIds.length === 1;
+
 const CR_VIEW: ToolAccess = { permission: 'cr.view', scope: ['subj'], subjects: CR };
 const CR_PROCESS: ToolAccess = { permission: 'cr.process', scope: ['subj'], subjects: CR };
+const CR_CONTROL: ToolAccess = { permission: 'work.control', scope: ['subj'], subjects: CR };
 const CR_CUST_VIEW: ToolAccess = { permission: 'cr.view', scope: ['cust'] };
 const SYS: ToolAccess = { permission: null, scope: ['sys'] };
 const INTAKE_VIEW: ToolAccess = {
@@ -175,7 +182,7 @@ export const CR_TOOL_ACCESS: Record<CrToolName, ToolAccess> = {
   // Acts.
   reconcile_cr: CR_PROCESS,
   retry_step: CR_PROCESS,
-  resume_cr: CR_PROCESS,
+  resume_cr: CR_CONTROL,
   start_ready_draft: CR_PROCESS,
   // A read or, on a person's approval, an act (_plans/dispatcher-keeps-work-moving.md 4.3): the
   // permission of the act, as `retry_step` / `dismiss`.
@@ -203,12 +210,13 @@ export const CR_TOOL_ACCESS: Record<CrToolName, ToolAccess> = {
     subjects: ['changeRequestId', 'ticketId'],
   },
   redo_from_step: CR_PROCESS,
-  pause_cr: CR_PROCESS,
-  cancel_cr: CR_PROCESS,
+  pause_cr: CR_CONTROL,
+  cancel_cr: CR_CONTROL,
   restart_cr: CR_PROCESS,
   note_to_run: CR_PROCESS,
   skip_step: CR_PROCESS,
   plan_amend: CR_PROCESS,
+  cr_files_refresh: CR_PROCESS,
   resolve_conflict: CR_PROCESS,
   set_areas: { ...CR_PROCESS, permission: 'work.manage' },
   start_cr: CR_PROCESS,
@@ -282,7 +290,11 @@ export const WORK_TOOL_ACCESS: Record<WorkToolName, ToolAccess> = {
   work_chain: { ...WORK_VIEW_ONE, customerWide: true },
   explain_work_item: WORK_VIEW_ONE,
   // A model call per use.
-  similar_work: { ...WORK_VIEW_ONE, customerWide: true },
+  similar_work: {
+    ...WORK_VIEW_ONE,
+    subjects: ['id', 'projectIds[]', 'functionalAreas[].repositoryId'],
+    customerWide: true,
+  },
   recent_work_signals: {
     permission: 'work.view',
     scope: ['cust'],
@@ -294,14 +306,27 @@ export const WORK_TOOL_ACCESS: Record<WorkToolName, ToolAccess> = {
     scope: ['cust', 'subj'],
     subjects: ['workItemId', 'duplicateOfId'],
   },
-  edit_work_item: { ...WORK_EDIT_ONE, subjects: ['workItemId', 'projectIds[]'] },
+  edit_work_item: {
+    ...WORK_EDIT_ONE,
+    subjects: [
+      'workItemId',
+      'projectIds[]',
+      'initiativeId',
+      'functionalAreas[].repositoryId',
+      'attachmentIds[]',
+    ],
+    customerWideWhen: ({ projectIds }) => projectIds !== undefined && !oneProject(projectIds),
+  },
   convert_to_epic: {
     ...WORK_EDIT_ONE,
     customerWide: true,
     subjects: ['workItemId', 'addProjectIds[]'],
   },
   work_item_delete: WORK_EDIT_ONE,
-  work_item_duplicate: WORK_EDIT_ONE,
+  work_item_duplicate: {
+    ...WORK_EDIT_ONE,
+    subjects: ['workItemId', 'edits.initiativeId', 'edits.functionalAreas[].repositoryId'],
+  },
   order_after: { permission: 'work.manage', scope: ['cust', 'subj'], subjects: ORDER_EDGE },
   remove_order: { permission: 'work.manage', scope: ['cust', 'subj'], subjects: ORDER_EDGE },
   link_change_request: {
@@ -350,17 +375,162 @@ export const BOT_TOOL_ACCESS: Record<BotToolName, ToolAccess> = {
   work_item_create: {
     permission: 'work.edit',
     scope: ['cust', 'subj'],
-    subjects: [...CR, 'projectIds[]'],
+    subjects: [
+      ...CR,
+      'projectIds[]',
+      'initiativeId',
+      'functionalAreas[].repositoryId',
+      'attachmentIds[]',
+    ],
+    customerWideWhen: ({ projectIds, changeRequestId }) =>
+      projectIds === undefined ? changeRequestId === undefined : !oneProject(projectIds),
   },
   retro_run: { permission: 'work.edit', scope: ['subj'], subjects: CR },
   retro_follow_up: { permission: 'work.edit', scope: ['subj'], subjects: ['retrospectiveId'] },
   finding_propose: { permission: 'work.edit', scope: ['subj'], subjects: ['findingId'] },
   finding_decide: { permission: 'work.edit', scope: ['subj'], subjects: ['findingId'] },
-  work_item_propose: { permission: 'work.edit', scope: ['cust', 'subj'], subjects: CR },
+  work_item_propose: {
+    permission: 'work.edit',
+    scope: ['cust', 'subj'],
+    subjects: [...CR, 'attachmentIds[]'],
+  },
   work_item_proposals: { permission: 'work.view', scope: ['cust'] },
 };
 
+const PROPOSAL_EDIT: ToolAccess = {
+  permission: 'work.edit',
+  scope: ['cust', 'subj'],
+  subjects: ['workProposalId'],
+};
+const STEP_IN_ACT: ToolAccess = {
+  permission: 'cr.process',
+  scope: ['subj'],
+  subjects: ['stepInId'],
+};
+const TICKET_ACT: ToolAccess = {
+  permission: 'cr.process',
+  scope: ['subj'],
+  subjects: ['changeRequestId', 'ticketId'],
+};
+
+const EDITOR_WORK_ACCESS: Record<keyof typeof EDITOR_WORK_TOOL_INPUTS, ToolAccess> = {
+  work_item_proposal_read: { ...PROPOSAL_EDIT, permission: 'work.view' },
+  work_item_proposal_accept: { ...PROPOSAL_EDIT, subjects: ['workProposalId', 'projectId'] },
+  work_item_proposal_decline: PROPOSAL_EDIT,
+  work_item_proposal_file: PROPOSAL_EDIT,
+  work_item_proposal_reconsider: PROPOSAL_EDIT,
+  forwarded_questions_read: { permission: 'work.view', scope: ['subj'], subjects: ['workItemId'] },
+  forwarded_question_send: { permission: 'cr.process', scope: ['subj'], subjects: ['workItemId'] },
+  areas_suggest: {
+    permission: 'work.edit',
+    scope: ['cust', 'subj'],
+    subjects: ['id', 'projectIds[]', 'functionalAreas[].repositoryId'],
+    customerWide: true,
+  },
+  step_in_open: CR_PROCESS,
+  step_ins_list: { ...CR_VIEW, filtered: true },
+  step_in_offer: CR_VIEW,
+  step_in_note: STEP_IN_ACT,
+  step_in_carry_on: STEP_IN_ACT,
+  step_in_close: STEP_IN_ACT,
+  step_in_delete: STEP_IN_ACT,
+  ticket_session_start: TICKET_ACT,
+  ticket_session_read: { ...TICKET_ACT, permission: 'cr.view' },
+  ticket_session_submit: TICKET_ACT,
+  ticket_workspace_open: TICKET_ACT,
+  dispatch_settings_set: { permission: 'cr.process', scope: ['cust'] },
+  dispatch_release: {
+    permission: 'cr.process',
+    scope: ['cust', 'subj'],
+    subjects: CR,
+    customerWide: true,
+  },
+  customer_releases_read: { permission: 'cr.view', scope: ['subj'], subjects: ['repositoryId'] },
+  customer_release_record: {
+    permission: 'cr.process',
+    scope: ['subj'],
+    subjects: ['repositoryId'],
+  },
+  known_facts_list: { permission: 'rogo.admin', scope: ['rogo'] },
+  known_fact_decide: { permission: 'rogo.admin', scope: ['rogo'] },
+  known_fact_retire: { permission: 'rogo.admin', scope: ['rogo'] },
+  intake_question_level: { ...INTAKE_ACT, permission: 'cr.process' },
+  area_sync_status: { permission: 'work.view', scope: ['cust', 'subj'], subjects: ['productId'] },
+  area_sync_retry: { permission: 'work.manage', scope: ['cust', 'subj'], subjects: ['productId'] },
+  in_flight_areas: {
+    permission: 'work.view',
+    scope: ['cust', 'subj'],
+    subjects: ['productId', 'repositoryId', 'workItemId'],
+    customerWideWhen: ({ of }) => of === 'capability',
+  },
+  in_flight_history: {
+    permission: 'work.view',
+    scope: ['cust', 'subj'],
+    subjects: ['productId'],
+    filtered: true,
+  },
+  cr_review_evidence: CR_VIEW,
+  cr_step_files: CR_VIEW,
+  cr_tool_calls: CR_VIEW,
+  redo_history: CR_VIEW,
+  run_baselines: { permission: 'rogo.admin', scope: ['rogo'] },
+};
+
+const ROGO_ADMIN: ToolAccess = { permission: 'rogo.admin', scope: ['rogo'] };
+const EDITOR_ADMIN_ACCESS: Record<keyof typeof EDITOR_ADMIN_TOOL_INPUTS, ToolAccess> = {
+  setting_set: ROGO_ADMIN,
+  setting_clear: ROGO_ADMIN,
+  setting_history: ROGO_ADMIN,
+  settings_unresolved: ROGO_ADMIN,
+  agent_create: ROGO_ADMIN,
+  agent_delete: ROGO_ADMIN,
+  agent_options: ROGO_ADMIN,
+  assignments_apply_defaults: ROGO_ADMIN,
+  capabilities_list: ROGO_ADMIN,
+  capability_add: ROGO_ADMIN,
+  capability_change: ROGO_ADMIN,
+  capability_remove: ROGO_ADMIN,
+  provider_kinds: ROGO_ADMIN,
+  provider_add: ROGO_ADMIN,
+  provider_change: ROGO_ADMIN,
+  model_entry_add: ROGO_ADMIN,
+  model_entry_change: ROGO_ADMIN,
+  model_uses_list: ROGO_ADMIN,
+  model_use_set: ROGO_ADMIN,
+  model_rates_list: ROGO_ADMIN,
+  model_rate_set: ROGO_ADMIN,
+  model_rate_remove: ROGO_ADMIN,
+  subscription_change: ROGO_ADMIN,
+  subscription_clear_cooldown: ROGO_ADMIN,
+  subscription_release_leases: ROGO_ADMIN,
+  subscription_refresh_usage: ROGO_ADMIN,
+  subscription_figures: ROGO_ADMIN,
+  person_invite: ROGO_ADMIN,
+  person_grant: ROGO_ADMIN,
+  person_grant_remove: ROGO_ADMIN,
+  systems_list: ROGO_ADMIN,
+  system_add: ROGO_ADMIN,
+  system_change: ROGO_ADMIN,
+  hooks_list: ROGO_ADMIN,
+  hook_change: ROGO_ADMIN,
+  hook_remove: ROGO_ADMIN,
+  hook_test: ROGO_ADMIN,
+  hook_redeliver: ROGO_ADMIN,
+  repositories_list: ROGO_ADMIN,
+  repository_register: ROGO_ADMIN,
+  repository_edit: ROGO_ADMIN,
+  repository_delete: ROGO_ADMIN,
+  repository_area_map: ROGO_ADMIN,
+  org_edit: ROGO_ADMIN,
+  org_delete_preview: ROGO_ADMIN,
+  org_delete: ROGO_ADMIN,
+  notifications_list: ROGO_ADMIN,
+  notifications_mark_read: ROGO_ADMIN,
+};
+
 export const OPS_TOOL_ACCESS: Record<OpsToolName, ToolAccess> = {
+  ...EDITOR_WORK_ACCESS,
+  ...EDITOR_ADMIN_ACCESS,
   // Provider configuration is never returned; `redactForModel` drops it should one appear.
   providers_list: { permission: 'rogo.admin', scope: ['rogo'] },
   provider_models: { permission: 'rogo.admin', scope: ['rogo'] },
@@ -448,6 +618,7 @@ const PRODUCT_SUBJECTS = [
   'toFeatureId',
   'toIdeaId',
   'workItemId',
+  'toWorkItemId',
   // A plan's repository (_plans/plans-in-rogo-work-units.md, 4.4): it must be the customer's.
   'repositoryId',
 ] as const;
@@ -475,6 +646,7 @@ const productLinks = [
   'noteId',
   'fileId',
   'fileIds[]',
+  'changeRequestId',
   'keepAttachmentIds[]',
   'mapping.repositoryId',
   'newFunctionalArea.repositoryId',
@@ -519,6 +691,8 @@ const productWrites: Record<keyof typeof PRODUCT_ACT_INPUTS, Permission> = {
   note_edit: 'work.edit',
   note_delete: 'work.edit',
   note_move: 'work.edit',
+  file_upload: 'work.edit',
+  file_remove: 'work.edit',
   attachment_add: 'work.edit',
   attachment_remove: 'work.edit',
   site_file_attach: 'work.edit',

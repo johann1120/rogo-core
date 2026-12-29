@@ -1,7 +1,10 @@
 import { z } from 'zod';
 import { RogoToolRefused } from '../../../agent-execution/core/ports/RogoTools.port.js';
 import { pagedResult } from '../../../agent-execution/core/ports/session-tool-pager.js';
-import { ToolCallRefusedError } from '../../../agent-execution/core/ports/session-tools.js';
+import {
+  SessionToolImage,
+  ToolCallRefusedError,
+} from '../../../agent-execution/core/ports/session-tools.js';
 import { crRunTool } from '../../core/run-tools/run-facts.js';
 
 const page = z
@@ -85,6 +88,7 @@ export const rogoCallTool = crRunTool({
         return pagedResult(last.answer, facts.responseLimit, cursor);
       }
       const answer = await refusable(() => facts.rogoTools.call(tool, args));
+      if (answer instanceof SessionToolImage) return answer;
       last = { call, answer };
       return pagedResult(answer, facts.responseLimit, null);
     };

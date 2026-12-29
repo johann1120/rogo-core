@@ -5,13 +5,11 @@ import {
   updateRepositoryBodySchema,
 } from '@rogo/api-schemas';
 import { type Router as ExpressRouter, Router } from 'express';
-import { compileAreaIndexFromFiles } from '../../../governance/core/code-map-driven-governance/area-map.js';
-import { getLogger } from '../../../logger.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
-import { getGitService } from '../../../shared/core/ports/GitService.port.js';
 import { notFound } from '../../../shared/features/_shared/httpErrors.js';
 import { serialisePage, serialiseRepository } from '../../../shared/features/_shared/serialise.js';
 import { getRepositoryService } from '../../core/ports/RepositoryService.port.js';
+import { repositoryAreaMap } from '../../core/repository-area-map.js';
 
 export const repositoriesRouter: ExpressRouter = Router();
 
@@ -43,20 +41,9 @@ repositoriesRouter.get('/:id', validate({ params: idParamSchema }), async (req, 
 // the surface stays usable.
 repositoriesRouter.get('/:id/area-map', validate({ params: idParamSchema }), async (req, res) => {
   const { id } = req.params as { id: string };
-  const repo = await getRepositoryService().findById(id);
-  if (!repo) throw notFound('Repository', id);
-  try {
-    const git = getGitService();
-    const files = await git.listFilesAtBranch(repo.id, repo.repoUrl, repo.defaultBranch);
-    const index = await compileAreaIndexFromFiles(files, (relPath) =>
-      git.readFileAtBranch(repo.id, repo.repoUrl, repo.defaultBranch, relPath),
-    );
-    res.json({ data: index });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    getLogger().warn({ repositoryId: id, error: message }, 'area_map.compile_failed');
-    res.json({ data: { areas: [], warnings: [`area map unavailable: ${message}`] } });
-  }
+  const data = await repositoryAreaMap(id);
+  if (data === null) throw notFound('Repository', id);
+  res.json({ data });
 });
 
 repositoriesRouter.put(

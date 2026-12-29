@@ -40,7 +40,7 @@ async function countBaselines(since: string | undefined, now: Date): Promise<Run
 
 // The kept answer for `since` while it is fresh, else a new count (kept once it succeeds; a
 // failed count is not kept). Concurrent requests for one `since` share one count.
-function baselinesFor(since: string | undefined): Promise<RunBaselinesWire> {
+export function baselinesFor(since: string | undefined): Promise<RunBaselinesWire> {
   const key = since ?? '';
   const now = Date.now();
   const kept = cache.get(key);

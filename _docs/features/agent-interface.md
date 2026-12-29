@@ -739,6 +739,30 @@ tools and their editor behavior are:
 | `repo_git_read`, `repo_git_set` | A repository's git settings (`GET` / `PUT /api/repositories/:id/git`, the Organisation page's *Git settings*): the branch its change requests are cut from and land on, who Rogo's commits there are by (Rogo Bot when none), the folder its CR branches are cut under, and whether an approved change request lands on the target branch itself (`allowDirectMerge`; left out of a change, kept). Reading under `cr.view`, changing under `customer.admin`, both for the repository's customer; editor-only, and the change is an act the editor asks before. A value git cannot carry is refused naming the field (`VALIDATION_FAILED`, `details.fields`) |
 | `org_list`, `client_create`, `customer_create`, `product_create`, `site_list`, `site_register`, `site_remove`, `site_people`, `site_person_invite`, `site_person_remove`, `site_person_email` | The operator's setup of a customer and its site in `rogo-ops`, all under `rogo.admin`, editor-only (and a full-access Ask's); the writes are acts the editor asks before. The creates answer the client, customer or product already named so under its parent (`created: false`), through `OrgSetup`, never the frozen org CRUD. The site writes go through `site-administration.ts`, the owner the `/api/sites` routes use: registration sets the customer's area sync depth to 0, an invite or removal also changes the site's Cloudflare Access policy, and each writes its audit record. `site_people` lists everyone with a grant on the site's customer, its products or their projects |
 | `bench_start`, `bench_cancel`, `bench_status`, `bench_report`, `bench_compare` | The design bench's run API (`/api/dev/bench/runs`, `_plans/post-deploy-bench.md`) in `rogo-ops`: starting and cancelling under `rogo.admin`, the reads under `rogo.view`; production serves no bench, so every one answers NOT_FOUND there (`_docs/deploy.md`) |
+| `file_upload`, `file_list`, `file_read`, `file_remove`, `file_download` | Files on requests (`arch.attachments`). `file_upload` takes a `path` (a file or a folder on the person's computer, a folder as a zip without `.git`, `node_modules`, build output, `.env*` and key files; the bridge reads it and sends the bytes itself, so they never pass through the model) or a `text` with its `filename`, and answers the id. `attachmentIds` on `work_item_create`, `edit_work_item`, `work_item_propose` and `product_work_create`, a plan's `Files:` line, or `attachment_add` puts it on a work item. `file_read` gives text in parts, a picture, a zip's list or one file inside it. `file_download` is the bridge's own and saves the original where the person approves. `file_remove` takes only a file attached to nothing |
+| `cr_files_refresh` | A change request keeps the files its request had when it started. This records the request's files as they are now; the next step reads them |
+| `work_item_proposal_read`, `_accept`, `_file`, `_decline`, `_reconsider` | The person's decision on a work item proposal, under `work.edit` |
+| `step_ins_list`, `step_in_open`, `_note`, `_offer`, `_carry_on`, `_close`, `_delete` | Stepping into a run (`headless` and hosted), as on the change request page |
+| `ticket_session_read`, `_start`, `_submit`, `ticket_workspace_open` | The hosted session of a ticket, and the person's own worktree for a `user_session` ticket |
+| `dispatch_settings_set`, `dispatch_release`, `in_flight_areas`, `in_flight_history` | The dispatcher's controls and what is in flight |
+| `customer_releases_read`, `customer_release_record` | What was released to a customer, and recording a release |
+| `known_facts_list`, `known_fact_decide`, `known_fact_retire`, `intake_question_level` | Known facts (`_docs/features/known-facts.md`) and how much intake asks |
+| `areas_suggest`, `area_sync_status`, `area_sync_retry`, `forwarded_question_send`, `forwarded_questions_read` | Product areas' suggestions and synchronization; a question forwarded to the customer |
+| `cr_tool_calls`, `cr_step_files`, `cr_review_evidence`, `redo_history`, `run_baselines` | Run reads the web shows: a step's tool calls, the files it touched, what a reviewer decided on, earlier redos, and what runs usually cost |
+| `setting_set`, `setting_clear`, `setting_history`, `settings_unresolved` | One setting at one scope, under `rogo.admin`; reading is `settings_read` |
+| `agent_options`, `agent_create`, `agent_delete`, `assignments_apply_defaults` | What an agent can be made of, creating and deleting one, and filling the steps that have no global agent |
+| `capabilities_list`, `capability_add`, `_change`, `_remove` | One functional area across a customer's repositories |
+| `provider_kinds`, `provider_add`, `provider_change`, `model_entry_add`, `model_entry_change`, `model_uses_list`, `model_use_set`, `model_rates_list`, `model_rate_set`, `model_rate_remove` | The Providers and Model uses pages. No tool takes a key: it stays in the environment, and `keySet` says whether it is there. A provider's headers are not answered |
+| `subscription_change`, `_clear_cooldown`, `_refresh_usage`, `_release_leases`, `subscription_figures` | The Subscriptions page and its month |
+| `person_invite`, `person_grant`, `person_grant_remove`, `systems_list`, `system_add`, `system_change`, `hooks_list`, `hook_change`, `hook_remove`, `hook_test`, `hook_redeliver` | People and their roles, Systems and their hooks. A hook is added on the web only, because its secret is shown once |
+| `repositories_list`, `repository_register`, `repository_edit`, `repository_delete`, `repository_area_map`, `org_edit`, `org_delete_preview`, `org_delete` | Repositories and the client, customer, product and project tree, through `OrgSetup`. A delete takes the name and the counts `org_delete_preview` answered, so the approval prompt shows what goes with it, and is refused `STALE` when either changed since |
+| `notifications_list`, `notifications_mark_read` | The caller's own notifications |
+
+A System is refused all of these but `cr_files_refresh`, which acts alone when the policy allows. **A person's session can do what the person can do on the web**,
+and `route-tools.int.spec.ts` holds it: every route a person can reach names its tool or the reason
+it has none (`test/_helpers/route-tools.ts`), and a tool that stands for a form has the form's
+fields or a reason for each one left out (`form-fields.ts`). A new route or form field without
+either fails the gate.
 
 A proposal's proposer is `{ kind: 'system', id, name }` or `{ kind: 'person', sub }` on a person's
 page; model output replaces a person's identity with `you` or `person N`. Accepting a person's
@@ -753,7 +777,8 @@ conversation purpose. Conversations keep their existing mounted lists and approv
 **The client: `rogo-mcp`.** A stdio MCP server the person's harness runs
 (`apps/api/src/platform/features/mcp/editor/`, an HTTP client of the api that imports none of it —
 depcruise `editor-bridge-is-a-client`). It connects to `<api>/api/agent-tools/mcp`, re-serves the
-api's tools under their own names and schemas, and adds the seven `answer_*` tools.
+api's tools under their own names and schemas, adds the seven `answer_*` tools, and serves
+`file_upload` and `file_download` itself, since they read and write the person's computer.
 
 | Command | Does |
 |---|---|
@@ -762,9 +787,9 @@ api's tools under their own names and schemas, and adds the seven `answer_*` too
 | `rogo-mcp tools --env <env> --client …` | the tools this person is offered, then the `answer_*` tools |
 | `rogo-mcp ask <skill> [n] [repository] --env <env> --client …` | one answer's block on stdout, as the skill's `answer_*` tool renders it |
 
-`--env` selects `profiles.ts`'s URL and authentication-mode table: `local` (`:14500`) and `develop`
-(`:34500`) on `AUTH_BYPASS` (no header; the caller is `dev-bypass-user`), `prod` and `local-auth`
-(local on `AUTH_BYPASS=false`) on the device flow, `e2e` (`:4600`, the bridge's e2e spec). `--client`
+`--env` selects `profiles.ts`'s URL and authentication-mode table: `local` (`:19301`) and `develop`
+(`:19321`) on `AUTH_BYPASS` (no header; the caller is `dev-bypass-user`), `prod` and `local-auth`
+(local on `AUTH_BYPASS=false`) on the device flow, `e2e` (`:19401`, the bridge's e2e spec). `--client`
 has no default. Device profiles read `AUTH0_ISSUER` (or `AUTH0_DOMAIN`), `AUTH0_AUDIENCE` and
 `ROGO_MCP_AUTH0_CLIENT_ID` from the editing checkout's `.env`, located from the module rather than
 the current directory; process environment values override it. There is no embedded Native
@@ -1489,8 +1514,13 @@ the same kind, in the plan's project, named by one section only, and without a c
 is neither cancelled nor failed; a clean check warns what will be replaced (`updates_existing`), and
 the approval card names the item. Filing replaces the title, description, "Done when", proposed
 approach, functional areas, product areas and the kind's fields the plan writes. Its status, files,
-dependencies and every other field stay, and an open intake reads it again. A changed plan may
+dependencies and every other field stay (its files too, a `Files:` line adding to them), and an open intake reads it again. A changed plan may
 update the items it filed before by naming them.
+
+A work item section may carry `Files: <id>, <id>`: uploaded files (`file_upload`) the work item gets
+when the plan is filed, at most 20 in one plan. Each must be one the person may read. The check
+keeps them for 30 days, renewed by each check, so a plan can wait. Filing into an existing work item
+adds them and takes none off.
 
 The fit judge uses Ask purpose `plan_fit_judge` (Settings → Model uses, `ask.plan_fit_judge`,
 optional), behind `PlanFitJudge`/`AskPlanFitJudge`; instructions are

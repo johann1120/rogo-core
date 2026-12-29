@@ -18,6 +18,7 @@ import { PlanFilingService } from '../../../src/product/core/work/PlanFilingServ
 import { ProductWorkService } from '../../../src/product/core/work/ProductWorkService.js';
 import { PlanContextReader } from '../../../src/product/core/work/plan-context.js';
 import { PlanFiler } from '../../../src/product/core/work/plan-file.js';
+import { PlanFiles } from '../../../src/product/core/work/plan-files.js';
 import { PrismaAreaMappings } from '../../../src/product/infrastructure/data/prisma/PrismaAreaMappings.js';
 import { PrismaAreaStore } from '../../../src/product/infrastructure/data/prisma/PrismaAreaStore.js';
 import { PrismaAreaSynchronizationStore } from '../../../src/product/infrastructure/data/prisma/PrismaAreaSynchronizationStore.js';
@@ -28,6 +29,7 @@ import { PrismaNoteStore } from '../../../src/product/infrastructure/data/prisma
 import { PrismaPlanCheckStore } from '../../../src/product/infrastructure/data/prisma/PrismaPlanCheckStore.js';
 import { PrismaPlanFilingStore } from '../../../src/product/infrastructure/data/prisma/PrismaPlanFilingStore.js';
 import { PrismaProductReceipts } from '../../../src/product/infrastructure/data/prisma/PrismaProductReceipts.js';
+import { getAttachmentAccess } from '../../../src/work-tracking/core/ports/AttachmentAccess.port.js';
 import { getAttachments } from '../../../src/work-tracking/core/ports/Attachments.port.js';
 import { getRepositoryFunctionalAreas } from '../../../src/work-tracking/core/ports/RepositoryFunctionalAreas.port.js';
 import { getWorkItemCreator } from '../../../src/work-tracking/core/ports/WorkItemCreator.port.js';
@@ -146,6 +148,7 @@ it('checks and files multi-area work on PostgreSQL, recovering a lost reply with
       creator: getWorkItemCreator,
       reader,
       attachments,
+      access: getAttachmentAccess,
       intake: getIntakeActions,
       logger,
     });
@@ -158,7 +161,12 @@ it('checks and files multi-area work on PostgreSQL, recovering a lost reply with
       attachments,
     });
     const auditEvents: string[] = [];
+    const planFiles = new PlanFiles({
+      attachments: getAttachments,
+      access: getAttachmentAccess,
+    });
     const filer = new PlanFiler({
+      files: planFiles,
       context,
       checks,
       filings,
@@ -172,6 +180,7 @@ it('checks and files multi-area work on PostgreSQL, recovering a lost reply with
       },
     });
     const service = new PlanFilingService({
+      files: planFiles,
       edits: getWorkItemEdits,
       context,
       checks,

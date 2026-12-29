@@ -20,6 +20,8 @@ export const kinds = new Map([
   ['idea', 'ideaId'],
   ['feature', 'featureId'],
   ['area', 'areaId'],
+  ['work_item_proposal', 'workProposalId'],
+  ['plan_check', 'planCheckId'],
 ]);
 const aliases = new Map([
   ['crId', 'changeRequestId'],
@@ -113,7 +115,8 @@ export async function approval(view: AccessView, id: unknown, read: boolean) {
   if (!rule) return 403;
   if (row.tool === 'act' && fields(row.args['subject'])['type'] === 'approval') return 403;
   const targets = new Targets();
-  targets.add(kinds.get(row.subject.kind), row.subject.id);
+  if (row.subject.kind === 'customer') targets.customers.add(row.subject.id);
+  else targets.add(kinds.get(row.subject.kind), row.subject.id);
   targets.collect(row.args);
   if (row.tool === 'act' && row.args['kind'] === 'decide_finding')
     return targets.check(view, read ? 'work.view' : 'cr.approve');
@@ -121,7 +124,11 @@ export async function approval(view: AccessView, id: unknown, read: boolean) {
     typeof rule === 'string'
       ? rule
       : rule.of(await getSubjectCustomers().fact(rule.fact, ids(row.args[rule.arg])[0] ?? ''));
-  return targets.check(view, read ? 'work.view' : permission, executor.access.customerWide);
+  return targets.check(
+    view,
+    read ? 'work.view' : permission,
+    executor.access.customerWide ?? executor.access.customerWideWhen?.(row.args),
+  );
 }
 export async function action(view: AccessView, input: Record<string, unknown>, read: boolean) {
   const subject = read ? input : fields(input['subject']);

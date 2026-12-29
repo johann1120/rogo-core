@@ -115,7 +115,7 @@ const retryFacts = (over: Partial<RetryPolicyFacts> = {}, cr = failedFacts()): P
 });
 
 describe('the tool lists', () => {
-  it('names the act-alone tools — the four, the next-actions act and skip_step — and no Phase 4 tool is one', () => {
+  it('names the act-alone tools — the four, the next-actions act, skip_step and cr_files_refresh — and no Phase 4 tool is one', () => {
     expect([...ACT_ALONE_TOOL_NAMES]).toEqual([
       'reconcile_cr',
       'retry_step',
@@ -123,6 +123,7 @@ describe('the tool lists', () => {
       'start_ready_draft',
       'act',
       'skip_step',
+      'cr_files_refresh',
     ]);
     // agent-cr-wait-note-and-step-handoff 4.2: a skip is recorded and audited, and redoes nothing.
     expect(policyOf('skip_step', { cr: null }).decision).toBe('alone');

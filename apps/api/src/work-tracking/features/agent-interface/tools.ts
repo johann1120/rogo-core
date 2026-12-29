@@ -88,7 +88,7 @@ const TOOLS: Record<
   },
   similar_work: {
     description:
-      'The customer’s open work items that look like this one, each with the model’s reason: the work item form’s “Already in the list?” aid. Every call is a model call and costs one; the answer is a suggestion, never a decision.',
+      'The customer’s open work items that look like one already in the list (`id`) or a draft not filed yet (`kind`, `title`, `description`, `projectIds`, `functionalAreas`), each with the model’s reason: the work item form’s “Already in the list?” aid. Every call is a model call and costs one; the answer is a suggestion, never a decision.',
     run: similarWorkTool,
   },
 };

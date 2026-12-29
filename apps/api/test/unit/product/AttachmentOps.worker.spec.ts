@@ -4,8 +4,10 @@ import { AttachmentOpsWorker } from '../../../src/product/core/attachment-ops/At
 import type { AttachmentOperation, Feature } from '../../../src/product/core/domain/types.js';
 import { FakeAttachmentOps } from '../../../src/product/core/ports/__fakes__/FakeAttachmentOps.js';
 import { ProductMemory } from '../../../src/product/core/ports/__fakes__/ProductMemory.js';
+import { ownerFiles } from '../../../src/product/core/subject-files/file-subjects.js';
 import { FakeSweepLeases } from '../../../src/shared/core/ports/__fakes__/FakeSweepLeases.js';
 import type { Attachments } from '../../../src/work-tracking/core/ports/Attachments.port.js';
+import { getWorkItemFiles } from '../../../src/work-tracking/core/ports/WorkItemFiles.port.js';
 
 function harness() {
   const memory = new ProductMemory();
@@ -48,7 +50,7 @@ function harness() {
   const worker = () =>
     new AttachmentOpsWorker({
       ops: new FakeAttachmentOps(memory),
-      attachments,
+      files: ownerFiles(attachments, getWorkItemFiles),
       leases,
       logger: { warn },
     });

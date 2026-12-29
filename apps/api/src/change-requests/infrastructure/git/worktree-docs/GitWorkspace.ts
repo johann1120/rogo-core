@@ -1,5 +1,5 @@
 /* eslint-disable security/detect-non-literal-fs-filename */
-import { lstat, readFile, realpath, rm } from 'node:fs/promises';
+import { lstat, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { IGitService } from '../../../../shared/core/ports/GitService.port.js';
 import {
@@ -20,7 +20,31 @@ export class GitWorkspace implements IWorkspace {
       containedWorkspacePath(relative);
       return `${directory}/${relative}`;
     };
+    const ownFolder = async (relative: string): Promise<string> => {
+      let current = await realpath(cr.worktreePath);
+      for (const part of target(relative).split('/')) {
+        current = path.join(current, part);
+        try {
+          const entry = await lstat(current);
+          if (entry.isSymbolicLink())
+            throw new Error('Cannot replace a workspace folder through a symbolic link');
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        }
+      }
+      return current;
+    };
     return {
+      replaceFolder: async (relative, files) => {
+        for (const file of files) target(`${relative}/${file.path}`);
+        const folder = await ownFolder(relative);
+        await rm(folder, { recursive: true, force: true });
+        for (const file of files) {
+          const full = path.join(folder, file.path);
+          await mkdir(path.dirname(full), { recursive: true });
+          await writeFile(full, file.content, { flag: 'wx' });
+        }
+      },
       // Never through a link: the folder must be the worktree's own.
       clear: async () => {
         const root = await realpath(cr.worktreePath);

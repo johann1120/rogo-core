@@ -16,6 +16,7 @@ import { productErrorOf } from '../product/http-errors.js';
 import { areaActs } from './area-acts.js';
 import { argsOf, refOf } from './common.js';
 import { contentActs } from './content-acts.js';
+import { fileActs, fileReads } from './file-tools.js';
 import { planActs } from './plan-acts.js';
 import { recordActs } from './record-acts.js';
 import { siteActs } from './site-acts.js';
@@ -132,7 +133,7 @@ function reads(): CatalogTool[] {
       'plan_grid_check',
       {
         description:
-          'Check the whole text/path of a Rogo format: 2 plan: independent Product area definitions, standalone Work item sections with complete Product areas sets, and a grid with one row per phase. Rules validate scope, hierarchy, kind, criteria and dependencies; the model judges area reuse and work cohesion/deliverability. Multiple product area links never demand splitting by themselves. A clean stored check with fit.status: checked can be filed by plan_file. The fit judge is a model call; identical text and context reuse the kept check. Checks and context have versioned digests; old checks remain history.',
+          'Check the whole text/path of a Rogo format: 2 plan: independent Product area definitions, standalone Work item sections with complete Product areas sets, and a grid with one row per phase. Rules validate scope, hierarchy, kind, criteria and dependencies; the model judges area reuse and work cohesion/deliverability. A work item section names its uploaded files on a `Files:` line, by id (file_upload gives each id); the check keeps them for 30 days, and filing attaches them. Multiple product area links never demand splitting by themselves. A clean stored check with fit.status: checked can be filed by plan_file. The fit judge is a model call; identical text and context reuse the kept check. Checks and context have versioned digests; old checks remain history.',
         run: (_caller, args, viewer: Viewer) => getPlanFilingService().check(args, viewer),
       },
       inputs.plan_grid_check,
@@ -183,10 +184,22 @@ const SITE_ONLY: ReadonlySet<string> = new Set([
   'site_proposal_decline',
 ]);
 
+function productActs() {
+  return [
+    ...recordActs(),
+    ...areaActs(),
+    ...contentActs(),
+    ...fileActs(),
+    ...planActs(),
+    ...siteActs(),
+  ];
+}
+
 export function registerProductToolset(questionTools: readonly CatalogTool[]) {
-  const acts = [...recordActs(), ...areaActs(), ...contentActs(), ...planActs(), ...siteActs()];
+  const acts = productActs();
   const tools = [
     ...reads(),
+    ...fileReads(),
     ...questionTools,
     ...acts.map((entry) => {
       if (entry.tool.name === 'product_work_edit' || SITE_ONLY.has(entry.tool.name))
@@ -209,12 +222,5 @@ export function registerProductToolset(questionTools: readonly CatalogTool[]) {
 }
 
 export function registerProductActExecutors() {
-  for (const entry of [
-    ...recordActs(),
-    ...areaActs(),
-    ...contentActs(),
-    ...planActs(),
-    ...siteActs(),
-  ])
-    entry.register();
+  for (const entry of productActs()) entry.register();
 }

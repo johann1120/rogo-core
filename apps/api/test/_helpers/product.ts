@@ -18,6 +18,7 @@ import { getSiteCallers } from '../../src/organization/core/ports/SiteCallers.po
 import { PRODUCT_AREA_SYNC_DEPTH } from '../../src/platform/core/domain/settings/product-subjects.js';
 import { emitAudit } from '../../src/platform/core/ports/AuditEmitter.port.js';
 import { getSettingOverrides } from '../../src/platform/core/ports/SettingOverrides.port.js';
+import { getSubjectCustomers } from '../../src/platform/core/ports/SubjectCustomers.port.js';
 import type { SettingsService } from '../../src/platform/core/settings/SettingsService.js';
 import { resetSiteStreams } from '../../src/platform/features/middleware/site-stream.js';
 import {
@@ -100,6 +101,7 @@ import {
 import { registerIdeaStore, resetIdeaStore } from '../../src/product/core/ports/IdeaStore.port.js';
 import { registerNoteStore, resetNoteStore } from '../../src/product/core/ports/NoteStore.port.js';
 import {
+  getPlanCheckStore,
   registerPlanCheckStore,
   resetPlanCheckStore,
 } from '../../src/product/core/ports/PlanCheckStore.port.js';
@@ -215,8 +217,10 @@ import {
 } from '../../src/product/core/work/ProductWorkService.js';
 import { PlanContextReader } from '../../src/product/core/work/plan-context.js';
 import { PlanFiler } from '../../src/product/core/work/plan-file.js';
+import { PlanFiles } from '../../src/product/core/work/plan-files.js';
 import { AskSimilarRequestJudge } from '../../src/product/infrastructure/models/AskSimilarRequestJudge.js';
 import { getPlaceEventFeed, getPlaceEvents } from '../../src/shared/core/ports/PlaceEvents.port.js';
+import { getAttachmentAccess } from '../../src/work-tracking/core/ports/AttachmentAccess.port.js';
 import {
   AttachmentOwnerRegistry,
   registerAttachmentOwners,
@@ -239,6 +243,7 @@ import { getRequestWrites as getRequestWritesForSite } from '../../src/work-trac
 import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import { getWorkItemCreator } from '../../src/work-tracking/core/ports/WorkItemCreator.port.js';
 import { getWorkItemEdits } from '../../src/work-tracking/core/ports/WorkItemEdits.port.js';
+import { getWorkItemFiles } from '../../src/work-tracking/core/ports/WorkItemFiles.port.js';
 import { getWorkItemOrders } from '../../src/work-tracking/core/ports/WorkItemOrders.port.js';
 import { getWorkItemProposals } from '../../src/work-tracking/core/ports/WorkItemProposals.port.js';
 import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
@@ -519,6 +524,7 @@ export function testProduct(
     creator: getWorkItemCreator,
     reader: getWorkItemReader(),
     attachments: attachments,
+    access: getAttachmentAccess,
     intake: getIntakeActions,
     logger: {
       warn: () => {
@@ -533,7 +539,13 @@ export function testProduct(
   );
   registerNoteService(new NoteService({ store: notes, subjects, receipts }));
   registerSubjectAttachmentService(
-    new SubjectAttachmentService({ subjects, ops, receipts, attachments }),
+    new SubjectAttachmentService({
+      subjects,
+      ops,
+      receipts,
+      attachments,
+      workItems: getWorkItemFiles,
+    }),
   );
   const orgOwner = async (kind: 'product' | 'project', id: string) => {
     for (const client of await org.clients())
@@ -561,6 +573,16 @@ export function testProduct(
           [...memory.state.revisions.values()].find((revision) => revision.id === id)?.customerId ??
             null,
         ),
+      )
+      .register('work_item_proposal', (id) => getWorkItemProposals().customerOf(id))
+      .register(
+        'change_request',
+        async (id) =>
+          (await getSubjectCustomers().placeOf('changeRequestId', id))?.customerId ?? null,
+      )
+      .register(
+        'plan_check',
+        async (id) => (await getPlanCheckStore().ownerOf(id))?.customerId ?? null,
       ),
   );
   // Plans in Rogo's work units (_plans/plans-in-rogo-work-units.md, Phases 4–5): the service over
@@ -579,8 +601,10 @@ export function testProduct(
     synchronization,
     reads: getProductReadService(),
   });
+  const planFiles = new PlanFiles({ attachments: () => attachments, access: getAttachmentAccess });
   registerPlanFilingService(
     new PlanFilingService({
+      files: planFiles,
       edits: getWorkItemEdits,
       context: planContext,
       checks: planChecks,
@@ -588,6 +612,7 @@ export function testProduct(
       judge: getPlanFitJudge,
       workItems: getWorkItemReader(),
       filer: new PlanFiler({
+        files: planFiles,
         context: planContext,
         checks: planChecks,
         filings: planFilings,

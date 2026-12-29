@@ -21,6 +21,7 @@ import {
 } from '@rogo/api-schemas';
 import { z } from 'zod';
 
+import { FILES_CHANGES } from './changes-files.js';
 import { INTERVENTION_CHANGES } from './changes-interventions.js';
 import { PLAN_AMENDMENT_CHANGES } from './changes-plan-amendments.js';
 import { PROGRESS_CHANGES } from './changes-progress.js';
@@ -340,6 +341,7 @@ export const crChangeSchema = z.discriminatedUnion('kind', [
   ...SKIP_CHANGES,
   // The plan steps amended (`changes-plan-amendments.ts`, plan-amend-step).
   ...PLAN_AMENDMENT_CHANGES,
+  ...FILES_CHANGES,
 ]);
 export type CrChange = z.infer<typeof crChangeSchema>;
 export type CrChangeKind = CrChange['kind'];

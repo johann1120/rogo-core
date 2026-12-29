@@ -91,11 +91,15 @@ export function remainingFields(
   proposal: WorkItemProposalWire,
 ): { label: string; value: string }[] {
   const draft = proposal.draft;
-  return REMAINING[proposal.kind].flatMap(({ key, label }) => {
-    // eslint-disable-next-line security/detect-object-injection -- a fixed key of the table above
-    const value = draft[key];
-    return value === undefined || value.trim() === '' ? [] : [{ label, value }];
-  });
+  const files = draft.attachmentIds?.length ?? 0;
+  return [
+    ...REMAINING[proposal.kind].flatMap(({ key, label }) => {
+      // eslint-disable-next-line security/detect-object-injection -- a fixed key of the table above
+      const value = draft[key];
+      return typeof value !== 'string' || value.trim() === '' ? [] : [{ label, value }];
+    }),
+    ...(files === 0 ? [] : [{ label: 'Files', value: `${String(files)} attached` }]),
+  ];
 }
 
 // Why a write was refused, in a line; the problem with the project said beside its field.

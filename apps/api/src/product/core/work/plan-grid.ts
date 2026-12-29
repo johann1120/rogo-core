@@ -481,7 +481,11 @@ function lineFieldsOf(
 ): Map<string, string> {
   const fields = new Map<string, string>();
   for (const [label, value] of labels) {
-    if (['kind', 'existing', 'product areas', 'functional areas'].includes(label.toLowerCase()))
+    if (
+      ['kind', 'existing', 'product areas', 'functional areas', 'files'].includes(
+        label.toLowerCase(),
+      )
+    )
       continue;
     const key = lookup(LINES_BY_KIND.get(kind), label);
     if (key === undefined) {
@@ -601,6 +605,7 @@ function itemOf(plan: PlanText, section: PlanSection, problems: Problems): ItemS
       functionalAreas: areas.map((a) => a.id),
       newFunctionalAreas: areas.filter((a) => a.isNew).map((a) => a.id),
       fields: Object.fromEntries(fields),
+      attachmentIds: filesOf(labels, at, problems),
     },
     phases: parts.phases,
   };
@@ -621,6 +626,22 @@ function existingOf(
     at,
   );
   return null;
+}
+
+function filesOf(labels: ReadonlyMap<string, string>, at: string, problems: Problems): string[] {
+  const value = labelOf(labels, 'files');
+  if (value === undefined || value.toLowerCase() === 'none') return [];
+  const ids = value
+    .split(',')
+    .map((id) => stripTicks(id).toLowerCase())
+    .filter((id) => id !== '');
+  if (ids.length === 0 || ids.some((id) => !UUID.test(id)))
+    problems.add(
+      'item_section',
+      `${at} Files: names uploaded files by their ids, separated by commas (\`file_upload\` gives each id).`,
+      at,
+    );
+  return [...new Set(ids.filter((id) => UUID.test(id)))];
 }
 
 function productRefsOf(

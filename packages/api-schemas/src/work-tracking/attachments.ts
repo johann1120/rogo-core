@@ -10,6 +10,9 @@ import { z } from 'zod';
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 // HTML screen mockups are deliberately smaller than general files.
 export const ATTACHMENT_MOCKUP_MAX_BYTES = 300 * 1024;
+export const ATTACHMENT_ARCHIVE_TYPE = 'application/zip';
+export const ATTACHMENT_ARCHIVE_MAX_FILES = 500;
+export const ATTACHMENT_ARCHIVE_MAX_BYTES = 50 * 1024 * 1024;
 // At most this many files belong to one owner.
 export const ATTACHMENT_MAX_PER_OWNER = 20;
 
@@ -30,6 +33,7 @@ export const ATTACHMENT_CONTENT_TYPES = [
   'text/x-log',
   'application/json',
   'application/x-ndjson',
+  ATTACHMENT_ARCHIVE_TYPE,
 ] as const;
 export const attachmentContentTypeSchema = z.enum(ATTACHMENT_CONTENT_TYPES);
 export type AttachmentContentType = z.infer<typeof attachmentContentTypeSchema>;
@@ -44,12 +48,40 @@ export const attachmentStoredContentTypeSchema = z.enum([
 ]);
 export type AttachmentStoredContentType = z.infer<typeof attachmentStoredContentTypeSchema>;
 
+const TYPE_BY_EXTENSION: ReadonlyMap<string, AttachmentContentType> = new Map([
+  ['png', 'image/png'],
+  ['jpg', 'image/jpeg'],
+  ['jpeg', 'image/jpeg'],
+  ['gif', 'image/gif'],
+  ['webp', 'image/webp'],
+  ['pdf', 'application/pdf'],
+  ['txt', 'text/plain'],
+  ['md', 'text/markdown'],
+  ['markdown', 'text/markdown'],
+  ['csv', 'text/csv'],
+  ['html', 'text/html'],
+  ['log', 'text/x-log'],
+  ['json', 'application/json'],
+  ['ndjson', 'application/x-ndjson'],
+  ['jsonl', 'application/x-ndjson'],
+  ['zip', ATTACHMENT_ARCHIVE_TYPE],
+]);
+
+export function attachmentTypeOf(filename: string): AttachmentContentType | undefined {
+  const dot = filename.lastIndexOf('.');
+  return dot === -1 ? undefined : TYPE_BY_EXTENSION.get(filename.slice(dot + 1).toLowerCase());
+}
+
 export function isAttachmentImage(contentType: string): boolean {
   return (ATTACHMENT_IMAGE_TYPES as readonly string[]).includes(contentType);
 }
 
 export function isAttachmentMockup(contentType: string): boolean {
   return contentType.split(';')[0]?.trim().toLowerCase() === 'text/html';
+}
+
+export function isAttachmentArchive(contentType: string): boolean {
+  return contentType === ATTACHMENT_ARCHIVE_TYPE;
 }
 
 // What a file can belong to.
@@ -66,6 +98,9 @@ export const attachmentOwnerKindSchema = z.enum([
   'site_conversation',
   'site_message',
   'site_agent_file',
+  'work_item_proposal',
+  'plan_check',
+  'change_request',
 ]);
 export type AttachmentOwnerKind = z.infer<typeof attachmentOwnerKindSchema>;
 

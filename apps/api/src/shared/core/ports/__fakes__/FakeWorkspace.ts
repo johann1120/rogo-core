@@ -41,6 +41,24 @@ export class FakeWorkspace implements IWorkspace {
         for (const file of this.files.keys()) if (file.startsWith(prefix)) this.files.delete(file);
         return Promise.resolve();
       },
+      replaceFolder: async (relative, files) => {
+        const folder = `${key(relative)}/`;
+        for (const file of files) key(`${relative}/${file.path}`);
+        for (const held of this.files.keys())
+          if (held.startsWith(folder)) {
+            this.files.delete(held);
+            this.git?.dropWorktreeFile?.(cr.worktreePath, held.slice(cr.worktreePath.length + 1));
+          }
+        for (const file of files) {
+          const content = file.content.toString('utf8');
+          await this.git?.writeFile(
+            cr.worktreePath,
+            `${directory}/${relative}/${file.path}`,
+            content,
+          );
+          this.files.set(`${folder}${file.path}`, content);
+        }
+      },
       write: async (relative, content) => {
         const file = key(relative);
         await this.git?.writeFile(cr.worktreePath, `${directory}/${relative}`, content);

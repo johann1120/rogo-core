@@ -97,6 +97,7 @@ export type ProposalRefusal =
   | 'NOT_PENDING'
   // Reconsider on a proposal that is not declined.
   | 'NOT_DECLINED'
+  | 'FILES_GONE'
   // File it on a proposal that is not accepted.
   | 'NOT_ACCEPTED';
 

@@ -75,6 +75,7 @@ import {
 import { crRecord, crTrySubmit } from './record-tools.js';
 import { RECOVERY_TOOLS } from './recovery-tools.js';
 import { crRemote } from './remote-tool.js';
+import { REQUEST_FILES_TOOLS } from './request-files-tools.js';
 import { RUN_NOTE_TOOLS } from './run-note-tools.js';
 import { SIGNAL_TOOLS } from './signal-tools.js';
 import { SKIP_TOOLS } from './skip-tools.js';
@@ -325,6 +326,7 @@ export const CR_TOOL_META: Record<CrToolName, ToolMeta> = {
   note_to_run: ACT,
   skip_step: ACT,
   plan_amend: ACT,
+  cr_files_refresh: ACT,
 };
 
 // Every tool, its arguments parsed by its schema before it runs.
@@ -384,6 +386,7 @@ const ACT_TOOLS = {
   ...RUN_NOTE_TOOLS,
   ...SKIP_TOOLS,
   ...PLAN_AMEND_TOOLS,
+  ...REQUEST_FILES_TOOLS,
   ...RECOVERY_TOOLS,
   ...NEXT_ACTION_ACT_TOOLS,
   ...ASK_WORKSPACE_ACT_TOOLS,

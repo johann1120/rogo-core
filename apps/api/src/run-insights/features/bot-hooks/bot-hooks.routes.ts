@@ -94,10 +94,14 @@ function wireHook(view: SubscriptionView): BotHookWire {
   };
 }
 
+export async function hooksOf(systemId: string): Promise<BotHookWire[]> {
+  const hooks = await getBotHooks().list(systemId);
+  return hooks.map((hook) => wireHook(hook));
+}
+
 botHooksRouter.get('/', validate({ params: botHooksSystemParamSchema }), async (req, res) => {
   const { id } = req.params as { id: string };
-  const hooks = await getBotHooks().list(id);
-  res.json({ data: hooks.map((hook) => wireHook(hook)) });
+  res.json({ data: await hooksOf(id) });
 });
 
 botHooksRouter.post(
@@ -115,51 +119,72 @@ botHooksRouter.post(
   },
 );
 
+export async function changeHook(
+  id: string,
+  hookId: string,
+  body: BotHookUpdateBody,
+): Promise<BotHookWire> {
+  const updated = await orHttp(() =>
+    getBotHooks().update(id, hookId, {
+      ...(body.url !== undefined && { url: body.url }),
+      ...(body.events !== undefined && { events: body.events }),
+      ...(body.active !== undefined && { active: body.active }),
+    }),
+  );
+  return wireHook(updated);
+}
+
 botHooksRouter.patch(
   '/:hookId',
   validate({ params: botHookParamSchema, body: botHookUpdateBodySchema }),
   async (req, res) => {
     const { id, hookId } = req.params as { id: string; hookId: string };
-    const body = req.body as BotHookUpdateBody;
-    const updated = await orHttp(() =>
-      getBotHooks().update(id, hookId, {
-        ...(body.url !== undefined && { url: body.url }),
-        ...(body.events !== undefined && { events: body.events }),
-        ...(body.active !== undefined && { active: body.active }),
-      }),
-    );
-    res.json({ data: wireHook(updated) });
+    res.json({ data: await changeHook(id, hookId, req.body as BotHookUpdateBody) });
   },
 );
 
+export function removeHook(id: string, hookId: string): Promise<void> {
+  return orHttp(() => getBotHooks().remove(id, hookId));
+}
+
 botHooksRouter.delete('/:hookId', validate({ params: botHookParamSchema }), async (req, res) => {
   const { id, hookId } = req.params as { id: string; hookId: string };
-  await orHttp(() => getBotHooks().remove(id, hookId));
+  await removeHook(id, hookId);
   res.status(204).send();
 });
 
 // Posted at once, not by the next pass: a person waits for the answer.
-botHooksRouter.post('/:hookId/test', validate({ params: botHookParamSchema }), async (req, res) => {
-  const { id, hookId } = req.params as { id: string; hookId: string };
+export async function testHook(id: string, hookId: string): Promise<BotHookDeliveryWire> {
   const ping = await orHttp(() => getBotHooks().ping(id, hookId));
   const outcome = await getBotHookDispatcher().attempt(ping);
-  res.json({ data: wireDelivery({ ...ping, ...outcome }) });
+  return wireDelivery({ ...ping, ...outcome });
+}
+
+botHooksRouter.post('/:hookId/test', validate({ params: botHookParamSchema }), async (req, res) => {
+  const { id, hookId } = req.params as { id: string; hookId: string };
+  res.json({ data: await testHook(id, hookId) });
 });
+
+export function redeliverHook(
+  id: string,
+  hookId: string,
+  body: BotHookRedeliverBody,
+): Promise<BotHookRedeliveredWire> {
+  return orHttp(() =>
+    getBotHooks().redeliver(id, hookId, {
+      since: new Date(body.since),
+      ...(body.eventTypes !== undefined && { eventTypes: body.eventTypes }),
+      ...(body.changeRequestId !== undefined && { changeRequestId: body.changeRequestId }),
+    }),
+  );
+}
 
 botHooksRouter.post(
   '/:hookId/redeliver',
   validate({ params: botHookParamSchema, body: botHookRedeliverBodySchema }),
   async (req, res) => {
     const { id, hookId } = req.params as { id: string; hookId: string };
-    const body = req.body as BotHookRedeliverBody;
-    const result = await orHttp(() =>
-      getBotHooks().redeliver(id, hookId, {
-        since: new Date(body.since),
-        ...(body.eventTypes !== undefined && { eventTypes: body.eventTypes }),
-        ...(body.changeRequestId !== undefined && { changeRequestId: body.changeRequestId }),
-      }),
-    );
-    const data: BotHookRedeliveredWire = result;
+    const data = await redeliverHook(id, hookId, req.body as BotHookRedeliverBody);
     res.status(202).json({ data });
   },
 );

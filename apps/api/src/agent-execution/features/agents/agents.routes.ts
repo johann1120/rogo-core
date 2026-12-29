@@ -1,5 +1,6 @@
 import {
   agentNamePreviewQuerySchema,
+  type CreateAgentBody,
   createAgentBodySchema,
   idParamSchema,
   listQuerySchema,
@@ -13,6 +14,7 @@ import { errorMessage } from '@rogo/api-schemas/primitives';
 import { type Router as ExpressRouter, Router } from 'express';
 import type {
   AgentProfileFields,
+  CreateAgentInput,
   UpdateAgentInput,
 } from '../../../change-requests/core/domain/inputs.js';
 import { formatLevels } from '../../../models/core/domain/providers/kinds.js';
@@ -67,20 +69,22 @@ agentsRouter.get('/execution-profiles', (_req, res) => {
 // made the pick a consequence of the other three rather than a choice.
 //
 // Declared before `/:id` for the same reason as the route above.
+export function harnessOptions() {
+  return allHarnessCapabilities().map((c) => ({
+    id: c.id,
+    displayName: c.displayName,
+    modes: c.modes,
+    efforts: c.efforts,
+    fast: c.fast,
+    authModes: c.authModes,
+    usdMetered: c.usdMetered,
+    wires: c.modelApis,
+    routed: isRouted(c.id),
+  }));
+}
+
 agentsRouter.get('/harnesses', (_req, res) => {
-  res.json({
-    data: allHarnessCapabilities().map((c) => ({
-      id: c.id,
-      displayName: c.displayName,
-      modes: c.modes,
-      efforts: c.efforts,
-      fast: c.fast,
-      authModes: c.authModes,
-      usdMetered: c.usdMetered,
-      wires: c.modelApis,
-      routed: isRouted(c.id),
-    })),
-  });
+  res.json({ data: harnessOptions() });
 });
 
 // The wire still carries a profile id under `configuration.profile` (the web
@@ -537,27 +541,27 @@ agentsRouter.get(
   },
 );
 
-agentsRouter.post('/', validate({ body: createAgentBodySchema }), async (req, res) => {
-  const resolved = await resolveProfileFields(
-    req.body.type as string,
-    req.body.configuration,
-    req.body.effort as Effort | null | undefined,
-  );
+export async function createAgent(body: CreateAgentBody) {
+  const resolved = await resolveProfileFields(body.type, body.configuration, body.effort);
   await assertNoTwin(null, {
-    type: req.body.type as string,
+    type: body.type,
     harness: resolved.fields.harness ?? 'none',
     model: resolved.fields.model ?? null,
     mode: resolved.fields.mode ?? null,
     effort: resolved.fields.effort ?? null,
-    fast: req.body.fast as boolean | undefined,
+    fast: body.fast,
     subscriptionFallbacks: resolved.fields.subscriptionFallbacks ?? [],
   });
   const created = await getAgentService().create({
-    ...req.body,
+    ...(body as CreateAgentInput),
     ...resolved.fields,
     configuration: resolved.configuration,
   });
-  res.status(201).json({ data: await agentWire(created) });
+  return agentWire(created);
+}
+
+agentsRouter.post('/', validate({ body: createAgentBodySchema }), async (req, res) => {
+  res.status(201).json({ data: await createAgent(req.body as CreateAgentBody) });
 });
 
 agentsRouter.get('/:id', validate({ params: idParamSchema }), async (req, res) => {
@@ -635,8 +639,7 @@ agentsRouter.put(
 // activity stops running with nothing on screen saying why — and run history
 // (`activity_records`, `agent_sessions`) would lose the agent it names. Clear
 // the assignments first (or reassign them), then delete.
-agentsRouter.delete('/:id', validate({ params: idParamSchema }), async (req, res) => {
-  const { id } = req.params as { id: string };
+export async function deleteAgent(id: string): Promise<{ name: string }> {
   const existing = await getAgentService().findById(id);
   if (!existing) throw notFound('Agent', id);
   const usage = await getAgentService().countUsage(id);
@@ -655,5 +658,10 @@ agentsRouter.delete('/:id', validate({ params: idParamSchema }), async (req, res
     );
   }
   await getAgentService().delete(id);
+  return { name: existing.name };
+}
+
+agentsRouter.delete('/:id', validate({ params: idParamSchema }), async (req, res) => {
+  await deleteAgent((req.params as { id: string }).id);
   res.status(204).send();
 });

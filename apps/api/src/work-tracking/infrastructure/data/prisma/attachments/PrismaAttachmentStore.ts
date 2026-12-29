@@ -285,6 +285,19 @@ export class PrismaAttachmentStore implements AttachmentStore {
     });
   }
 
+  async unlinkHeldBefore(ownerKind: string, before: Date, now: Date): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const where = { ownerKind, linkedAt: { lt: before } };
+      const old = await tx.attachmentLink.findMany({ where, select: { attachmentId: true } });
+      if (old.length === 0) return;
+      await tx.attachmentLink.deleteMany({ where });
+      await tx.attachmentFile.updateMany({
+        where: { id: { in: old.map((row) => row.attachmentId) }, links: { none: {} } },
+        data: { unreferencedSince: now },
+      });
+    });
+  }
+
   async remove(id: string): Promise<'removed' | 'linked' | 'missing'> {
     if (!UUID.test(id)) return 'missing';
     const outcome = await this.prisma.$transaction(async (tx) => {

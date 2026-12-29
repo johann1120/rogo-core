@@ -101,7 +101,7 @@ describe('a person’s acts from a conversation', () => {
     { kind: 'bug', fields: { expected: 'It loads.' }, other: { foundIn: 'CR-7' } },
     { kind: 'request', fields: {}, other: { severity: 'high' } },
     { kind: 'tech_debt', fields: { cost: 'Slow builds' }, other: { expected: 'Fast builds' } },
-    { kind: 'request', fields: {}, other: { reporter: 'someone@example.com' } },
+    { kind: 'request', fields: {}, other: { foundIn: 'CR-7' } },
   ])('work_item_create’s card keeps a $kind’s $other under "Other fields"', async (c) => {
     const cr = await seedChangeRequest(h, { title: 'Assist me', status: 'design' });
     const [[field, value]] = Object.entries(c.other) as [[string, string]];
@@ -151,7 +151,7 @@ describe('a person’s acts from a conversation', () => {
           title: 'Too much',
           description: 'x'.repeat(19_990),
           changeRequestId: cr.id,
-          reporter: 'someone@example.com',
+          foundIn: 'CR-7',
         },
         EVERYONE,
       ),

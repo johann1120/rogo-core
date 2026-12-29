@@ -11,8 +11,8 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { getRedoRequests } from '../../src/change-requests/core/ports/RedoRequests.port.js';
+import { closeEditors, editorOf } from '../_helpers/editor-session.js';
 import { currentRunId, finishStepsBefore } from '../_helpers/redo.js';
-
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const auth = { 'x-test-user': 'tester' };
@@ -45,7 +45,8 @@ describe('GET /api/change-requests/:id/redo/requests (stage 4, 9a)', () => {
     harness = buildTestApp();
     installProjectedInputUpdates(harness.store);
   });
-  afterEach(() => {
+  afterEach(async () => {
+    await closeEditors();
     resetAllPorts();
   });
 
@@ -111,6 +112,13 @@ describe('GET /api/change-requests/:id/redo/requests (stage 4, 9a)', () => {
       updateBase: true,
       outcome: 'applied',
       replaces: { target: { scope: 'cr', label: 'Planner' } },
+    });
+    const editor = await editorOf(harness, 'tester');
+    expect(await editor.ok('redo_history', { changeRequestId: id })).toMatchObject({
+      requests: [
+        { number: 2, outcome: 'update_conflicted', requestedBy: { kind: 'person', name: 'you' } },
+        { number: 1, instructions: 'Name the failure modes.' },
+      ],
     });
   });
 

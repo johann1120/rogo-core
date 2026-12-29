@@ -18,6 +18,7 @@ const STATUS: Record<ProposalRefusal, number> = {
   ALREADY_ACCEPTED: 409,
   NOT_PENDING: 409,
   NOT_DECLINED: 409,
+  FILES_GONE: 409,
   NOT_ACCEPTED: 409,
 };
 

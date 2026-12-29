@@ -10,6 +10,7 @@ import {
   WorkItemOperationMismatch,
   WorkItemProblemsError,
 } from '../../../work-tracking/core/ports/WorkItemCreator.port.js';
+import { FileNamedInTextError } from '../../../work-tracking/core/ports/WorkItemFiles.port.js';
 import { ControlRefused } from '../../core/site/request-controls.js';
 import { SiteWriteRefused } from '../../core/site/site-writes.js';
 import { ProductError } from '../../core/subjects/errors.js';
@@ -75,6 +76,8 @@ export function siteWriteErrorOf(error: unknown): unknown {
   if (error instanceof SiteWriteRefused) return writeRefusal(error);
   if (error instanceof RequestWriteRefused)
     return invalid(REQUEST_REASONS.get(error.refusal), error);
+  if (error instanceof FileNamedInTextError)
+    return new SiteError('INVALID', error.message, {}, { cause: error });
   if (error instanceof AttachmentRefusedError)
     return invalid(FILE_REASONS.get(error.refusal), error);
   if (error instanceof ProductError) return productRefusal(error);

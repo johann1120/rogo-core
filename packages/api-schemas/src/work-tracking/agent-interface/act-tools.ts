@@ -14,7 +14,15 @@ import {
   approvalSubjectSchema,
   needsApprovalResultSchema,
 } from '../../platform/agent-approvals/approvals.js';
-import { cancelReasonSchema, workItemStatusSchema } from '../work-items/work-item.js';
+import { attachmentIdsSchema } from '../attachments.js';
+import {
+  cancelReasonSchema,
+  requestTypeSchema,
+  severitySchema,
+  techDebtCategorySchema,
+  workItemFunctionalAreaSchema,
+  workItemStatusSchema,
+} from '../work-items/work-item.js';
 
 const customerId = z.uuid();
 const workItemId = z.uuid();
@@ -57,9 +65,39 @@ export const EDITABLE_FIELDS = [
   'cost',
   'proposedFix',
   'foundIn',
+  'severity',
+  'requestType',
+  'category',
+  'reporter',
+  'initiativeId',
+  'functionalAreas',
   'projectIds',
+  'attachmentIds',
 ] as const;
 export type EditableField = (typeof EDITABLE_FIELDS)[number];
+
+const editableWords = {
+  title: z.string().max(255).optional(),
+  description: text.optional(),
+  acceptanceCriteria: text.nullable().optional(),
+  guidance: text.nullable().optional(),
+  successMeasure: text.nullable().optional(),
+  outOfScope: text.nullable().optional(),
+  why: text.nullable().optional(),
+  expected: text.optional(),
+  steps: text.nullable().optional(),
+  environment: z.string().max(255).nullable().optional(),
+  evidence: text.nullable().optional(),
+  cost: text.optional(),
+  proposedFix: text.nullable().optional(),
+  foundIn: z.string().max(255).nullable().optional(),
+  severity: severitySchema.optional(),
+  requestType: requestTypeSchema.nullable().optional(),
+  category: techDebtCategorySchema.nullable().optional(),
+  reporter: z.string().max(255).nullable().optional(),
+  initiativeId: z.uuid().nullable().optional(),
+  functionalAreas: z.array(workItemFunctionalAreaSchema).max(50).optional(),
+};
 
 // Its words: the title, the description, "Done when" (one line each), the proposed approach
 // (`guidance`: a Request's, a Bug's or Tech debt's) and the kind's own text
@@ -71,21 +109,11 @@ export const editWorkItemInputSchema = z
   .object({
     customerId,
     workItemId,
-    title: z.string().max(255).optional(),
-    description: text.optional(),
-    acceptanceCriteria: text.nullable().optional(),
-    guidance: text.nullable().optional(),
-    successMeasure: text.nullable().optional(),
-    outOfScope: text.nullable().optional(),
-    why: text.nullable().optional(),
-    expected: text.optional(),
-    steps: text.nullable().optional(),
-    environment: z.string().max(255).nullable().optional(),
-    evidence: text.nullable().optional(),
-    cost: text.optional(),
-    proposedFix: text.nullable().optional(),
-    foundIn: z.string().max(255).nullable().optional(),
+    ...editableWords,
     projectIds: z.array(z.uuid()).min(1).max(50).optional(),
+    attachmentIds: attachmentIdsSchema
+      .optional()
+      .describe('Its files, the full list: one left out is taken off. attachment_add adds one.'),
     reason,
   })
   // eslint-disable-next-line security/detect-object-injection -- `field` is one of EDITABLE_FIELDS
@@ -159,23 +187,7 @@ export const workItemDeleteInputSchema = z.object({ customerId, workItemId, reas
 export const workItemDuplicateInputSchema = z.object({
   customerId,
   workItemId,
-  edits: z
-    .object({
-      title: z.string().max(255).optional(),
-      description: text.optional(),
-      acceptanceCriteria: text.nullable().optional(),
-      successMeasure: text.nullable().optional(),
-      outOfScope: text.nullable().optional(),
-      why: text.nullable().optional(),
-      expected: text.optional(),
-      steps: text.nullable().optional(),
-      environment: z.string().max(255).nullable().optional(),
-      evidence: text.nullable().optional(),
-      cost: text.optional(),
-      proposedFix: text.nullable().optional(),
-      foundIn: z.string().max(255).nullable().optional(),
-    })
-    .optional(),
+  edits: z.object(editableWords).optional(),
   reason,
 });
 

@@ -76,9 +76,15 @@ port `work-tracking/core/ports/Attachments.port.ts`, its store (schema `work_tra
    - The allowed types are `ATTACHMENT_CONTENT_TYPES`; the limit is `ATTACHMENT_MAX_BYTES`.
    - An image or a PDF starts with its type's magic bytes.
    - Text is UTF-8 with no NUL.
-   - HTML has its own `ATTACHMENT_MOCKUP_MAX_BYTES` cap (300 KiB), enforced on every upload,
-     including a type inferred from `.html`. The assistant's `mockup_check` additionally checks
-     the before/after document and external load sites; a direct upload needs only the file checks.
+   - A person's HTML file takes the same limit as any file. `ATTACHMENT_MOCKUP_MAX_BYTES`
+     (300 KiB) caps the mockups an assistant makes (`mockupErrors`) and what the web shows inline;
+     a larger page is offered as a download. A generated document keeps
+     `ATTACHMENT_GENERATED_MAX_BYTES`.
+   - A zip (`application/zip`) is opened before it is stored, by `ArchiveReader` and nothing else.
+     Refused: a path that leaves its root, a link, an encrypted entry, two entries with one name,
+     a zip inside it, a `.git` folder, over `ATTACHMENT_ARCHIVE_MAX_FILES` files or over
+     `ATTACHMENT_ARCHIVE_MAX_BYTES` unpacked. Sizes are counted as the entries are read, never
+     taken from what the zip declares.
    - To hold: the spec that keeps it — named in the detailed design's `verification`, under
      `apps/api/test/` — exists and passes at code review.
 2. [judgement] **The server owns where a file is stored.** The filename a person gave is only
@@ -86,7 +92,8 @@ port `work-tracking/core/ports/Attachments.port.ts`, its store (schema `work_tra
    - A server-minted UUID owns the file row and its scoped content reference.
    - Blob identity is the server-computed digest.
    - Legacy disk lookup accepts that UUID only.
-   - A working-folder copy is `<id8>-<safe name>`.
+   - A working-folder copy is `<id8>-<safe name>`; a zip's is a folder of that name, its files
+     inside at the paths the upload checked.
    - To hold: the spec that keeps it — named in the detailed design's `verification`, under
      `apps/api/test/` — exists and passes at code review.
 3. [judgement] **Files sit behind auth and are never sniffed.** Every route is behind auth and the
@@ -129,9 +136,19 @@ port `work-tracking/core/ports/Attachments.port.ts`, its store (schema `work_tra
      sources. Area conversion and pending operations preserve file identities; runtime processing
      requires verified customer activation. Immutable description revisions retain every
      referenced file under the `description_revision` owner.
+   - Who may read a file is one check, `AttachmentAccess`, over the registered owners; the HTTP
+     routes and the tools both call it.
    - Reads by id and owner require `customerId`, checked against the registered `AttachmentOwners`.
      Missing or inconsistent owner/file customers return 404. `ofOwner` exposes link time as
      `linkedAt`; Product's New indicator uses that time, not file creation time.
+   - A change request links its request's files under `change_request` when it starts, so the
+     build keeps them after the request drops them; its deletion unlinks them. Which files it
+     has is the CR store's fact; the link only keeps the bytes.
+   - A work item proposal links its files under `work_item_proposal` until it is filed or
+     declined, and again when it is reconsidered. A plan check links its files under `plan_check`
+     until it is filed or expires.
+   - One file on or off a work item, outside the form's own save, goes through
+     `work-items/work-item-files.ts`, for the site and the tools alike.
    - An owner holds at most `ATTACHMENT_MAX_PER_OWNER` files.
    - To hold: the spec that keeps it — named in the detailed design's `verification`, under
      `apps/api/test/` — exists and passes at code review.

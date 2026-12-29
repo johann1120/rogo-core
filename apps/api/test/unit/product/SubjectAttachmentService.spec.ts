@@ -10,6 +10,8 @@ import { SubjectAttachmentService } from '../../../src/product/core/subject-file
 import { SubjectService } from '../../../src/product/core/subjects/SubjectService.js';
 import { AttachmentsService } from '../../../src/work-tracking/core/attachments/attachments.js';
 import { FakeAttachmentStore } from '../../../src/work-tracking/core/attachments/ports/__fakes__/FakeAttachmentStore.js';
+import { FakeArchiveReader } from '../../../src/work-tracking/core/ports/__fakes__/FakeArchiveReader.js';
+import { getWorkItemFiles } from '../../../src/work-tracking/core/ports/WorkItemFiles.port.js';
 import { EVERYONE } from '../../_helpers/tool-call.js';
 
 async function fixture() {
@@ -28,7 +30,11 @@ async function fixture() {
     });
   const [source, destination] = await Promise.all([create(), create()]);
   const store = new FakeAttachmentStore(),
-    attachments = new AttachmentsService({ store, retentionHours: 24 });
+    attachments = new AttachmentsService({
+      store,
+      archives: new FakeArchiveReader(),
+      retentionHours: 24,
+    });
   const file = await attachments.upload(
     { kind: 'person', sub: by },
     { customerId, filename: 'a.txt', contentType: 'text/plain', content: Buffer.from('a') },
@@ -57,6 +63,7 @@ async function fixture() {
       ops,
       receipts: new FakeProductReceipts(memory),
       attachments,
+      workItems: getWorkItemFiles,
       logger: { warn },
     });
   return { memory, features, ops, source, destination, attachments, file, input, service, warn };

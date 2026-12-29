@@ -728,7 +728,6 @@ describe('the editor way in', () => {
     { kind: 'bug', fields: { expected: 'It loads.' }, other: { foundIn: 'CR-7' } },
     { kind: 'request', fields: {}, other: { severity: 'high' } },
     { kind: 'tech_debt', fields: { cost: 'Slow builds' }, other: { expected: 'Fast builds' } },
-    { kind: 'request', fields: {}, other: { reporter: 'someone@example.com' } },
   ])('keeps a $kind’s $other under "Other fields" through the editor', async (c) => {
     const [[field, value]] = Object.entries(c.other) as [[string, string]];
     const description = 'Filed from my editor.';
@@ -751,7 +750,6 @@ describe('the editor way in', () => {
       createdBy: { kind: 'person', sub: ADA },
       ...c.fields,
     });
-    // `reporter` is the work item's own record of who filed it, never the caller's word.
     expect(new Map(Object.entries(stored)).get(field) ?? null).not.toBe(value);
   });
 
@@ -764,7 +762,7 @@ describe('the editor way in', () => {
       description: 'x'.repeat(19_990),
       customerId: TEST_IDS.customerId,
       projectIds: [TEST_IDS.projectId],
-      reporter: 'someone@example.com',
+      foundIn: 'The release of last week',
     });
     expect(codeOf(refused)).toBe('VALIDATION_FAILED');
     expect(h.workItems.items.size).toBe(0);

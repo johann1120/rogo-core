@@ -2,7 +2,7 @@ import type { AttachmentOwnerKind } from '@rogo/api-schemas';
 import type { Place } from '../../../shared/core/domain/permission.js';
 import { getAttachments } from '../ports/Attachments.port.js';
 
-const args = {
+const args: Record<AttachmentOwnerKind, string> = {
   work_item: 'workItemId',
   target_chat: 'conversationId',
   ask_conversation: 'conversationId',
@@ -15,12 +15,25 @@ const args = {
   site_conversation: 'conversationId',
   site_message: 'conversationId',
   site_agent_file: 'conversationId',
-} satisfies Record<AttachmentOwnerKind, string>;
+  work_item_proposal: 'workProposalId',
+  plan_check: 'planCheckId',
+  change_request: 'changeRequestId',
+};
+
+export function ownerArgument(kind: AttachmentOwnerKind): string {
+  // eslint-disable-next-line security/detect-object-injection -- kind is a closed union
+  return args[kind];
+}
 
 const PRIVATE_OWNERS: ReadonlySet<AttachmentOwnerKind> = new Set([
   'site_conversation',
   'site_message',
   'site_agent_file',
+]);
+
+const HOLDING_OWNERS: ReadonlySet<AttachmentOwnerKind> = new Set([
+  'work_item_proposal',
+  'plan_check',
 ]);
 
 export function attachmentSubjectResolvers(
@@ -31,8 +44,10 @@ export function attachmentSubjectResolvers(
     const file = await files.get(id);
     if (!file) return null;
     const linked = await files.ownersOf(id);
-    const owners = linked.filter((owner) => !PRIVATE_OWNERS.has(owner.kind));
-    if (linked.length > 0 && owners.length === 0) return null;
+    const shared = linked.filter((owner) => !PRIVATE_OWNERS.has(owner.kind));
+    if (linked.length > 0 && shared.length === 0) return null;
+    const kept = shared.filter((owner) => !HOLDING_OWNERS.has(owner.kind));
+    const owners = kept.length > 0 ? kept : shared;
     let place: Place | undefined;
     let multiple = false;
     for (const owner of owners) {

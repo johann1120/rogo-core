@@ -29,6 +29,7 @@ import { getCrRecovery } from '../core/ports/CrRecovery.port.js';
 import { getCrStateReader } from '../core/ports/CrStateReader.port.js';
 import { getPreviewDeployer } from '../core/ports/PreviewDeployer.port.js';
 import { getPreviewLeaseStore } from '../core/ports/PreviewLeaseStore.port.js';
+import { getRequestFiles } from '../core/ports/RequestFiles.port.js';
 import { releasePreviewLease } from '../core/preview-leases/release.js';
 import { runPreviewStop } from '../core/preview-leases/stop-preview.js';
 import { stopWorkflowForDelete } from './control.js';
@@ -133,6 +134,7 @@ export async function deleteChangeRequest(id: string, by: RecordedActor): Promis
   await stopWorkflowForDelete(id);
   await stopPreviewForDelete(existing);
   await getChangeRequestService().delete(id);
+  await getRequestFiles().release(id);
   await releasePreviewLeaseAfterDelete(id);
   crLogger(id).info({ status: existing.status, by: actorId(by) }, 'cr.deleted');
 }

@@ -14,11 +14,13 @@ import { z } from 'zod';
 
 import { crStatusSchema } from '../../change-requests/change-request.js';
 import { inFlightStateSchema } from '../../dispatch/in-flight/state.js';
+import { attachmentStoredContentTypeSchema } from '../attachments.js';
 import { similarWorkSuggestionSchema } from '../work-items/aids.js';
 import { doneWhenLineSchema } from '../work-items/change-requests.js';
 import { changeRequestReadinessSchema, endedPredecessorSchema } from '../work-items/order.js';
 import { workItemProposalSchema } from '../work-items/proposals.js';
 import {
+  workItemFunctionalAreaSchema,
   workItemKindSchema,
   workItemRefSchema,
   workItemStatusSchema,
@@ -95,7 +97,20 @@ export const staleWorkInputSchema = z.object({
 
 // Work items like this one, from the work item form's model aid ("Already in the list?"). Every
 // call is a model call; the tool's description says so. The client is the customer's.
-export const similarWorkInputSchema = z.object({ customerId, id: workItemId });
+export const similarWorkInputSchema = z
+  .object({
+    customerId,
+    id: workItemId.optional().describe('A work item already in the list.'),
+    kind: workItemKindSchema.optional().describe('A draft not filed yet: its kind, and its text.'),
+    title: z.string().max(255).optional(),
+    description: z.string().max(20_000).optional(),
+    projectIds: z.array(z.uuid()).max(50).optional(),
+    functionalAreas: z.array(workItemFunctionalAreaSchema).max(50).optional(),
+  })
+  .refine(({ id, kind }) => id !== undefined || kind !== undefined, {
+    message: 'Name a work item by `id`, or a draft by its `kind` and text.',
+    path: ['id'],
+  });
 
 // Every read tool, by name: what the route serves, and what its spec lists.
 export const WORK_READ_TOOL_INPUTS = {
@@ -240,6 +255,14 @@ export const listWorkItemsResultSchema = z.object({
 });
 export type ListWorkItemsResult = z.infer<typeof listWorkItemsResultSchema>;
 
+export const attachedFileSchema = z.object({
+  id: z.uuid(),
+  filename: z.string(),
+  contentType: attachmentStoredContentTypeSchema,
+  bytes: z.number().int(),
+});
+export type AttachedFile = z.infer<typeof attachedFileSchema>;
+
 export const explainWorkItemResultSchema = z.object({
   says,
   customerId,
@@ -249,6 +272,7 @@ export const explainWorkItemResultSchema = z.object({
   sections: z.array(z.object({ label: z.string(), text: z.string() })),
   settled: z.array(z.object({ name: z.string(), value: z.string() })),
   guidance: z.string().nullable(),
+  files: z.array(attachedFileSchema),
   // Its change requests in wave order (an Epic's plan), then the link's order.
   changeRequests: z.array(workItemCrEntrySchema),
   // Every "Done when" line, numbered, and the ones no change request covers. `uncovered` is empty
@@ -361,7 +385,7 @@ export type StaleWorkResult = z.infer<typeof staleWorkResultSchema>;
 export const similarWorkResultSchema = z.object({
   says,
   customerId,
-  workItem: workItemRefSchema,
+  workItem: workItemRefSchema.nullable(),
   // Each work item the model found alike, with its reason. A suggestion, never a decision.
   suggestions: z.array(similarWorkSuggestionSchema.extend({ nextAction: workNextActionSchema })),
 });

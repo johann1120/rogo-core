@@ -25,6 +25,7 @@ import { answerTools } from './answers/compose.js';
 import { askOf, parseCli, UsageError } from './args.js';
 import { type Bridge, BridgeToolError, livezSha, startBridge } from './bridge.js';
 import { FileTokenStore } from './file-store.js';
+import { FILE_TOOLS } from './files/file-tools.js';
 import type { EditorProfile } from './profiles.js';
 import { AccessTokens, deviceLogin, logout } from './token.js';
 import type { TokenStore } from './token-store.js';
@@ -48,7 +49,7 @@ function bridgeOf(
     profile,
     client,
     tokens: tokensOf(profile, store),
-    tools: answerTools({ profile, apiSha: () => livezSha(profile.apiUrl) }),
+    tools: [...answerTools({ profile, apiSha: () => livezSha(profile.apiUrl) }), ...FILE_TOOLS],
     warn: say,
   });
 }
@@ -101,7 +102,8 @@ async function main(argv: readonly string[]): Promise<number | null> {
     case 'tools': {
       const bridge = await bridgeOf(profile, client, store);
       for (const tool of bridge.apiTools) process.stdout.write(`${tool.name}\n`);
-      for (const name of Object.keys(ANSWER_SKILLS)) process.stdout.write(`${name}\n`);
+      for (const name of [...Object.keys(ANSWER_SKILLS), ...FILE_TOOLS.map((tool) => tool.name)])
+        process.stdout.write(`${name}\n`);
       await bridge.close();
       return bridge.startError === null ? 0 : 1;
     }

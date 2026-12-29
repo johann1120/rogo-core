@@ -39,6 +39,7 @@ export interface AttachmentStore {
   // Removes the owner's links to these files (all of them when `ids` is absent); a file left with
   // no link is unreferenced from `now`.
   unlink(owner: AttachmentOwner, ids: readonly string[] | undefined, now: Date): Promise<void>;
+  unlinkHeldBefore(ownerKind: string, before: Date, now: Date): Promise<void>;
   // Deletes the row, then its content reference and unreferenced bytes, of a file with no link.
   remove(id: string): Promise<'removed' | 'linked' | 'missing'>;
   // Files unreferenced since before `before`, oldest first, at most `limit`.

@@ -23,6 +23,7 @@
 import { crDocsDirRel } from '../../../change-requests/core/deliverables/layout.js';
 import { getChangeRequestService } from '../../../change-requests/core/ports/ChangeRequestService.port.js';
 import { getCrFolderExport } from '../../../change-requests/core/ports/CrFolderExport.port.js';
+import { getRequestFiles } from '../../../change-requests/core/ports/RequestFiles.port.js';
 import { env } from '../../../env.js';
 import { getLogger } from '../../../logger.js';
 import type { DevWorktreeRefresh, WorktreeInfo } from '../../../shared/core/domain/types.js';
@@ -98,6 +99,7 @@ export async function ensureDevWorktree(
 async function writeCrFolder(info: WorktreeInfo, crId: string): Promise<void> {
   const cr = await getChangeRequestService().findById(crId);
   if (cr === null) return;
+  await getRequestFiles().place({ ...cr, worktreePath: info.path });
   const written = await getCrFolderExport().materialize({
     changeRequestId: crId,
     worktreePath: info.path,

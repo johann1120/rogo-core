@@ -19,6 +19,7 @@ import {
 import { type Router as ExpressRouter, Router } from 'express';
 import { actorOf } from '../../../platform/features/middleware/actor.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import type { RecordedActor } from '../../../shared/core/domain/actor.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
 import {
   BuiltInSystemError,
@@ -90,34 +91,44 @@ async function orHttp<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
-systemsRouter.get('/', async (_req, res) => {
+export async function systemsAll(): Promise<System[]> {
   const systems = await listSystems();
-  res.json({ data: systems.map((system) => wire(system)) });
+  return systems.map((system) => wire(system));
+}
+
+export async function registerSystem(body: SystemCreateBody, by: RecordedActor): Promise<System> {
+  return wire(await orHttp(() => addSystem(body, by)));
+}
+
+systemsRouter.get('/', async (_req, res) => {
+  res.json({ data: await systemsAll() });
 });
 
 systemsRouter.post('/', validate({ body: systemCreateBodySchema }), async (req, res) => {
-  const body = req.body as SystemCreateBody;
-  const system = await orHttp(() => addSystem(body, actorOf(req)));
-  res.status(201).json({ data: wire(system) });
+  const data = await registerSystem(req.body as SystemCreateBody, actorOf(req));
+  res.status(201).json({ data });
 });
+
+export async function editSystem(id: string, body: SystemUpdateBody): Promise<System> {
+  const system = await orHttp(() =>
+    changeSystem(id, {
+      ...(body.name !== undefined && { name: body.name }),
+      ...(body.auth0ClientId !== undefined && { auth0ClientId: body.auth0ClientId }),
+      ...(body.customerId !== undefined && { customerId: body.customerId }),
+      ...(body.proposesForCustomerId !== undefined && {
+        proposesForCustomerId: body.proposesForCustomerId,
+      }),
+      ...(body.active !== undefined && { active: body.active }),
+    }),
+  );
+  return wire(system);
+}
 
 systemsRouter.patch(
   '/:id',
   validate({ params: idParamSchema, body: systemUpdateBodySchema }),
   async (req, res) => {
     const { id } = req.params as { id: string };
-    const body = req.body as SystemUpdateBody;
-    const system = await orHttp(() =>
-      changeSystem(id, {
-        ...(body.name !== undefined && { name: body.name }),
-        ...(body.auth0ClientId !== undefined && { auth0ClientId: body.auth0ClientId }),
-        ...(body.customerId !== undefined && { customerId: body.customerId }),
-        ...(body.proposesForCustomerId !== undefined && {
-          proposesForCustomerId: body.proposesForCustomerId,
-        }),
-        ...(body.active !== undefined && { active: body.active }),
-      }),
-    );
-    res.json({ data: wire(system) });
+    res.json({ data: await editSystem(id, req.body as SystemUpdateBody) });
   },
 );

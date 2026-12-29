@@ -8,6 +8,7 @@ import type {
   IPlanCheckStore,
   PlanCheckKeep,
   PlanCheckKey,
+  PlanCheckOwner,
   PlanCheckRecord,
 } from '../PlanCheckStore.port.js';
 
@@ -27,6 +28,15 @@ export class InMemoryPlanCheckStore implements IPlanCheckStore {
       (r) => r.id === checkId && r.customerId === customerId,
     );
     return Promise.resolve(record === undefined ? null : structuredClone(record));
+  }
+
+  ownerOf(checkId: string): Promise<PlanCheckOwner | null> {
+    const record = [...this.records.values()].find((r) => r.id === checkId);
+    if (record === undefined) return Promise.resolve(null);
+    return Promise.resolve({
+      customerId: record.customerId,
+      projectId: record.formatVersion === 2 ? record.scope.projectId : null,
+    });
   }
 
   keep(check: PlanCheckKeep): Promise<CurrentPlanCheckRecord> {

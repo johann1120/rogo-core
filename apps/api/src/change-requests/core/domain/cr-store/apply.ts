@@ -6,7 +6,7 @@ import { mergeOrderRecorded } from './apply-merge-order.js';
 
 import type { CrView, CrViewAsk, CrViewInput } from '@rogo/api-schemas';
 import { branchHeadOwnerOf } from '../branch-head.js';
-
+import { FILES_RULES } from './apply-files.js';
 import { INTERVENTION_RULES } from './apply-interventions.js';
 import { PLAN_AMENDMENT_RULES } from './apply-plan-amendments.js';
 import { PROGRESS_RULES } from './apply-progress.js';
@@ -477,6 +477,7 @@ const RULES: CrRules = {
   ...SKIP_RULES,
   // The plan steps amended (`apply-plan-amendments.ts`).
   ...PLAN_AMENDMENT_RULES,
+  ...FILES_RULES,
 };
 
 // The rule for a change, then the document checked against its schema.

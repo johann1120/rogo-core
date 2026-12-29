@@ -8,7 +8,7 @@
 // System of a customer never names: it proposes into its own.
 
 import { getLogger } from '../../../logger.js';
-import type { Actor } from '../../../shared/core/domain/actor.js';
+import type { RecordedActor } from '../../../shared/core/domain/actor.js';
 import { actorId } from '../../../shared/core/domain/actor.js';
 import { getOrgDirectory } from '../ports/OrgDirectory.port.js';
 
@@ -39,7 +39,7 @@ export async function listSystems(): Promise<StoredSystem[]> {
   return getSystemStore().list();
 }
 
-export async function addSystem(input: SystemInput, by: Actor): Promise<StoredSystem> {
+export async function addSystem(input: SystemInput, by: RecordedActor): Promise<StoredSystem> {
   const proposesFor = input.proposesForCustomerId ?? null;
   if (input.customerId !== null && proposesFor !== null) {
     throw new ProposalsCustomerError(input.name);

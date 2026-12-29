@@ -16,18 +16,21 @@ export function areaActs() {
   return [
     act(
       'area_align',
+      'Tie a product area to a functional area of one of the product’s selected repositories: an existing one (`mapping`) or a new one (`newFunctionalArea`). `baseVersion` is the version you read; a newer one is refused.',
       inputs.area_align,
       (caller, args) => getAreaService().align({ ...writeOf(caller, args), id: args.areaId }),
       (args) => ({ kind: 'area', id: args.areaId }),
     ),
     act(
       'area_create',
+      'Add an area to a product, at the top or under `parentId`. Give `mapping` for the functional area it stands for, or `newFunctionalArea` to add one to the repository’s list. product_tree shows the areas there are.',
       inputs.area_create,
       (caller, args) => getAreaService().create(writeOf(caller, args)),
       (args) => ({ kind: 'product', id: args.productId }),
     ),
     act(
       'area_rename',
+      'Rename a product area. `baseVersion` is the version you read; a newer one is refused.',
       inputs.area_rename,
       async (caller, args) => {
         const before = await rememberBefore(caller, args, () =>
@@ -42,10 +45,11 @@ export function areaActs() {
         });
       },
       (args) => ({ kind: 'area', id: args.areaId }),
-      true,
+      { alone: true },
     ),
     act(
       'area_reparent',
+      'Move a product area under another area, or to the top with `parentId` null. The areas under it move with it. `baseVersion` is the version you read; a newer one is refused.',
       inputs.area_reparent,
       async (caller, args) => {
         const before = await rememberBefore(caller, args, () =>
@@ -63,10 +67,11 @@ export function areaActs() {
         });
       },
       (args) => ({ kind: 'area', id: args.areaId }),
-      true,
+      { alone: true },
     ),
     act(
       'area_archive',
+      'Archive a product area (`archived` true) or bring it back (false). Nothing in it is deleted. `baseVersion` is the version you read; a newer one is refused.',
       inputs.area_archive,
       async (caller, args) => {
         const before = await rememberBefore(caller, args, () =>
@@ -84,26 +89,27 @@ export function areaActs() {
         });
       },
       (args) => ({ kind: 'area', id: args.areaId }),
-      true,
-      'area.archive',
+      { alone: true, replayReceipt: 'area.archive' },
     ),
     act(
       'area_delete',
+      'Delete a product area. Refused while it has areas under it or work linked to it: move those first, or archive it instead. `baseVersion` is the version you read; a newer one is refused.',
       inputs.area_delete,
       (caller, args, viewer) =>
         getAreaService().delete({ ...writeOf(caller, args), id: args.areaId }, viewer),
       (args) => ({ kind: 'area', id: args.areaId }),
-      false,
-      'area.delete',
+      { replayReceipt: 'area.delete' },
     ),
     act(
       'product_repositories_select',
+      'Set which repositories a product’s areas can be tied to. The list replaces the one there is, so name every repository to keep.',
       inputs.product_repositories_select,
       (caller, args) => getAreaService().repositories(writeOf(caller, args)),
       (args) => ({ kind: 'product', id: args.productId }),
     ),
     act(
       'product_work_edit',
+      'Change a request made from a customer’s site: its title, its text and its areas, all three as they should be afterwards. `version` is the one you read.',
       inputs.product_work_edit,
       async (caller, args, viewer) => {
         const sub = personOf(caller);
@@ -138,6 +144,7 @@ export function areaActs() {
     ),
     act(
       'product_work_create',
+      'File one request on a product: a project, its areas (`areaIds`, from product_work_area_options), the text in `draft`, and the ids of uploaded files in `keepAttachmentIds`. `parts` splits it over several projects, with the order between them.',
       inputs.product_work_create,
       async (caller, args, viewer) => {
         const service = getProductWorkService();
@@ -150,23 +157,24 @@ export function areaActs() {
         );
       },
       (args) => ({ kind: 'product', id: args.productId }),
-      false,
-      undefined,
-      (caller, raw, viewer) => {
-        const input = z
-          .object({
-            customerId: z.uuid(),
-            productId: z.uuid(),
-            source: z.string(),
-            request: z.uuid(),
-            opId: z.string(),
-          })
-          .parse(raw);
-        return getProductWorkService().undo({ ...input, by: personOf(caller) }, viewer);
+      {
+        inverse: (caller, raw, viewer) => {
+          const input = z
+            .object({
+              customerId: z.uuid(),
+              productId: z.uuid(),
+              source: z.string(),
+              request: z.uuid(),
+              opId: z.string(),
+            })
+            .parse(raw);
+          return getProductWorkService().undo({ ...input, by: personOf(caller) }, viewer);
+        },
       },
     ),
     act(
       'work_item_areas_set',
+      'Set the product areas a work item belongs to. The list replaces the one there is, so name every area to keep. `baseVersion` is the version you read; a newer one is refused.',
       inputs.work_item_areas_set,
       async (caller, args, viewer) => {
         const before = await rememberBefore(caller, args, () =>
@@ -183,8 +191,7 @@ export function areaActs() {
         });
       },
       (args) => ({ kind: 'work_item', id: args.workItemId }),
-      true,
-      'product.work.areas',
+      { alone: true, replayReceipt: 'product.work.areas' },
     ),
   ];
 }

@@ -16,7 +16,7 @@ import { getOrgDirectory } from '../../../organization/core/ports/OrgDirectory.p
 import type { ActionAuditContext } from '../../../shared/core/domain/action-audit.js';
 import type { Actor } from '../../../shared/core/domain/actor.js';
 import { auditAgentAct } from './agent-act.js';
-import { attachmentPlanOf } from './attachments.js';
+import { attachmentPlanOf, fileProblems } from './attachments.js';
 import {
   HasChangeRequestsError,
   WorkItemHasLinksError,
@@ -93,6 +93,7 @@ export async function createProblems(
     ...validateWorkItem(input, kindRules(input.kind)),
     ...(await clientProblems(input, viewer)),
     ...(await linkProblems(input, null, viewer)),
+    ...(await fileProblems(input, null, viewer)),
   ];
 }
 
@@ -116,6 +117,7 @@ export async function updateWorkItem(
     ...fixed,
     ...validateWorkItem(input, kindRules(current.kind), id),
     ...(fixed.length > 0 ? [] : await linkProblems(input, current, viewer)),
+    ...(fixed.length > 0 ? [] : await fileProblems(input, id, viewer)),
   ];
   if (problems.length > 0) throw new WorkItemProblemsError(problems);
   const updated = await getWorkItemStore().update(

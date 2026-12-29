@@ -14,6 +14,7 @@ export const approvalSubjectKindSchema = z.enum([
   'feature',
   'area',
   'idea',
+  'customer',
 ]);
 export type ApprovalSubjectKind = z.infer<typeof approvalSubjectKindSchema>;
 

@@ -30,40 +30,24 @@ import {
 import express, { type Router as ExpressRouter, type Request, Router } from 'express';
 import { actorOf } from '../../../platform/features/middleware/actor.js';
 import { validate } from '../../../platform/features/middleware/validate.js';
+import { viewerOf } from '../../../platform/features/middleware/viewer.js';
 import type { PersonActor } from '../../../shared/core/domain/actor.js';
+import { attachmentHttpError } from '../../../shared/features/_shared/attachment-errors.js';
 import { HttpError } from '../../../shared/features/_shared/httpErrors.js';
-import { getAttachmentOwners } from '../../core/ports/AttachmentOwners.port.js';
+import { getAttachmentAccess } from '../../core/ports/AttachmentAccess.port.js';
 import {
   type AttachmentFile,
-  type AttachmentRefusal,
-  AttachmentRefusedError,
   getAttachments,
   type LinkedAttachmentFile,
 } from '../../core/ports/Attachments.port.js';
 
 export const attachmentsRouter: ExpressRouter = Router();
 
-const STATUS: Record<AttachmentRefusal, number> = {
-  NOT_FOUND: 404,
-  EMPTY: 400,
-  TOO_LARGE: 413,
-  UNSUPPORTED_TYPE: 415,
-  CONTENT_MISMATCH: 415,
-  LINKED: 409,
-  TOO_MANY: 422,
-};
-
 async function orAttachmentHttp<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
-    if (error instanceof AttachmentRefusedError) {
-      throw new HttpError(STATUS[error.refusal], error.refusal, error.message, undefined, {
-        retriable: false,
-        cause: error,
-      });
-    }
-    throw error;
+    throw attachmentHttpError(error) ?? error;
   }
 }
 
@@ -122,16 +106,14 @@ attachmentsRouter.post(
 );
 
 attachmentsRouter.get('/', validate({ query: attachmentListQuerySchema }), async (req, res) => {
-  const reader = personOf(req);
+  personOf(req);
   const { customerId, ownerKind, ownerId } = req.query as unknown as AttachmentListQuery;
-  if (
-    (await getAttachmentOwners().customerOf({ kind: ownerKind, id: ownerId }, reader)) !==
-    customerId
-  )
-    throw new HttpError(404, 'NOT_FOUND', 'Attachment owner not found');
-  const files = await getAttachments().ofOwner({ kind: ownerKind, id: ownerId });
-  if (files.some((file) => file.customerId !== customerId))
-    throw new HttpError(404, 'NOT_FOUND', 'Attachment owner not found');
+  const files = await getAttachmentAccess().ofOwner(
+    customerId,
+    { kind: ownerKind, id: ownerId },
+    viewerOf(res),
+  );
+  if (files === null) throw new HttpError(404, 'NOT_FOUND', 'Attachment owner not found');
   res.json({ data: files.map((file) => wireAttachment(file)) });
 });
 
@@ -139,18 +121,11 @@ attachmentsRouter.get(
   '/:id',
   validate({ params: idParamSchema, query: attachmentReadQuerySchema }),
   async (req, res) => {
-    const reader = personOf(req);
+    personOf(req);
     const { id } = req.params as { id: string };
     const { customerId } = req.query as unknown as AttachmentReadQuery;
-    const metadata = await getAttachments().get(id);
-    if (metadata?.customerId !== customerId)
-      throw new HttpError(404, 'NOT_FOUND', `No attachment ${id}`);
-    const owners = await getAttachments().ownersOf(id);
-    const customers = await Promise.all(
-      owners.map((owner) => getAttachmentOwners().customerOf(owner, reader)),
-    );
-    if (customers.some((ownerCustomer) => ownerCustomer !== customerId))
-      throw new HttpError(404, 'NOT_FOUND', `No attachment ${id}`);
+    const readable = await getAttachmentAccess().readable(customerId, [id], viewerOf(res));
+    if (readable.length === 0) throw new HttpError(404, 'NOT_FOUND', `No attachment ${id}`);
     const found = await getAttachments().read(id);
     if (found === null) throw new HttpError(404, 'NOT_FOUND', `No attachment ${id}`);
     const { file, content } = found;
@@ -158,6 +133,7 @@ attachmentsRouter.get(
     res.setHeader('Content-Type', file.contentType);
     if (isAttachmentMockup(file.contentType)) res.setHeader('Content-Security-Policy', 'sandbox');
     res.setHeader('Content-Length', String(content.byteLength));
+    res.setHeader('Repr-Digest', `sha-256=:${Buffer.from(file.sha256, 'hex').toString('base64')}:`);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader(
       'Content-Disposition',

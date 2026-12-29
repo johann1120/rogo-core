@@ -24,6 +24,7 @@
 import { parseViaActorId } from '@rogo/api-schemas';
 import { escapeRegex } from '@rogo/api-schemas/primitives';
 
+import { SessionToolImage } from '../ports/session-tools.js';
 import { scrubSecretsInValue } from './agent-trace-redaction.js';
 
 // Keys whose value names a person, wherever they appear.
@@ -204,6 +205,7 @@ function collectPeople(value: unknown, parent: string | null, book: PeopleBook):
 // `parent` is the nearest named key above (array indices are skipped).
 function walk(value: unknown, parent: string | null, book: PeopleBook, ref: ToolRef): unknown {
   if (Array.isArray(value)) return value.map((item) => walk(item, parent, book, ref));
+  if (value instanceof Date) return value.toJSON();
   if (value === null || typeof value !== 'object') return value;
   const dropsConfig = PROVIDER_TOOLS.has(ref.tool);
   return Object.fromEntries(
@@ -263,6 +265,7 @@ export function redactForModel(
   book: PeopleBook,
   roomPeople: readonly string[] = [],
 ): unknown {
+  if (result instanceof SessionToolImage) return result;
   for (const sub of roomPeople) book.nameOf(sub);
   const shaped = ref.tool === 'provider_history' ? providerHistoryOnly(result) : result;
   const walked = walk(shaped, null, book, ref);

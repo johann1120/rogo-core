@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AgentResult } from '../../../src/agent-execution/core/domain/agent.js';
 import { getAgentFactory } from '../../../src/agent-execution/core/ports/AgentFactory.port.js';
 import type { GatherContextParams } from '../../../src/change-requests/core/domain/inputs.js';
+import { FakeRequestFiles } from '../../../src/change-requests/core/ports/__fakes__/FakeRequestFiles.js';
 import { getActivityExecutor } from '../../../src/change-requests/core/ports/ActivityExecutor.port.js';
 import { getBaseConflicts } from '../../../src/change-requests/core/ports/BaseConflicts.port.js';
 import {
@@ -16,6 +17,7 @@ import {
   registerContextGatherer,
 } from '../../../src/change-requests/core/ports/ContextGatherer.port.js';
 import { getRedoRequests } from '../../../src/change-requests/core/ports/RedoRequests.port.js';
+import { registerRequestFiles } from '../../../src/change-requests/core/ports/RequestFiles.port.js';
 import type { FakeAgentFactory } from '../../../src/shared/core/ports/__fakes__/FakeAgentFactory.js';
 import { FakeEventPublisher } from '../../../src/shared/core/ports/__fakes__/FakeEventPublisher.js';
 import type { FakeGitService } from '../../../src/shared/core/ports/__fakes__/FakeGitService.js';
@@ -178,6 +180,27 @@ describe('the executor in a redo (stage 4, 9a)', () => {
     ]);
     // The step moved the branch; the record still says where it started.
     expect(await getGitService().worktreeHead(TEST_IDS.repositoryId, id)).not.toBe(head);
+  });
+
+  it('places the files of the request before the context is gathered', async () => {
+    const { id } = await seedCrWithCommit();
+    const log: string[] = [];
+    watch(log);
+    committingAgent(log);
+    const files = new FakeRequestFiles();
+    files.place = (cr) => {
+      log.push(`files.place ${cr.id}`);
+      return Promise.resolve();
+    };
+    registerRequestFiles(files);
+    const { prisma } = stubPrisma(log);
+    await executorOver(new FakeEventPublisher(harness.store), prisma).execute({
+      correlationId: `corr_${fakeUuid()}`,
+      activityType: 'solution_architect',
+      changeRequestId: id,
+    });
+    expect(log.indexOf(`files.place ${id}`)).toBeGreaterThan(-1);
+    expect(log.indexOf(`files.place ${id}`)).toBeLessThan(log.indexOf('context.gather'));
   });
 
   it('refuses every activity while the newest redo’s update from main conflicted', async () => {

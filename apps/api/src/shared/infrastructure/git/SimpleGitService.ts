@@ -6,6 +6,8 @@
 
 import { constants } from 'node:fs';
 import {
+  appendFile,
+  chmod,
   copyFile,
   lstat,
   mkdir,
@@ -26,7 +28,10 @@ import path from 'node:path';
 import { errorMessage, splitLines } from '@rogo/api-schemas/primitives';
 import type { SimpleGit } from 'simple-git';
 import { PROVISIONED_TOOLING_PATHS } from '../../../agent-execution/core/domain/slash-commands.js';
-import { CHANGE_REQUESTS_DIR } from '../../../change-requests/core/deliverables/layout.js';
+import {
+  CHANGE_REQUESTS_DIR,
+  REQUEST_FILES_DIR,
+} from '../../../change-requests/core/deliverables/layout.js';
 import {
   assertDevUser,
   barePath,
@@ -2101,6 +2106,7 @@ export class SimpleGitService implements IGitService {
       // The working tree from the snapshot's tree, then the index from its own.
       await git.raw(['read-tree', '--reset', '-u', start.tree]);
       await git.raw(['read-tree', start.index]);
+      await copyRequestFiles(await this.resolveWorktreePath(repoId, crId), copyPath);
       // Stat data for the index, so `git status` there need not hash every
       // file. A file that differs from the index is left to status to find.
       await git
@@ -2989,4 +2995,31 @@ async function keepBareFlagOutOfWorktrees(bareGit: SimpleGit): Promise<void> {
   // or the `--worktree` write itself has no main worktree to land in.
   await bareGit.raw(['config', '--worktree', 'core.bare', shared]);
   await bareGit.raw(['config', '--local', '--unset', 'core.bare']);
+}
+
+async function copyRequestFiles(worktree: string, copy: string): Promise<void> {
+  const parent = path.join(worktree, CHANGE_REQUESTS_DIR);
+  if (!(await exists(parent))) return;
+  await mkdir(path.join(copy, '.git', 'info'), { recursive: true });
+  await appendFile(
+    path.join(copy, '.git', 'info', 'exclude'),
+    `\n/${CHANGE_REQUESTS_DIR}/*/${REQUEST_FILES_DIR}/\n`,
+  );
+  for (const folder of await readdir(parent)) {
+    const from = path.join(parent, folder, REQUEST_FILES_DIR);
+    if (await exists(from))
+      await copyReadOnly(from, path.join(copy, CHANGE_REQUESTS_DIR, folder, REQUEST_FILES_DIR));
+  }
+}
+
+async function copyReadOnly(from: string, to: string): Promise<void> {
+  await mkdir(to, { recursive: true });
+  for (const entry of await readdir(from, { withFileTypes: true })) {
+    const source = path.join(from, entry.name);
+    const target = path.join(to, entry.name);
+    if (entry.isDirectory()) await copyReadOnly(source, target);
+    if (!entry.isFile()) continue;
+    await copyFile(source, target);
+    await chmod(target, 0o444);
+  }
 }

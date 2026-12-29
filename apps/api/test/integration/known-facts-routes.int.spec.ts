@@ -17,6 +17,7 @@ import {
 } from '../../src/governance/core/ports/KnownFacts.port.js';
 import { createCrWithBranch } from '../_helpers/change-requests.js';
 
+import { closeEditors, editorOf } from '../_helpers/editor-session.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const PERSON = { 'x-test-user': 'ada@example.com' };
@@ -67,7 +68,8 @@ describe('/api/known-facts', () => {
     ).id;
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await closeEditors();
     resetKnownFactStore();
     resetAllPorts();
   });
@@ -123,6 +125,22 @@ describe('/api/known-facts', () => {
       status: 'accepted',
       retirement: null,
     });
+  });
+
+  it('a session lists, accepts and retires them for the person', async () => {
+    const editor = await editorOf(h, 'ada@example.com');
+    const proposed = await seed('proposed', 'deploy-md-1a2b3c4d');
+    const flagged = await seed('retirement_flagged', 'deploy-md-aaaa0001');
+    await editor.ok('known_fact_decide', { knownFactId: proposed, decision: 'accept' });
+    await editor.ok('known_fact_retire', { knownFactId: flagged, decision: 'retire' });
+    const { facts } = await editor.ok('known_facts_list', { changeRequestId: crId });
+    expect(facts).toMatchObject(
+      expect.arrayContaining([
+        expect.objectContaining({ id: proposed, status: 'accepted' }),
+        expect.objectContaining({ id: flagged, status: 'retired' }),
+      ]) as unknown[],
+    );
+    await editor.refused('known_fact_decide', { knownFactId: proposed, decision: 'decline' });
   });
 
   it('a System may not decide; an unknown fact is a 404; a bad body a 400', async () => {

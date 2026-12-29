@@ -118,7 +118,7 @@ activityAssignmentsRouter.get(
 // exactly as it is, whoever wrote it. Same policy the seed applies in dev and
 // test (`core/assignments/global-default-policy.ts`), so a hand-fixed prod and
 // a freshly seeded dev end up with the same defaults.
-activityAssignmentsRouter.post('/apply-global-defaults', async (_req, res) => {
+export async function applyGlobalDefaults() {
   const service = getActivityAssignmentService();
   const existing = await service.listByScopeRefs([{ scopeLevel: 'global', scopeId: null }]);
   const policy = globalDefaultPolicy(
@@ -157,7 +157,11 @@ activityAssignmentsRouter.post('/apply-global-defaults', async (_req, res) => {
     created.push(`${row.activityType}@L${String(row.assuranceLevel)}`);
   }
 
-  res.json({ data: { created, keptExisting: existing.length } });
+  return { created, keptExisting: existing.length };
+}
+
+activityAssignmentsRouter.post('/apply-global-defaults', async (_req, res) => {
+  res.json({ data: await applyGlobalDefaults() });
 });
 
 export async function setActivityAssignment(body: UpsertActivityAssignmentBody) {

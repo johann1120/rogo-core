@@ -1,4 +1,5 @@
 import type { RequestHandler, Router } from 'express';
+import { carrySchemas } from './validate.js';
 
 export interface RouteLayer {
   handle: RequestHandler;
@@ -60,6 +61,7 @@ export function guardPeopleRoute(
   const handle = first.handle;
   const path = declaration && declaration.prefix + route.path;
   const wrapped = people(path, declaration?.frozen ?? false, handle);
+  carrySchemas(handle, wrapped);
   rewrapped?.(handle, wrapped);
   first.handle = wrapped;
   secured.add(route);

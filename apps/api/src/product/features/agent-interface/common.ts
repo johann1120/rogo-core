@@ -76,14 +76,19 @@ function undoIntent(caller: ToolCaller, name: string, args: unknown) {
     context: { tool: name, args },
   };
 }
+interface ActOptions<A> {
+  alone?: boolean;
+  replayReceipt?: string;
+  inverse?: (caller: ToolCaller, args: unknown, viewer: Viewer) => Promise<unknown>;
+  describe?: (args: A) => string;
+}
 export function act<S extends ZodObject>(
   name: string,
+  description: string,
   input: S,
   run: (caller: ToolCaller, args: z.infer<S>, viewer: Viewer) => Promise<unknown>,
   subjectOf: (args: z.infer<S>) => ApprovalSubject,
-  alone = false,
-  replayReceipt?: string,
-  inverse?: (caller: ToolCaller, args: unknown, viewer: Viewer) => Promise<unknown>,
+  { alone = false, replayReceipt, inverse, describe }: ActOptions<z.infer<S>> = {},
 ): { tool: CatalogTool; register: () => void } {
   const handle = personAct<S>({
     name,
@@ -123,14 +128,14 @@ export function act<S extends ZodObject>(
       : {}),
     run: (caller, args, viewer) => productReply(() => run(caller, args, viewer)),
     subjectOf: (_caller, args) => Promise.resolve(subjectOf(args)),
-    describe: () => name.replaceAll('_', ' '),
+    describe: describe ?? (() => name.replaceAll('_', ' ')),
   });
   return {
     tool: catalogTool(
       name,
       { effect: 'act', card: true, callers: 'any' },
       {
-        description: name.replaceAll('_', ' '),
+        description,
         run,
         catalog: inverse ? { ...handle.catalog, undo: inverse } : handle.catalog,
       },

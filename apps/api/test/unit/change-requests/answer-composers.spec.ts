@@ -107,7 +107,15 @@ describe('the answer composers (10.1)', () => {
       now: () => new Date(READ_AT),
       apiSha: () => Promise.resolve(API_SHA),
     }).find((tool) => tool.name === 'answer_cr_now');
-    expect(await bridge?.run({ number: 5 }, fakeReads(answers))).toBe(core);
+    expect(
+      await bridge?.run(
+        { number: 5 },
+        {
+          ...fakeReads(answers),
+          request: () => Promise.reject(new Error('no answer makes a plain request')),
+        },
+      ),
+    ).toBe(core);
     expect(core).toContain('── rogo cr-now · prod · CR-5 ──');
   });
 

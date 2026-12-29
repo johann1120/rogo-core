@@ -32,6 +32,7 @@ import { getWorkItemChangeRequests } from '../../src/work-tracking/core/ports/Wo
 import { getWorkItemReader } from '../../src/work-tracking/core/ports/WorkItemReader.port.js';
 import { HEADLESS_BASE_PROMPT, HOSTED_BASE_PROMPT } from '../_helpers/cr-intake-harness.js';
 import { CODE_MAP } from '../_helpers/dispatch.js';
+import { closeEditors, editorOf } from '../_helpers/editor-session.js';
 import { EVERYONE } from '../_helpers/tool-call.js';
 import {
   buildTestApp,
@@ -868,6 +869,14 @@ describe('/api/cr-intake', () => {
       await vi.waitFor(async () => {
         expect((await detail(id)).intake.status).toBe('asking');
       });
+      const editor = await editorOf(h, 'operator', { customerId });
+      await editor.ok('intake_question_level', {
+        intakeId: id,
+        questionId: 'Q1',
+        level: 'technical',
+      });
+      expect((await detail(id)).questions).toMatchObject([{ id: 'Q1', level: 'technical' }]);
+      await closeEditors();
       const answered = await post(id, 'answers', {
         answers: [{ questionId: 'Q1', useRecommendation: true }],
       });

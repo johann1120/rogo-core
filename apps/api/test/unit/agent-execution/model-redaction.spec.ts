@@ -29,6 +29,15 @@ function text(value: unknown): string {
   return JSON.stringify(value);
 }
 
+it('answers a date as its time, not as an empty object', () => {
+  const createdAt = new Date('2026-12-29T10:00:00.000Z');
+  expect(redactForModel(cr('cr_facts'), { rows: [{ createdAt }] }, new PeopleBook(CALLER))).toEqual(
+    {
+      rows: [{ createdAt: '2026-12-29T10:00:00.000Z' }],
+    },
+  );
+});
+
 describe('people', () => {
   it('redacts the selecting person in saved stop provenance', () => {
     expect(

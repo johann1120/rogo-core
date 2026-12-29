@@ -6,6 +6,7 @@
 // (_plans/cr-retro/bots-work-items-messaging-routines.md, 1.4).
 
 import { z } from 'zod';
+import { attachmentIdsSchema } from '../../work-tracking/attachments.js';
 import {
   workItemProposalsInputSchema,
   workItemProposeInputSchema,
@@ -14,6 +15,7 @@ import {
   requestTypeSchema,
   severitySchema,
   techDebtCategorySchema,
+  workItemFunctionalAreaSchema,
   workItemKindSchema,
   workItemStatusSchema,
 } from '../../work-tracking/work-items/work-item.js';
@@ -64,6 +66,12 @@ export const retroReadInputSchema = z.object({ retrospectiveId: id });
 export const retroRunInputSchema = z.object({
   changeRequestId: id,
   typeId: z.string().min(1).max(80),
+  note: z
+    .string()
+    .trim()
+    .max(2000)
+    .optional()
+    .describe('Added to the retrospective’s question; a new one is then always started.'),
 });
 
 export const retroFollowUpInputSchema = z.object({ retrospectiveId: id, question });
@@ -89,7 +97,7 @@ export const findingProposeInputSchema = z.object({
 // of the repository the change request named was in. Loose: a field its kind does not take reaches
 // the runner, which keeps it in the description under "Other fields" (_plans/work-item-kind-fields.md).
 export const workItemCreateInputSchema = z.looseObject({
-  kind: z.enum(['request', 'bug', 'tech_debt']),
+  kind: workItemKindSchema,
   title: z.string().trim().min(1).max(255),
   description: z.string().trim().min(1).max(20_000),
   changeRequestId: id.optional(),
@@ -111,6 +119,15 @@ export const workItemCreateInputSchema = z.looseObject({
   // A Request: `requestType`, `why`.
   requestType: requestTypeSchema.optional(),
   why: z.string().max(20_000).optional(),
+  guidance: z.string().max(20_000).optional(),
+  successMeasure: z.string().max(20_000).optional(),
+  outOfScope: z.string().max(20_000).optional(),
+  initiativeId: id.optional(),
+  reporter: z.string().max(255).optional(),
+  functionalAreas: z.array(workItemFunctionalAreaSchema).max(50).optional(),
+  attachmentIds: attachmentIdsSchema
+    .optional()
+    .describe('Files already uploaded with file_upload to attach to it.'),
 });
 
 // A person's decision the bot was told (rule.bot-files-only-on-approval).

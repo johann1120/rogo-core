@@ -6,7 +6,7 @@
 
 import { z } from 'zod';
 import { proposalProposerSchema } from '../../shared/proposal-proposer.js';
-
+import { attachmentIdsSchema } from '../attachments.js';
 import { requestTypeSchema, severitySchema, techDebtCategorySchema } from './work-item.js';
 
 // The proposed work item's kinds: a Request, a Bug or Tech debt (`work-item-creator.ts`).
@@ -37,6 +37,9 @@ export const workItemProposalDraftShape = {
   // A Request.
   requestType: requestTypeSchema.optional(),
   why: z.string().trim().max(20_000).optional(),
+  attachmentIds: attachmentIdsSchema
+    .optional()
+    .describe('Files already uploaded with file_upload to attach to it.'),
 };
 
 export const workItemProposalDraftSchema = z.object(workItemProposalDraftShape);

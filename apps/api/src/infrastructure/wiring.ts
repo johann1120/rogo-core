@@ -476,6 +476,7 @@ import {
   getRedoRequests,
   registerRedoRequests,
 } from '../change-requests/core/ports/RedoRequests.port.js';
+import { registerRequestFiles } from '../change-requests/core/ports/RequestFiles.port.js';
 import { registerRestartCloser } from '../change-requests/core/ports/RestartCloser.port.js';
 import { registerReviewFollowUps } from '../change-requests/core/ports/ReviewFollowUps.port.js';
 import { registerRunBaselineSource } from '../change-requests/core/ports/RunBaselineSource.port.js';
@@ -510,6 +511,7 @@ import {
 import { registerWorkflowDefinitionService } from '../change-requests/core/ports/WorkflowDefinitionService.port.js';
 import { registerWorkspace } from '../change-requests/core/ports/Workspace.port.js';
 import { CrStorePreviewLeases } from '../change-requests/core/preview-leases/cr-store-preview-leases.js';
+import { RequestFilesService } from '../change-requests/core/request-files/RequestFilesService.js';
 import {
   checkFollowUpSummary,
   FOLLOW_UP_SUMMARY_DESCRIPTION,
@@ -866,7 +868,6 @@ import { getActors, registerActors } from '../organization/core/ports/Actors.por
 import { registerClientService } from '../organization/core/ports/ClientService.port.js';
 import { registerCustomerService } from '../organization/core/ports/CustomerService.port.js';
 import { type Grants, registerGrants } from '../organization/core/ports/Grants.port.js';
-import { registerOperatorTools } from '../organization/core/ports/OperatorTools.port.js';
 import {
   getOrgDirectory,
   registerOrgDirectory,
@@ -889,7 +890,6 @@ import {
 } from '../organization/core/ports/SiteCallers.port.js';
 import { registerSiteStore, type SiteStore } from '../organization/core/ports/SiteStore.port.js';
 import { organizationSubjectResolvers } from '../organization/core/subject-customers.js';
-import { OPERATOR_TOOLS } from '../organization/features/identity/operator-tools.js';
 import {
   CloudflareAccessAllowList,
   UnconfiguredAccessAllowList,
@@ -918,6 +918,7 @@ import {
   getSignalOutbox,
   registerSignalOutbox,
 } from '../platform/core/agent-signals/SignalOutbox.port.js';
+import { registerEditorTools } from '../platform/core/agent-toolsets/EditorTools.port.js';
 import { AuditingCrStateProjection } from '../platform/core/audit/AuditingCrStateProjection.js';
 import {
   DeploymentInfoService,
@@ -1170,7 +1171,10 @@ import { registerFeatureLinkStore } from '../product/core/ports/FeatureLinkStore
 import { registerFeatureStore } from '../product/core/ports/FeatureStore.port.js';
 import { registerIdeaStore } from '../product/core/ports/IdeaStore.port.js';
 import { registerNoteStore } from '../product/core/ports/NoteStore.port.js';
-import { registerPlanCheckStore } from '../product/core/ports/PlanCheckStore.port.js';
+import {
+  getPlanCheckStore,
+  registerPlanCheckStore,
+} from '../product/core/ports/PlanCheckStore.port.js';
 import { registerPlanFilingStore } from '../product/core/ports/PlanFilingStore.port.js';
 import { getPlanFitJudge, registerPlanFitJudge } from '../product/core/ports/PlanFitJudge.port.js';
 import {
@@ -1228,6 +1232,7 @@ import {
 } from '../product/core/site/site-work-proposals.js';
 import { registerSiteWrites, SiteWrites } from '../product/core/site/site-writes.js';
 import { productSubjectResolvers } from '../product/core/subject-customers.js';
+import { ownerFiles } from '../product/core/subject-files/file-subjects.js';
 import {
   getSubjectAttachmentService as getSubjectFilesForSite,
   registerSubjectAttachmentService,
@@ -1263,6 +1268,7 @@ import {
 } from '../product/core/work/ProductWorkService.js';
 import { PlanContextReader } from '../product/core/work/plan-context.js';
 import { PlanFiler } from '../product/core/work/plan-file.js';
+import { PlanFiles } from '../product/core/work/plan-files.js';
 import { siteAskReads } from '../product/features/agent-interface/site-reads.js';
 import {
   registerProductActExecutors,
@@ -1489,11 +1495,20 @@ import { WorkSignals } from '../work-tracking/core/agent-interface/signals.js';
 import { GuardedWorkItemCompletion } from '../work-tracking/core/agent-interface/work-item-completion.js';
 import { FactsWorkStatus } from '../work-tracking/core/agent-interface/work-status.js';
 import { workItemAskStart } from '../work-tracking/core/assist-starts/work-item.js';
+import { AttachmentAccessService } from '../work-tracking/core/attachments/attachment-access.js';
+import { AttachmentContent } from '../work-tracking/core/attachments/attachment-content.js';
 import { AttachmentsService } from '../work-tracking/core/attachments/attachments.js';
 import { attachmentSubjectResolvers } from '../work-tracking/core/attachments/subject-customers.js';
 import { MOCKUP_GUIDE } from '../work-tracking/core/domain/mockup.js';
+import { registerArchiveReader } from '../work-tracking/core/ports/ArchiveReader.port.js';
+import {
+  getAttachmentAccess,
+  registerAttachmentAccess,
+} from '../work-tracking/core/ports/AttachmentAccess.port.js';
+import { registerAttachmentContent } from '../work-tracking/core/ports/AttachmentContent.port.js';
 import {
   AttachmentOwnerRegistry,
+  getAttachmentOwners,
   registerAttachmentOwners,
 } from '../work-tracking/core/ports/AttachmentOwners.port.js';
 import {
@@ -1544,6 +1559,10 @@ import {
   getWorkItemEdits,
   registerWorkItemEdits,
 } from '../work-tracking/core/ports/WorkItemEdits.port.js';
+import {
+  getWorkItemFiles,
+  registerWorkItemFiles,
+} from '../work-tracking/core/ports/WorkItemFiles.port.js';
 import {
   getWorkItemOrders,
   registerWorkItemOrders,
@@ -1609,11 +1628,13 @@ import { workItemSubjectResolvers } from '../work-tracking/core/work-items/subje
 import { WorkItemChangeRequestsService } from '../work-tracking/core/work-items/work-item-change-requests.js';
 import { WorkItemCreatorService } from '../work-tracking/core/work-items/work-item-creator.js';
 import { WorkItemEditsService } from '../work-tracking/core/work-items/work-item-edits.js';
+import { WorkItemFilesService } from '../work-tracking/core/work-items/work-item-files.js';
 import { WorkItemReaderService } from '../work-tracking/core/work-items/work-item-reader.js';
 import { WorkItemWaitsService } from '../work-tracking/core/work-items/work-item-waits.js';
 import { WorkItemsInFlightService } from '../work-tracking/core/work-items/work-items-in-flight.js';
 import { registerWorkActExecutors } from '../work-tracking/features/agent-interface/act-tools.js';
 import { registerWorkToolset } from '../work-tracking/features/agent-interface/mcp.routes.js';
+import { ZipArchiveReader } from '../work-tracking/infrastructure/data/archive/attachments/ZipArchiveReader.js';
 import { FsChatFolders } from '../work-tracking/infrastructure/data/disk/target-chat/FsChatFolders.js';
 import { PrismaWorkSignalSweepLease } from '../work-tracking/infrastructure/data/prisma/agent-interface/PrismaWorkSignalSweepLease.js';
 import { PrismaAttachmentStore } from '../work-tracking/infrastructure/data/prisma/attachments/PrismaAttachmentStore.js';
@@ -1633,6 +1654,7 @@ import {
   startWorkSignalSweep,
   WorkSignalWatchConsumer,
 } from '../work-tracking/infrastructure/events/WorkSignalWatchConsumer.js';
+import { EDITOR_TOOLS } from './editor-tools.js';
 import { nextActionsService } from './next-action-subjects.js';
 import { ComposedRequestWork } from './request-work.js';
 import { runToolTable } from './run-tools.js';
@@ -2504,9 +2526,20 @@ export async function wireSharedPorts(
   );
   // Work tracking may not import the logger (depcruise): its lines go through this (run-logging 13.1).
   registerWorkItemLog(getLogger());
+  const archives = new ZipArchiveReader();
+  registerArchiveReader(archives);
+  registerAttachmentContent(new AttachmentContent(archives));
+  registerAttachmentAccess(
+    new AttachmentAccessService({
+      attachments: getAttachments,
+      owners: getAttachmentOwners,
+      subjects: getSubjectCustomers,
+    }),
+  );
   registerAttachments(
     new AttachmentsService({
       store: attachmentStore,
+      archives,
       retentionHours: boot.get(ATTACHMENT_UNREFERENCED_RETENTION_HOURS),
       logger: getLogger(),
       holder: env.HOSTNAME,
@@ -2563,11 +2596,19 @@ export async function wireSharedPorts(
       authors: getRecordedAuthors,
     }),
   );
+  registerWorkItemFiles(
+    new WorkItemFilesService({
+      store: getWorkItemStore,
+      attachments: getAttachments,
+      changed: (customerId, id) => signalRequest(customerId, id),
+    }),
+  );
   registerRequestWrites(
     new WorkItemRequestWrites({
       store: getWorkItemStore,
       notes: getWorkItemNoteStore,
       attachments: getAttachments,
+      files: getWorkItemFiles,
       authors: getRecordedAuthors,
       putAfter: (customerId, id, afterId, by, viewer: Viewer) =>
         putRequestAfter(customerId, id, afterId, null, by, viewer),
@@ -2583,7 +2624,7 @@ export async function wireSharedPorts(
   registerWorkItemProposals(
     new WorkItemProposalsService({
       store: new PrismaWorkItemProposalStore(prisma),
-      captureIdea: (input, viewer: Viewer) => captureProductIdea({ ...input, fileIds: [] }, viewer),
+      captureIdea: (input, viewer: Viewer) => captureProductIdea(input, viewer),
       fileWork: fileProposedWork,
       capturedIdea: async (customerId, opId) => {
         const [created, described] = await Promise.all([
@@ -2965,6 +3006,7 @@ export async function wireSharedPorts(
   );
   // The CR folder is the store's export (one-cr-store 9.1).
   registerCrFolderExport(new CrFolderExport());
+  registerRequestFiles(new RequestFilesService());
   // Through the CR store (one-cr-store 6.5): `doc.inputs`, the sweep on its index column.
   registerCrControlInputs(new CrStoreControlInputs(getCrStore));
   registerArtifactPersister(new PrismaArtifactPersister(prisma));
@@ -4498,7 +4540,7 @@ export function wireApiPorts({
         startAttachmentOps(
           new AttachmentOpsWorker({
             ops: getAttachmentOps(),
-            attachments: getAttachments(),
+            files: ownerFiles(getAttachments(), getWorkItemFiles),
             leases: new PrismaSweepLeases(prisma),
             logger: log,
           }),
@@ -4945,7 +4987,7 @@ function wireAgentApprovals(prisma: PrismaClient, boot: BootValues): AgentApprov
   registerRogoTools(new CatalogRogoTools());
   registerCrToolset();
   registerWorkToolset();
-  registerOperatorTools(OPERATOR_TOOLS);
+  registerEditorTools(EDITOR_TOOLS);
   registerBotToolsets();
   registerProductActExecutors();
   registerProductToolset(repositoryQuestionTools());
@@ -5993,6 +6035,15 @@ function wireProduct(
         select: { customerId: true },
       });
       return revision?.customerId ?? null;
+    })
+    .register('work_item_proposal', (id) => getWorkItemProposals().customerOf(id))
+    .register('change_request', async (id) => {
+      const place = await getSubjectCustomers().placeOf('changeRequestId', id);
+      return place?.customerId ?? null;
+    })
+    .register('plan_check', async (id) => {
+      const check = await getPlanCheckStore().ownerOf(id);
+      return check?.customerId ?? null;
     });
   registerAttachmentOwners(owners);
   const subjects = new SubjectService(subjectKinds({ org: getOrgDirectory(), ideas, areas }));
@@ -6210,6 +6261,7 @@ function wireProduct(
     creator: getWorkItemCreator,
     reader: getWorkItemReader(),
     attachments: getAttachments(),
+    access: getAttachmentAccess,
     intake: getIntakeActions,
     logger: getLogger(),
   });
@@ -6238,8 +6290,10 @@ function wireProduct(
     synchronization,
     reads: getProductReadService(),
   });
+  const planFiles = new PlanFiles({ attachments: getAttachments, access: getAttachmentAccess });
   registerPlanFilingService(
     new PlanFilingService({
+      files: planFiles,
       edits: getWorkItemEdits,
       context: planContext,
       checks: planChecks,
@@ -6247,6 +6301,7 @@ function wireProduct(
       judge: getPlanFitJudge,
       workItems: getWorkItemReader(),
       filer: new PlanFiler({
+        files: planFiles,
         context: planContext,
         checks: planChecks,
         filings: planFilings,
@@ -6266,6 +6321,7 @@ function wireProduct(
       ops: getAttachmentOps(),
       receipts,
       attachments: getAttachments(),
+      workItems: getWorkItemFiles,
       logger: getLogger(),
     }),
   );

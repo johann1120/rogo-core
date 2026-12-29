@@ -68,6 +68,7 @@ import { getChangeRequestService } from '../ports/ChangeRequestService.port.js';
 import { getCrChangeNotifier } from '../ports/CrChangeNotifier.port.js';
 import { getCrStateReader } from '../ports/CrStateReader.port.js';
 import { getRecordPlacement } from '../ports/RecordPlacement.port.js';
+import { getRequestFiles } from '../ports/RequestFiles.port.js';
 import { getScopeContextResolver } from '../ports/ScopeContextResolver.port.js';
 import { getWorkflowDefinitionService } from '../ports/WorkflowDefinitionService.port.js';
 import { statusOf } from '../state/status.js';
@@ -140,7 +141,7 @@ async function start(
   }
   let workflowAsked = false;
   try {
-    const prepared = await prepareBranch(cr, options.carried ?? []);
+    const prepared = await prepareBranch(cr, options.carried ?? [], options.by);
     const scopeContext = await getScopeContextResolver().resolve(prepared.id);
     // Phase 6 — the definition is code; freeze THIS CR's copy on its row before
     // the workflow starts. The hash travels in the input; redo compares.
@@ -226,7 +227,11 @@ async function start(
 // carries and the intake documents into Rogo's store and the worktree, on every attempt — never a
 // commit (_plans/cr-lands-as-one-commit.md 1.1): a start retried after its branch was cut writes
 // the same files again.
-async function prepareBranch(draft: ChangeRequest, carried: Carried): Promise<ChangeRequest> {
+async function prepareBranch(
+  draft: ChangeRequest,
+  carried: Carried,
+  by: RecordedActor,
+): Promise<ChangeRequest> {
   const crs = getChangeRequestService();
   const git = getGitService();
   let cr = draft;
@@ -249,6 +254,7 @@ async function prepareBranch(draft: ChangeRequest, carried: Carried): Promise<Ch
     throw new Error(`CR ${cr.id} has no worktree after its branch was cut`);
   }
   await crs.recordCarried(cr.id, carried);
+  await getRequestFiles().recordAtStart(cr.id, by);
   // A draft made before its brief lived on the row (stage 2, 4c) had its branch from the start
   // and its `requirements.md` written then: nothing to write.
   if (!cutNow && cr.requirements == null) return cr;
@@ -264,6 +270,7 @@ async function prepareBranch(draft: ChangeRequest, carried: Carried): Promise<Ch
     },
     cr.id,
   );
+  await getRequestFiles().place(cr);
   return cr;
 }
 

@@ -4,11 +4,16 @@ export interface WorkspaceDescriptor {
   // Absolute, or repository relative; always exactly one CR folder.
   crDocsDir: string;
 }
+export interface WorkspaceFile {
+  readonly path: string;
+  readonly content: Buffer;
+}
 export interface ICrWorkspace {
   read(path: string): Promise<string | null>;
   write(path: string, content: string): Promise<void>;
   // One file removed from the worktree's CR folder; absent is fine.
   remove(path: string): Promise<void>;
+  replaceFolder(path: string, files: readonly WorkspaceFile[]): Promise<void>;
   // The whole CR folder removed from the worktree, before it is written again from the store
   // (`ICrFolderExport.materialize`).
   clear(): Promise<void>;

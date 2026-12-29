@@ -1,4 +1,4 @@
-import { attachmentRefsIn, type WorkItemInput, workItemInputSchema } from '@rogo/api-schemas';
+import { type WorkItemInput, workItemInputSchema } from '@rogo/api-schemas';
 import type { Logger } from 'pino';
 import {
   IntakeActionError,
@@ -7,10 +7,13 @@ import {
 import type { IOrgDirectory } from '../../../organization/core/ports/OrgDirectory.port.js';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import type { PersonActor } from '../../../shared/core/domain/actor.js';
-import type {
-  AttachmentOwner,
-  Attachments,
-  LinkedAttachmentFile,
+import type { AttachmentAccess } from '../../../work-tracking/core/ports/AttachmentAccess.port.js';
+import {
+  type AttachmentFile,
+  type AttachmentOwner,
+  type Attachments,
+  filesNamedBy,
+  type LinkedAttachmentFile,
 } from '../../../work-tracking/core/ports/Attachments.port.js';
 import type {
   CancelTarget,
@@ -56,6 +59,7 @@ export interface ProductWorkUpdate {
   opId: string;
   by: PersonActor;
   changes: WorkItemChanges;
+  fileIds: string[];
   request: { title: string; text: string };
 }
 export interface ProductWorkServiceDeps {
@@ -69,6 +73,7 @@ export interface ProductWorkServiceDeps {
   creator: () => WorkItemCreator;
   reader: WorkItemReader;
   attachments: Attachments;
+  access: () => AttachmentAccess;
   intake: () => IntakeActions;
   logger: Pick<Logger, 'warn'>;
 }
@@ -144,7 +149,7 @@ export class ProductWorkService {
     if (input.draft.customerId !== input.customerId)
       throw new ProductError('NOT_FOUND', 'Work item belongs to another customer');
   }
-  private checkFiles(input: WorkCreate, files: readonly LinkedAttachmentFile[]) {
+  private checkFiles(input: WorkCreate, files: readonly AttachmentFile[]) {
     const available = new Set(
       files.filter((file) => file.customerId === input.customerId).map((file) => file.id),
     );
@@ -164,31 +169,14 @@ export class ProductWorkService {
       input.areaIds,
       viewer,
     );
-    const uploaded = await this.draftUploads(input);
+    const draftFiles = filesNamedBy(input.draft);
+    const uploaded = await this.deps.access().readable(input.customerId, draftFiles, viewer);
     this.checkFiles(input, [...files, ...uploaded]);
     const selected = new Set(input.keepAttachmentIds);
-    const draftFiles = [
-      ...(input.draft.attachmentIds ?? []),
-      ...Object.values(input.draft).flatMap((value) =>
-        typeof value === 'string' ? attachmentRefsIn(value) : [],
-      ),
-    ];
     if (draftFiles.some((id) => !selected.has(id)))
       throw new WorkItemProblemsError([
         { field: 'attachmentIds', message: 'Confirm every attachment selected for this work.' },
       ]);
-  }
-  private async draftUploads(input: ProductWorkCreate): Promise<LinkedAttachmentFile[]> {
-    const files: LinkedAttachmentFile[] = [];
-    for (const id of input.draft.attachmentIds ?? []) {
-      const file = await this.deps.attachments.get(id);
-      if (file?.customerId !== input.customerId || file.createdBy !== input.by.sub) continue;
-      const owners = await this.deps.attachments.ownersOf(id);
-      // An explicit new upload may already be on this operation's work item after a lost reply.
-      // The reservation skips this validation on recovery; an unrelated owner's file is refused.
-      if (owners.length === 0) files.push({ ...file, linkedAt: file.createdAt });
-    }
-    return files;
   }
   private async reserve(input: ProductWorkCreate, viewer: Viewer) {
     const reservation = {
@@ -227,7 +215,14 @@ export class ProductWorkService {
       (link !== null && (link.productId !== productId || link.projectId !== projectId))
     )
       throw new ProductError('NOT_FOUND', 'Work item is outside this execution context');
-    await this.edited(input, item.updatedAt, viewer);
+    const attachmentIds = [...new Set([...(item.attachmentIds ?? []), ...input.fileIds])];
+    await this.edited(
+      input.fileIds.length === 0
+        ? input
+        : { ...input, changes: { ...input.changes, attachmentIds } },
+      item.updatedAt,
+      viewer,
+    );
     const request = await this.ownRequest(link, input, viewer);
     await productChange(
       customerId,

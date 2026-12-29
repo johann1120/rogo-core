@@ -19,6 +19,7 @@ import type { PlanFitJudge } from '../ports/PlanFitJudge.port.js';
 import { ProductError } from '../subjects/errors.js';
 import type { PlanContextReader } from './plan-context.js';
 import type { PlanFileResult, PlanFiler } from './plan-file.js';
+import type { PlanFiles } from './plan-files.js';
 import { judgePlanFit, type PlanFitContext } from './plan-fit.js';
 import { type ParsedPlan, parsePlanGrid } from './plan-grid.js';
 import { checkPlanGrid, type ExistingWork, type PlanRulesContext } from './plan-grid-rules.js';
@@ -40,6 +41,7 @@ export interface PlanFilingDeps {
   readonly edits: () => WorkItemEdits;
   // The filing's owner (Phase 5).
   readonly filer: PlanFiler;
+  readonly files: PlanFiles;
 }
 
 const OPEN = ['todo', 'in_progress'] as const;
@@ -225,7 +227,11 @@ export class PlanFilingService {
       existingWork: await this.existingWork(input.customerId, parsed, viewer),
     };
     const rules = checkPlanGrid(parsed, rulesContext);
-    const errors = [...headerProblems(parsed, context), ...rules.errors];
+    const errors = [
+      ...headerProblems(parsed, context),
+      ...rules.errors,
+      ...(await this.deps.files.problems(input.customerId, parsed.grid, viewer)),
+    ];
     if (errors.length > 0) {
       return {
         formatVersion: 2,
@@ -244,6 +250,7 @@ export class PlanFilingService {
           'PLAN_CHANGED',
           'A legacy check cannot be interpreted under v2 semantics',
         );
+      await this.deps.files.hold(input.customerId, kept.id, kept.grid);
       return resultOf(kept);
     }
     const id = keyString(key);
@@ -313,6 +320,7 @@ export class PlanFilingService {
       warnings,
       fit: outcome.fit,
     });
+    await this.deps.files.hold(key.customerId, record.id, record.grid);
     return resultOf(record);
   }
 }

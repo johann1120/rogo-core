@@ -147,10 +147,9 @@ settingsRouter.get('/', validate({ query: settingScopeQuerySchema }), async (req
   res.json({ data: views.map((view) => serialiseView(view)) });
 });
 
-// Before `/:key`, which would otherwise take it.
-settingsRouter.get('/unresolved', async (_req, res) => {
+export async function unresolvedSettings(): Promise<SettingUnresolvedWire[]> {
   const unresolved = await getSettings().unresolved();
-  const data = unresolved.map(
+  return unresolved.map(
     ({ override, reason }): SettingUnresolvedWire => ({
       key: override.key,
       scope: wireScope(override.scope),
@@ -160,21 +159,48 @@ settingsRouter.get('/unresolved', async (_req, res) => {
       reason,
     }),
   );
-  res.json({ data });
+}
+
+// Before `/:key`, which would otherwise take it.
+settingsRouter.get('/unresolved', async (_req, res) => {
+  res.json({ data: await unresolvedSettings() });
 });
+
+export function setSetting(
+  key: string,
+  { scope, value }: PutSettingBody,
+  by: string,
+): Promise<SettingViewWire> {
+  const at = scopeOf(scope);
+  return orHttp(async () => {
+    await getSettings().set(key, at, value, by);
+    return viewAt(key, at);
+  });
+}
+
+export function clearSetting(
+  key: string,
+  scope: SettingScopeWire,
+  by: string,
+): Promise<SettingViewWire> {
+  const at = scopeOf(scope);
+  return orHttp(async () => {
+    await getSettings().reset(key, at, by);
+    return viewAt(key, at);
+  });
+}
+
+export async function settingHistory(key: string, limit: number): Promise<SettingChangeWire[]> {
+  const changes = await getSettings().history(key, limit);
+  return changes.map((change) => serialiseChange(change));
+}
 
 settingsRouter.put(
   '/:key',
   validate({ params: settingParamsSchema, body: putSettingBodySchema }),
   async (req, res) => {
     const { key } = req.params as { key: string };
-    const body = req.body as PutSettingBody;
-    const at = scopeOf(body.scope);
-    const data = await orHttp(async () => {
-      await getSettings().set(key, at, body.value, actorId(actorOf(req)));
-      return viewAt(key, at);
-    });
-    res.json({ data });
+    res.json({ data: await setSetting(key, req.body as PutSettingBody, actorId(actorOf(req))) });
   },
 );
 
@@ -183,12 +209,8 @@ settingsRouter.delete(
   validate({ params: settingParamsSchema, query: settingScopeQuerySchema }),
   async (req, res) => {
     const { key } = req.params as { key: string };
-    const at = queryScope(req);
-    const data = await orHttp(async () => {
-      await getSettings().reset(key, at, actorId(actorOf(req)));
-      return viewAt(key, at);
-    });
-    res.json({ data });
+    const scope = req.query as unknown as SettingScopeWire;
+    res.json({ data: await clearSetting(key, scope, actorId(actorOf(req))) });
   },
 );
 
@@ -198,7 +220,6 @@ settingsRouter.get(
   async (req, res) => {
     const { key } = req.params as { key: string };
     const { limit } = req.query as unknown as SettingHistoryQuery;
-    const changes = await getSettings().history(key, limit);
-    res.json({ data: changes.map((change) => serialiseChange(change)) });
+    res.json({ data: await settingHistory(key, limit) });
   },
 );

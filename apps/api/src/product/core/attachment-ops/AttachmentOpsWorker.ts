@@ -2,23 +2,21 @@ import { randomUUID } from 'node:crypto';
 import type { Logger } from 'pino';
 import { startSweep } from '../../../run-context.js';
 import type { ISweepLeases } from '../../../shared/core/ports/SweepLeases.port.js';
-import type {
-  AttachmentOwner,
-  Attachments,
-} from '../../../work-tracking/core/ports/Attachments.port.js';
+import type { AttachmentOwner } from '../../../work-tracking/core/ports/Attachments.port.js';
 import type { AttachmentOperation } from '../domain/types.js';
 import type {
   AttachmentOpCursor,
   AttachmentOpResult,
   IAttachmentOps,
 } from '../ports/AttachmentOps.port.js';
+import type { OwnerFiles } from '../subject-files/file-subjects.js';
 
 export class AttachmentOpsWorker {
   private readonly holder = randomUUID();
   constructor(
     private readonly deps: {
       ops: IAttachmentOps;
-      attachments: Attachments;
+      files: OwnerFiles;
       leases: ISweepLeases;
       logger: Pick<Logger, 'warn'>;
       maxAttempts?: number;
@@ -26,7 +24,7 @@ export class AttachmentOpsWorker {
   ) {}
   private async process(row: AttachmentOperation): Promise<AttachmentOpResult | null> {
     const result = await this.deps.ops.process(row.id, this.deps.maxAttempts ?? 5, (operation) =>
-      applyAttachmentOperation(this.deps.attachments, operation),
+      applyAttachmentOperation(this.deps.files, operation),
     );
     if (result !== null && (result.status === 'failed' || result.status === 'gave_up'))
       this.deps.logger.warn(
@@ -92,21 +90,25 @@ export function startAttachmentOps(
 }
 
 export async function applyAttachmentOperation(
-  attachments: Attachments,
+  files: OwnerFiles,
   operation: AttachmentOperation,
 ): Promise<void> {
   const source = ownerOf(operation, 'from');
   const destination = ownerOf(operation, 'to');
   let ids = operation.fileIds;
   if (ids.length === 0 && source !== null) {
-    const files = await attachments.ofOwner(source);
-    ids = files.map((file) => file.id);
+    const held = await files.ofOwner(source);
+    ids = held.map((file) => file.id);
   }
-  if (destination !== null) await attachments.link(operation.customerId, destination, ids);
+  if (destination !== null) await files.link(operation.customerId, destination, ids);
   if (
     source !== null &&
     operation.op !== 'link' &&
     (destination?.kind !== source.kind || destination.id !== source.id)
   )
-    await attachments.unlink(source, operation.fileIds.length > 0 ? ids : undefined);
+    await files.unlink(
+      operation.customerId,
+      source,
+      operation.fileIds.length > 0 ? ids : undefined,
+    );
 }

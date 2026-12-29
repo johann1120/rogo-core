@@ -54,6 +54,7 @@ import type {
   RedoRequest,
   RedoStamp,
 } from '../../ports/RedoRequests.port.js';
+import { getRequestFiles } from '../../ports/RequestFiles.port.js';
 import type { IRunHistory } from '../../ports/RunHistory.port.js';
 import { StaleRedoPhaseEffectsError } from './phase-effects.js';
 import {
@@ -229,6 +230,10 @@ export async function prepareRedo(
   // 5. The phases, once.
   await supersedePhasesOnce(request, on, deps);
 
+  await getRequestFiles().place({
+    ...on.cr,
+    worktreePath: await deps.git.resolveWorktreePath(on.cr.repositoryId, on.cr.id),
+  });
   if (redoesADesign(on)) await refreshParallelWork(on.cr);
 
   // 6. Applied.

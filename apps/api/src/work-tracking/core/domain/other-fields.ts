@@ -9,7 +9,7 @@
 import type { WorkItemKind } from '@rogo/api-schemas';
 
 import { WorkItemProblemsError } from '../work-items/errors.js';
-import { kindFields } from '../work-items/kinds.js';
+import { kindFields, writableFields } from '../work-items/kinds.js';
 
 export const OTHER_FIELDS_HEADING = '## Other fields';
 
@@ -22,6 +22,7 @@ const NOT_FIELDS: ReadonlySet<string> = new Set([
   'changeRequestId',
   'projectIds',
   'customerId',
+  'attachmentIds',
 ]);
 
 // A description its other fields would take over its limit. Keeps `WorkItemProblemsError`'s name:
@@ -47,8 +48,8 @@ function valueText(value: unknown): string {
 export function withOtherFields<T extends Record<string, unknown>>(
   kind: WorkItemKind,
   named: T,
+  fields: ReadonlySet<string> = kindFields(kind),
 ): T {
-  const fields = kindFields(kind);
   const isOther = (key: string, value: unknown): boolean =>
     value !== undefined && value !== null && !fields.has(key) && !NOT_FIELDS.has(key);
   const entries = Object.entries(named);
@@ -64,4 +65,11 @@ export function withOtherFields<T extends Record<string, unknown>>(
   }
   const kept = entries.filter(([key, value]) => !isOther(key, value));
   return { ...Object.fromEntries(kept), description: folded } as unknown as T;
+}
+
+export function withPersonFields<T extends Record<string, unknown>>(
+  kind: WorkItemKind,
+  named: T,
+): T {
+  return withOtherFields(kind, named, writableFields(kind));
 }

@@ -6,7 +6,7 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { ATTACHMENT_MAX_BYTES, ATTACHMENT_MOCKUP_MAX_BYTES } from '@rogo/api-schemas';
+import { ATTACHMENT_MAX_BYTES } from '@rogo/api-schemas';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { authJwtMiddleware } from '../../src/platform/features/middleware/auth.js';
@@ -138,9 +138,14 @@ describe('/api/attachments', () => {
     expect(read.headers['content-security-policy']).toBe('sandbox');
     expect(read.headers['content-type']).toBe('text/html');
     expect(read.text).toBe(html);
+    const full = await upload(
+      { customerId, filename: 'page.html', contentType: 'text/html' },
+      Buffer.alloc(ATTACHMENT_MAX_BYTES, 'a'),
+    );
+    expect(full.status).toBe(201);
     const large = await upload(
       { customerId, filename: 'screen.html', contentType: 'application/octet-stream' },
-      Buffer.alloc(ATTACHMENT_MOCKUP_MAX_BYTES + 1, 'a'),
+      Buffer.alloc(ATTACHMENT_MAX_BYTES + 1, 'a'),
     );
     expect(large.status).toBe(413);
     expect(codeOf(large)).toBe('TOO_LARGE');

@@ -20,10 +20,16 @@
 
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
 import { getGitService, type IGitService } from '../../../shared/core/ports/GitService.port.js';
+import {
+  REQUEST_FILES_DIR,
+  REQUEST_FILES_INNER,
+  REQUEST_FILES_SET,
+} from '../../core/deliverables/layout.js';
 import type { CrExport } from '../../core/domain/cr-store/export.js';
 import type {
   CrDeliveryExport,
   CrDeliveryExportInput,
+  CrFilesInput,
   CrMaterializeInput,
   CrWrittenInput,
   ICrFolderExport,
@@ -35,11 +41,12 @@ import {
   type ProducedDocumentRevision,
 } from '../../core/ports/ProducedDocumentRepository.port.js';
 import { getWorkspace, type IWorkspace } from '../../core/ports/Workspace.port.js';
+import { flattened, unpacked } from '../../core/request-files/unpack.js';
 
 const CR_FOLDER_PATH = /^(_rogo\/change-requests\/CR-[^/]+)\/(.+)$/;
 
 export interface CrFolderExportDeps {
-  readonly store: () => Pick<ICrStore, 'outbox'>;
+  readonly store: () => Pick<ICrStore, 'outbox' | 'read'>;
   readonly documents: () => Pick<
     IProducedDocumentRepository,
     'revision' | 'latest' | 'revisionMetadata'
@@ -123,7 +130,28 @@ export class CrFolderExport implements ICrFolderExport {
         written.push(path);
       }
     }
+    await this.writeFiles(input);
     return written;
+  }
+
+  async writeFiles(input: CrFilesInput): Promise<void> {
+    const read = await this.deps.store().read(input.changeRequestId);
+    const files = read?.view.files?.files ?? [];
+    const workspace = this.deps
+      .workspace()
+      .open({ worktreePath: input.worktreePath, crDocsDir: input.crDocsDir });
+    const placed = await workspace.read(REQUEST_FILES_SET);
+    const set = files.map((file) => `${file.id} ${file.sha256}`).join('\n');
+    if ((placed ?? '') === set) return;
+    const content = flattened(await unpacked(files));
+    await workspace.replaceFolder(
+      REQUEST_FILES_DIR,
+      content.map((file) => ({
+        path: `${REQUEST_FILES_INNER}/${file.path}`,
+        content: file.content,
+      })),
+    );
+    if (files.length > 0) await workspace.write(REQUEST_FILES_SET, set);
   }
 
   async acknowledge(changeRequestId: string, entries: readonly string[]): Promise<void> {

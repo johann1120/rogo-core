@@ -143,6 +143,7 @@ import { getChangeRequestService } from '../../../core/ports/ChangeRequestServic
 import { getContextGatherer } from '../../../core/ports/ContextGatherer.port.js';
 import { getCrChangeNotifier } from '../../../core/ports/CrChangeNotifier.port.js';
 import { getRedoRequests } from '../../../core/ports/RedoRequests.port.js';
+import { getRequestFiles } from '../../../core/ports/RequestFiles.port.js';
 import {
   findRunInterventions,
   type RunInterventionWatch,
@@ -601,6 +602,7 @@ export class ActivityExecutor implements IActivityExecutor {
       // A head an earlier step committed and could not push goes to origin before this step
       // starts (push-failure-and-redo-recovery 3.2); still failing, it waits for the next push.
       await this.pushPendingBeforeStep(cr);
+      await getRequestFiles().place(cr);
 
       const revision = await verifyTurn(input, agent.id);
       const members = await this.consolidatorMembers(input);

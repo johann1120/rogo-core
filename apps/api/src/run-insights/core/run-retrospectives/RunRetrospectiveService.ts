@@ -390,6 +390,7 @@ export class RunRetrospectiveService {
     typeId: string,
     requester: Requester,
     customerId: string,
+    note?: string,
   ): Promise<{ retrospective: Retrospective; created: boolean }> {
     const type = this.typeOrThrow(typeId);
     const cr = await this.crOrThrow(changeRequestId);
@@ -399,7 +400,8 @@ export class RunRetrospectiveService {
         'the change request is another customer’s',
       );
     }
-    if (cr.status === 'completed' && type.runs.completed === 'auto') {
+    const automaticServes = cr.status === 'completed' && type.runs.completed === 'auto';
+    if (automaticServes && (note ?? '') === '') {
       const record = await this.recordOf(changeRequestId, 'latest', cr.customerId);
       if (record?.kind === 'final') {
         await this.queueAutomatic(record.recordId);
@@ -410,7 +412,7 @@ export class RunRetrospectiveService {
         if (automatic !== undefined) return { retrospective: automatic, created: false };
       }
     }
-    const retrospective = await this.request(changeRequestId, typeId, requester, 'manual');
+    const retrospective = await this.request(changeRequestId, typeId, requester, 'manual', note);
     return { retrospective, created: true };
   }
 

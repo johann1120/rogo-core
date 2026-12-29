@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { z } from 'zod';
 import { getToolset } from '../../../src/platform/core/agent-toolsets/Toolsets.port.js';
 import { PRODUCT_AREA_SYNC_DEPTH } from '../../../src/platform/core/domain/settings/product-subjects.js';
+import { closeEditors, editorOf } from '../../_helpers/editor-session.js';
 import { EVERYONE } from '../../_helpers/tool-call.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from '../_setup.js';
 
@@ -14,7 +15,10 @@ let h: TestHarness;
 beforeEach(() => {
   h = buildTestApp();
 });
-afterEach(resetAllPorts);
+afterEach(async () => {
+  await closeEditors();
+  resetAllPorts();
+});
 async function area(title: string) {
   return h.product.areas.create({ ...write(), productId, title, by: 'auth0|ada' });
 }
@@ -250,6 +254,22 @@ it('shows pending publication and recovers through the original operation withou
     .set(person)
     .send({ customerId, opId: input.opId });
   expect(retried.status, JSON.stringify(retried.body)).toBe(200);
+  expect(await h.product.areas.ofProduct(customerId, productId)).toHaveLength(1);
+});
+
+it('lets a session see an area sync that failed and run it again', async () => {
+  await selectRepository();
+  h.product.publication.pending = true;
+  const input = {
+    ...write(),
+    title: 'Payments',
+    newFunctionalArea: { repositoryId, purpose: 'Payment collection' },
+  };
+  await request(h.app).post(`/api/product/products/${productId}/areas`).set(person).send(input);
+  const editor = await editorOf(h, 'auth0|ada', { customerId, productId });
+  expect(await editor.ok('area_sync_status', {})).toMatchObject([{ status: 'pending' }]);
+  h.product.publication.pending = false;
+  await editor.ok('area_sync_retry', { opId: input.opId });
   expect(await h.product.areas.ofProduct(customerId, productId)).toHaveLength(1);
 });
 

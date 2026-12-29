@@ -6,6 +6,7 @@ import { getAreaStore } from '../../../src/product/core/ports/AreaStore.port.js'
 import { getFeatureLinkStore } from '../../../src/product/core/ports/FeatureLinkStore.port.js';
 import { getProductReceipts } from '../../../src/product/core/ports/ProductReceipts.port.js';
 import { ProductWorkService } from '../../../src/product/core/work/ProductWorkService.js';
+import { getAttachmentAccess } from '../../../src/work-tracking/core/ports/AttachmentAccess.port.js';
 import { getAttachments } from '../../../src/work-tracking/core/ports/Attachments.port.js';
 import { getWorkItemCreator } from '../../../src/work-tracking/core/ports/WorkItemCreator.port.js';
 import { getWorkItemEdits } from '../../../src/work-tracking/core/ports/WorkItemEdits.port.js';
@@ -42,6 +43,7 @@ function service() {
     creator: getWorkItemCreator,
     reader: getWorkItemReader(),
     attachments: getAttachments(),
+    access: getAttachmentAccess,
     intake: getIntakeActions,
     logger: { warn: vi.fn() },
   });
@@ -256,7 +258,7 @@ describe('ProductWorkService recovery and scope', () => {
       (await service().createAndLink({ ...args, keepAttachmentIds: [selected] }, EVERYONE)).id,
     ).toBe(item.id);
   });
-  it('accepts explicitly confirmed fresh uploads owned by this person and refuses another person’s upload', async () => {
+  it('accepts explicitly confirmed fresh uploads owned by this person and a colleague’s, and refuses another customer’s', async () => {
     const args = await input();
     const attachments = getAttachments();
     const own = await attachments.upload(args.by, {
@@ -274,12 +276,18 @@ describe('ProductWorkService recovery and scope', () => {
         content: Buffer.from('Other'),
       },
     );
+    const foreign = await attachments.upload(args.by, {
+      customerId: randomUUID(),
+      filename: 'foreign.txt',
+      contentType: 'text/plain',
+      content: Buffer.from('Foreign'),
+    });
     await expect(
       service().create(
         {
           ...args,
-          draft: { ...args.draft, attachmentIds: [other.id] },
-          keepAttachmentIds: [other.id],
+          draft: { ...args.draft, attachmentIds: [foreign.id] },
+          keepAttachmentIds: [foreign.id],
         },
         EVERYONE,
       ),
@@ -287,14 +295,14 @@ describe('ProductWorkService recovery and scope', () => {
     const item = await service().createAndLink(
       {
         ...args,
-        draft: { ...args.draft, attachmentIds: [own.id] },
-        keepAttachmentIds: [own.id],
+        draft: { ...args.draft, attachmentIds: [own.id, other.id] },
+        keepAttachmentIds: [own.id, other.id],
       },
       EVERYONE,
     );
     expect(
       (await attachments.ofOwner({ kind: 'work_item', id: item.id })).map((file) => file.id),
-    ).toEqual([own.id]);
+    ).toEqual([own.id, other.id]);
   });
   it('offers the converted idea source while its file relinking is pending', async () => {
     const args = await input(),

@@ -14,6 +14,7 @@
 //   429  global session concurrency cap reached (Phase 5b)
 //   502  workflow signal failed (verdict durable, workflow not signalled)
 
+import type { ResolveTicketBody } from '@rogo/api-schemas';
 import type { Request, Response } from 'express';
 import { getLogger } from '../../../logger.js';
 import { actorOf } from '../../../platform/features/middleware/actor.js';
@@ -122,7 +123,7 @@ function toHttpError(error: unknown): HttpError {
 // Only 'bypassPermissions' may be requested; anything else is a 400.
 export async function startSessionHandler(req: Request, res: Response): Promise<void> {
   const { id, ticketId } = req.params as { id: string; ticketId: string };
-  const ticket = await requireTicketOnCr(id, ticketId);
+  await requireTicketOnCr(id, ticketId);
 
   const body = (req.body ?? {}) as { permissionMode?: unknown; extraInstructions?: unknown };
   if (body.permissionMode !== undefined && body.permissionMode !== 'bypassPermissions') {
@@ -151,14 +152,26 @@ export async function startSessionHandler(req: Request, res: Response): Promise<
       extraInstructions: body.extraInstructions,
     }),
   };
+  const starter = actorOf(req);
+  const started = await startTicketSession(
+    id,
+    ticketId,
+    options,
+    starter.kind === 'person' ? starter.sub : undefined,
+  );
+  res.status(201).json({ data: started });
+}
+
+export async function startTicketSession(
+  id: string,
+  ticketId: string,
+  options: { permissionMode?: 'bypassPermissions'; extraInstructions?: string },
+  startedBy: string | undefined,
+) {
+  const ticket = await requireTicketOnCr(id, ticketId);
   let sessionId: string;
   try {
-    const starter = actorOf(req);
-    sessionId = await getAgentSessionService().startForTicket(
-      ticketId,
-      options,
-      starter.kind === 'person' ? starter.sub : undefined,
-    );
+    sessionId = await getAgentSessionService().startForTicket(ticketId, options, startedBy);
     // What it was started with, kept on the ticket: a re-open by a person's message starts it the
     // same way (_plans/mvp-rework/02-base-conversation.md, `cr_step`). Only an open that started
     // the session writes it — a reload that found it open changes nothing.
@@ -186,27 +199,29 @@ export async function startSessionHandler(req: Request, res: Response): Promise<
     getAgentSessionBridge()?.attach(ticketId, ticket.correlationId);
   });
 
-  res.status(201).json({
-    data: {
-      sessionId,
-      ticketId,
-      correlationId: ticket.correlationId,
-      room: roomForTicket(ticketId),
-    },
-  });
+  return {
+    sessionId,
+    ticketId,
+    correlationId: ticket.correlationId,
+    room: roomForTicket(ticketId),
+  };
 }
 
 // POST .../session/submit — resolve the ticket through the existing
 // submitHumanVerdict path, then close the session.
 export async function submitSessionHandler(req: Request, res: Response): Promise<void> {
   const { id, ticketId } = req.params as { id: string; ticketId: string };
-  const body = req.body as {
-    outcome: 'approved' | 'rejected' | 'completed' | 'abandoned';
-    comments?: string;
-  };
-  const ticket = await requireTicketOnCr(id, ticketId);
+  const body = req.body as ResolveTicketBody;
+  res.json({ data: await submitTicketSession(id, ticketId, body, actorId(actorOf(req))) });
+}
 
-  const resolvedByUserId = actorId(actorOf(req));
+export async function submitTicketSession(
+  id: string,
+  ticketId: string,
+  body: ResolveTicketBody,
+  resolvedByUserId: string,
+) {
+  const ticket = await requireTicketOnCr(id, ticketId);
 
   try {
     await getAgentSessionService().submit(ticketId, {
@@ -222,7 +237,7 @@ export async function submitSessionHandler(req: Request, res: Response): Promise
   withRunContext({ correlationId: ticket.correlationId, ticketId, changeRequestId: id }, () => {
     getLogger().info({ ticketId, outcome: body.outcome }, 'session.http.submit');
   });
-  res.json({ data: { ticketId, outcome: body.outcome } });
+  return { ticketId, outcome: body.outcome };
 }
 
 // POST .../session/cancel — close + unregister the session WITHOUT resolving the

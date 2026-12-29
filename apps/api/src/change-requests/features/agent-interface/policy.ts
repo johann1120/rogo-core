@@ -76,6 +76,7 @@ export const ACT_ALONE_TOOL_NAMES = [
   'act',
   // _plans/agent-cr-wait-note-and-step-handoff.md 4.2: one plan step dropped, recorded and audited.
   'skip_step',
+  'cr_files_refresh',
 ] as const;
 export type ActAloneToolName = (typeof ACT_ALONE_TOOL_NAMES)[number];
 
@@ -244,6 +245,11 @@ export function policyOf(tool: string, facts: PolicyFacts): PolicyVerdict {
     }
     case 'act': {
       return actPolicy(facts);
+    }
+    case 'cr_files_refresh': {
+      return alone(
+        'It records which of the request’s files the change request has; the step under way is not changed.',
+      );
     }
     case 'skip_step': {
       return alone(

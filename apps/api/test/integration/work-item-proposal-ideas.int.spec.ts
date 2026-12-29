@@ -143,8 +143,8 @@ it('keeps a proposal pending when its chosen project is another customer’s and
 it('resumes a partial capture through concurrent File it retries without losing the document', async () => {
   const id = await proposal();
   capture.mockImplementationOnce(async (input) => {
-    const { body, ...write } = input;
-    await getIdeaService().create({ ...write, context: { body, fileIds: [] } }, EVERYONE);
+    const { body, fileIds, ...write } = input;
+    await getIdeaService().create({ ...write, context: { body, fileIds } }, EVERYONE);
     throw new Error('Description step interrupted');
   });
   await request(h.app)

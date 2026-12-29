@@ -433,6 +433,7 @@ function fakeUpstream(
   return {
     calls,
     offered: new Set(offered),
+    request: () => Promise.reject(new Error('no answer makes a plain request')),
     call: (tool, args) => {
       calls.push({ tool, args });
       if (!offered.includes(tool)) {

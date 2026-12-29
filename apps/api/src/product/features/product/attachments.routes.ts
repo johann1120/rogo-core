@@ -3,6 +3,8 @@ import { type Router as ExpressRouter, Router } from 'express';
 import { z } from 'zod';
 import { validate } from '../../../platform/features/middleware/validate.js';
 import { viewerOf } from '../../../platform/features/middleware/viewer.js';
+import { getAttachmentAccess } from '../../../work-tracking/core/ports/AttachmentAccess.port.js';
+import { requireReadableFile } from '../../core/subject-files/file-subjects.js';
 import { getSubjectAttachmentService } from '../../core/subject-files/SubjectAttachmentService.js';
 import { productReply } from './http-errors.js';
 import { person, subjectRef, writeFields } from './request.js';
@@ -14,12 +16,14 @@ subjectAttachmentsRouter.post(
   async (req, res) => {
     const by = person(req);
     res.status(201).json({
-      data: await productReply(() =>
-        getSubjectAttachmentService().add(
+      data: await productReply(async () => {
+        const { customerId, fileId } = req.body;
+        await requireReadableFile(getAttachmentAccess(), customerId, fileId, viewerOf(res));
+        return getSubjectAttachmentService().add(
           { ...req.body, by, subject: subjectRef(req) },
           viewerOf(res),
-        ),
-      ),
+        );
+      }),
     });
   },
 );
@@ -50,19 +54,21 @@ subjectAttachmentsRouter.post(
     const by = person(req);
     const { customerId, opId, toKind, toId } = req.body;
     res.json({
-      data: await productReply(() =>
-        getSubjectAttachmentService().move(
+      data: await productReply(async () => {
+        const fileId = req.params['fileId'] as string;
+        await requireReadableFile(getAttachmentAccess(), customerId, fileId, viewerOf(res));
+        return getSubjectAttachmentService().move(
           {
             customerId,
             opId,
             by,
-            fileId: req.params['fileId'] as string,
+            fileId,
             subject: subjectRef(req),
             toSubject: { kind: toKind, id: toId },
           },
           viewerOf(res),
-        ),
-      ),
+        );
+      }),
     });
   },
 );

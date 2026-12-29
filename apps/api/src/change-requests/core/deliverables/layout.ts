@@ -98,7 +98,7 @@ export function crDocsDirRel(crNumber: number, crSlug: string): string {
 }
 
 export function requirementsPathRel(crNumber: number, crSlug: string): string {
-  return `${crDocsDirRel(crNumber, crSlug)}/requirements.md`;
+  return `${crDocsDirRel(crNumber, crSlug)}/${REQUIREMENTS_MD}`;
 }
 
 // The CR-wide document profile, resolved at design triage and read (never
@@ -253,3 +253,13 @@ export function parseStepPath(relPath: string): ParsedStepPath | null {
     file,
   };
 }
+
+export const REQUEST_FILES_DIR = 'files';
+export const REQUEST_FILES_INNER = 'node_modules';
+export const REQUEST_FILES_SET = 'files/.recorded';
+
+export function requestFilesDirRel(crDocsDir: string): string {
+  return `${crDocsDir}/${REQUEST_FILES_DIR}/${REQUEST_FILES_INNER}`;
+}
+
+export const REQUIREMENTS_MD = 'requirements.md';

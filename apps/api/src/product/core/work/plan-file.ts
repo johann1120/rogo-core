@@ -5,6 +5,7 @@ import type { AuditEventInput } from '@rogo/audit-events';
 import { z } from 'zod';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { canonicalJson, sha256 } from '../../../shared/core/domain/content-digest.js';
+import { filesNamedBy } from '../../../work-tracking/core/ports/Attachments.port.js';
 import type { WorkItemOrders } from '../../../work-tracking/core/ports/WorkItemOrders.port.js';
 import type { WorkItemReader } from '../../../work-tracking/core/ports/WorkItemReader.port.js';
 import type { AreaService } from '../areas/AreaService.js';
@@ -20,6 +21,7 @@ import type {
 import { ProductError } from '../subjects/errors.js';
 import type { ProductWorkService } from './ProductWorkService.js';
 import type { PlanContextReader } from './plan-context.js';
+import type { PlanFiles } from './plan-files.js';
 import { planItemChanges, planItemInput } from './plan-work-item.js';
 
 const OPEN: ReadonlySet<string> = new Set(['todo', 'in_progress']);
@@ -33,6 +35,7 @@ export interface PlanFileDeps {
   readonly work: () => ProductWorkService;
   readonly orders: () => WorkItemOrders;
   readonly workItems: WorkItemReader;
+  readonly files: PlanFiles;
   readonly audit: (event: AuditEventInput) => void;
 }
 export interface PlanFileResult {
@@ -174,6 +177,7 @@ export class PlanFiler {
       filing.id,
       filed,
     );
+    await this.deps.files.release(check.id);
     if (!completed && done.filed !== null) return this.resultOf(done, done.filed, true, viewer);
     this.deps.audit({
       type: 'plan.filed',
@@ -272,14 +276,20 @@ export class PlanFiler {
       };
       const written =
         item.existing === null
-          ? await this.deps
-              .work()
-              .createAndLink({ ...command, draft: built.input, keepAttachmentIds: [] }, viewer)
+          ? await this.deps.work().createAndLink(
+              {
+                ...command,
+                draft: built.input,
+                keepAttachmentIds: filesNamedBy(built.input),
+              },
+              viewer,
+            )
           : await this.deps.work().updateAndLink(
               {
                 ...command,
                 workItemId: item.existing,
                 changes: planItemChanges(knownItem, scope, filedDescription(check, item)),
+                fileIds: item.attachmentIds,
                 request: { title: item.title, text: item.description },
               },
               viewer,

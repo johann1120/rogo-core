@@ -30,7 +30,7 @@ const PORT_GETTER = String.raw`^apps/api/src/(?!dispatch/core/ports/DispatchStor
 // The two composition roots outside every domain, in the rings they belong to: the router mount
 // (a features file) and the composition root (an infrastructure file).
 const ROUTER_MOUNT = String.raw`^apps/api/src/features/index\.ts$`;
-const COMPOSITION_ROOT = String.raw`^apps/api/src/infrastructure/wiring\.ts$`;
+const COMPOSITION_ROOT = String.raw`^apps/api/src/infrastructure/(wiring|editor-tools)\.ts$`;
 // The run's frame (run-logging 0.3, apps/api/src/run-context.ts): every timer and entry point opens
 // one, so a fenced folder may import it.
 const RUN_CONTEXT = String.raw`^apps/api/src/run-context\.ts$`;
@@ -68,9 +68,9 @@ module.exports = {
           '^apps/api/src/product/',
           '^apps/api/src/shared/core/',
           String.raw`^apps/api/src/organization/core/ports/(OrgDirectory|OrgWrites|SiteCallers)\.port\.ts$`,
-          String.raw`^apps/api/src/work-tracking/core/ports/(WorkItemReader|WorkItemCreator|WorkItemsInFlight|Attachments|AttachmentOwners|RepositoryFunctionalAreas|WorkItemOrders|WorkItemEdits|RequestCancellation|FunctionalAreaSuggestions|WorkItemWaits|RequestReads|RecordedAuthors|RequestWrites|ForwardedQuestions|WorkStatus|WorkItemProposals)\.port\.ts$`,
+          String.raw`^apps/api/src/work-tracking/core/ports/(WorkItemReader|WorkItemCreator|WorkItemsInFlight|WorkItemFiles|Attachments|AttachmentAccess|AttachmentContent|AttachmentOwners|RepositoryFunctionalAreas|WorkItemOrders|WorkItemEdits|RequestCancellation|FunctionalAreaSuggestions|WorkItemWaits|RequestReads|RecordedAuthors|RequestWrites|ForwardedQuestions|WorkStatus|WorkItemProposals)\.port\.ts$`,
           String.raw`^apps/api/src/dispatch/core/ports/(InFlightItems|RequestProgress|OwnerHolds)\.port\.ts$`,
-          String.raw`^apps/api/src/change-requests/core/ports/(IntakeActions|BaseMoves)\.port\.ts$`,
+          String.raw`^apps/api/src/change-requests/core/ports/(IntakeActions|BaseMoves|RequestFiles)\.port\.ts$`,
           String.raw`^apps/api/src/models/core/ports/RepositoryQuestions\.port\.ts$`,
           // The plan fit judge's adapter asks through Ask: there is no single Ask port (as dispatch).
           String.raw`^apps/api/src/models/core/ask/(ask|types)\.ts$`,
@@ -79,6 +79,7 @@ module.exports = {
           String.raw`^apps/api/src/platform/core/settings/errors\.ts$`,
           String.raw`^apps/api/src/platform/core/domain/settings/(product-subjects|resolve|setting)\.ts$`,
           '^apps/api/src/agent-execution/core/assist/',
+          String.raw`^apps/api/src/agent-execution/core/ports/session-tools\.ts$`,
           '^apps/api/src/platform/core/agent-toolsets/',
           String.raw`^apps/api/src/platform/core/agent-approvals/executors\.ts$`,
           String.raw`^apps/api/src/platform/features/mcp/(catalog-tool|stateless-server)\.ts$`,
@@ -320,7 +321,7 @@ module.exports = {
           `${API}core/domain/`,
           // Mutable attachment bytes are written through the shared BlobStore port.
           String.raw`^apps/api/src/shared/core/ports/(BlobStore|SweepLeases)\.port\.ts$`,
-          String.raw`${API}core/ports/(Attachments|AttachmentOwners)\.port\.ts$`,
+          String.raw`${API}core/ports/(Attachments|AttachmentOwners|AttachmentAccess|AttachmentContent|ArchiveReader)\.port\.ts$`,
           String.raw`${MIDDLEWARE}(validate|actor|viewer)\.ts$`,
           `${API}features/_shared/`,
         ],
@@ -387,7 +388,7 @@ module.exports = {
           `${API}core/ask/`,
           String.raw`${API}core/ports/(ChangeRequestGateway|WorkItemReader|WorkItemChangeRequests|OrgDirectory|WorkItemsInFlight|WorkSignal|WorkItemCreator|WorkItemProposals|Actors|Attachments|ChatTargets)\.port\.ts$`,
           String.raw`^apps/api/src/shared/core/ports/PlaceEvents\.port\.ts$`,
-          String.raw`^apps/api/src/change-requests/core/ports/CrStateReader\.port\.ts$`,
+          String.raw`^apps/api/src/change-requests/core/ports/(CrStateReader|RequestFiles)\.port\.ts$`,
           String.raw`${API}core/ports/session-tools\.ts$`,
           String.raw`^apps/api/src/dispatch/core/ports/(StartAdmission|OwnerHolds)\.port\.ts$`,
           String.raw`^apps/api/src/agent-execution/core/ports/(SessionHost|AgentSessionLog|ConversationPurposes|Conversations|ConversationStore|ConversationAccess|ConversationToolsets|ConversationWorkspaces)\.port\.ts$`,
@@ -415,7 +416,7 @@ module.exports = {
           String.raw`^apps/api/src/platform/features/mcp/stateless-server\.ts$`,
           String.raw`^apps/api/src/platform/features/agent-interface/act-tool\.ts$`,
           // The toolset catalog its MCP's rows are registered in (_plans/mvp-rework/11-rogo-toolsets.md, R3).
-          String.raw`^apps/api/src/platform/core/agent-toolsets/Toolsets\.port\.ts$`,
+          String.raw`^apps/api/src/platform/core/agent-toolsets/(Toolsets|EditorTools)\.port\.ts$`,
           String.raw`^apps/api/src/platform/features/mcp/catalog-tool\.ts$`,
         ],
       },
@@ -459,6 +460,7 @@ module.exports = {
           String.raw`${API}core/engine-ports\.ts$`,
           // The acceptance criteria every intake numbers alike (model-step-tools 2.2).
           String.raw`${API}core/intake/acceptance-criteria\.ts$`,
+          String.raw`^apps/api/src/change-requests/core/request-files/unpack\.ts$`,
           `${GOVERNANCE}code-map-driven-governance/`,
           `${API}core/intake/assessment/`,
           String.raw`${API}core/human-loop/asks/ask-rules\.ts$`,
@@ -473,6 +475,7 @@ module.exports = {
           // The shared git/fs failure classifier its catches log through (run-logging 10.3).
           String.raw`${API}infrastructure/git/git-failure\.ts$`,
           String.raw`${API}infrastructure/temporal/(workflows|activities)/index\.ts$`,
+          String.raw`^apps/api/src/platform/core/agent-toolsets/EditorTools\.port\.ts$`,
           String.raw`${MIDDLEWARE}(validate|actor|viewer)\.ts$`,
           `${API}features/_shared/`,
           String.raw`^apps/api/src/logger\.ts$`,
@@ -514,6 +517,7 @@ module.exports = {
           String.raw`${API}core/ports/AttentionOffers\.port\.ts$`,
           String.raw`${GOVERNANCE}code-map-driven-governance/functional-area-store\.ts$`,
           String.raw`${API}core/health/(report|outage)\.ts$`,
+          String.raw`^apps/api/src/platform/core/agent-toolsets/EditorTools\.port\.ts$`,
           String.raw`${MIDDLEWARE}(validate|actor|viewer)\.ts$`,
           `${API}features/_shared/`,
         ],
@@ -579,6 +583,7 @@ module.exports = {
           '^apps/api/src/shared/core/next-actions/',
           String.raw`${GOVERNANCE}code-map-driven-governance/functional-area-store\.ts$`,
           String.raw`${API}core/health/(report|outage)\.ts$`,
+          String.raw`^apps/api/src/platform/core/agent-toolsets/EditorTools\.port\.ts$`,
           String.raw`${MIDDLEWARE}(validate|actor|viewer)\.ts$`,
           `${API}features/_shared/`,
         ],
@@ -617,7 +622,7 @@ module.exports = {
     {
       name: 'capabilities-imports-only-its-ports',
       comment:
-        "From the rest of the api, capabilities import core/domain/, the CapabilityMap port they implement and OrgDirectory (a member's repository must be the customer's), the functional area store's tree, the validate and actor middlewares and the HTTP errors.",
+        "From the rest of the api, capabilities import core/domain/, the CapabilityMap port they implement and OrgDirectory (a member's repository must be the customer's), the EditorTools port their tools are typed by, the functional area store's tree, the validate and actor middlewares and the HTTP errors.",
       severity: 'error',
       from: { path: `${API}(core|features)/capabilities/` },
       to: {
@@ -626,6 +631,7 @@ module.exports = {
           `${API}(core|features)/capabilities/`,
           `${API}core/domain/`,
           String.raw`${API}core/ports/(CapabilityMap|OrgDirectory)\.port\.ts$`,
+          String.raw`^apps/api/src/platform/core/agent-toolsets/EditorTools\.port\.ts$`,
           String.raw`${GOVERNANCE}code-map-driven-governance/functional-area-store\.ts$`,
           String.raw`${MIDDLEWARE}(validate|actor|viewer)\.ts$`,
           `${API}features/_shared/`,
@@ -1025,6 +1031,7 @@ module.exports = {
           // Portable Git mechanism reused by this sibling process; no server ports,
           // wiring or business services enter the editor's dependency graph.
           String.raw`^apps/api/src/shared/infrastructure/git/GitExecution\.ts$`,
+          String.raw`^apps/api/src/shared/core/domain/content-digest\.ts$`,
           // The transport-neutral `answer_*` assembly and its pure renderers (model-step-tools
           // 10.1): the one composer the bridge and the conversations' catalog rows both call. It
           // reads only through the `AnswerReads` it is handed and imports `@rogo/api-schemas`.
@@ -1032,6 +1039,9 @@ module.exports = {
           '^packages/api-schemas/',
           'node_modules/@rogo/api-schemas/',
           'node_modules/@modelcontextprotocol/sdk/',
+          'node_modules/zod/',
+          'node_modules/yazl/',
+          'node_modules/@types/yazl/',
         ],
       },
     },

@@ -2176,6 +2176,8 @@ import {
             {
               // The call as it is (no other fields to keep): the fold is not what this pins.
               createKept: (args: unknown) => args,
+              keptOtherFields: (_kind: unknown, args: unknown) => args,
+              OtherFieldsTooLongError: class OtherFieldsTooLongError extends Error {},
               customerOfCaller: () => 'customer-1',
               getSubjectCustomers: () => ({ of: () => Promise.resolve(null) }),
               projectsOf: () => Promise.resolve([]),
@@ -2218,7 +2220,7 @@ import {
             'work-tracking/features/agent-interface/act-tools.ts',
             'editedInput',
             {
-              editableOf: () => new Set(['title']),
+              writableFields: () => new Set(['title']),
               namedFields: () => ['title'],
               kindRules: () => ({ noun: 'A request' }),
               inputWithChanges,

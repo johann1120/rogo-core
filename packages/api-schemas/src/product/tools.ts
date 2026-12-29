@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { attachmentFilenameSchema } from '../work-tracking/attachments.js';
 import { workItemFunctionalAreaSchema } from '../work-tracking/work-items/work-item.js';
 import {
   areaAlignInputSchema,
@@ -46,6 +47,20 @@ const destination = {
   toAreaId: z.uuid().optional(),
   toIdeaId: z.uuid().optional(),
 };
+const fileSubjectKindSchema = z.enum([...nativeSubjectKindSchema.options, 'work_item']);
+const fileSubjectArgs = {
+  ...productSubjectArgs,
+  subjectKind: fileSubjectKindSchema,
+  workItemId: z.uuid().optional(),
+  fileId: z.uuid(),
+};
+const fileDestination = {
+  ...destination,
+  toKind: fileSubjectKindSchema,
+  toWorkItemId: z.uuid().optional(),
+};
+const FILE_TEXT_MAX_CHARS = 800_000;
+const FILE_TEXT_MAX_BYTES = 900_000;
 const questionLookup = z.strictObject({ ...customer, questionId: z.uuid() });
 export const PRODUCT_READ_INPUTS = {
   repository_ask: z.strictObject({
@@ -61,6 +76,19 @@ export const PRODUCT_READ_INPUTS = {
   product_work_area_options: z.object({ ...customer, productId: z.uuid() }),
   explain_area: z.object({ ...customer, areaId: z.uuid() }),
   explain_idea: z.object({ ...customer, ideaId: z.uuid() }),
+  file_list: z.object({
+    ...customer,
+    ...productSubjectArgs,
+    subjectKind: z.enum([...fileSubjectKindSchema.options, 'change_request']),
+    workItemId: z.uuid().optional(),
+    changeRequestId: z.uuid().optional(),
+  }),
+  file_read: z.object({
+    ...customer,
+    fileId: z.uuid(),
+    path: z.string().min(1).max(1000).optional().describe('One file inside a zip, as listed.'),
+    offset: z.number().int().min(0).optional().describe('Read on from an earlier `nextOffset`.'),
+  }),
   subject_read: z.object({ ...customer, ...productSubjectArgs }),
   search_product: z.object({
     ...customer,
@@ -161,9 +189,26 @@ export const PRODUCT_ACT_INPUTS = {
   }),
   note_delete: z.object({ ...version, ...productSubjectArgs, noteId: z.uuid() }),
   note_move: z.object({ ...version, ...productSubjectArgs, ...destination, noteId: z.uuid() }),
-  attachment_add: z.object({ ...write, ...productSubjectArgs, fileId: z.uuid() }),
-  attachment_remove: z.object({ ...write, ...productSubjectArgs, fileId: z.uuid() }),
-  attachment_move: z.object({ ...write, ...productSubjectArgs, ...destination, fileId: z.uuid() }),
+  file_upload: z.object({
+    ...write,
+    filename: attachmentFilenameSchema,
+    text: z
+      .string()
+      .min(1)
+      .max(FILE_TEXT_MAX_CHARS)
+      .refine(
+        (value) =>
+          new TextEncoder().encode(JSON.stringify(value)).byteLength <= FILE_TEXT_MAX_BYTES,
+        'The text is too large to send this way: save it as a file and upload it with `path` from an editor.',
+      )
+      .describe(
+        'The file’s text. Up to about 800 KB; a larger file is uploaded with `path` from an editor.',
+      ),
+  }),
+  file_remove: z.object({ ...write, fileId: z.uuid() }),
+  attachment_add: z.object({ ...write, ...fileSubjectArgs }),
+  attachment_remove: z.object({ ...write, ...fileSubjectArgs }),
+  attachment_move: z.object({ ...write, ...fileSubjectArgs, ...fileDestination }),
   site_file_attach: siteFileArgs,
   site_file_detach: siteFileArgs,
   site_note_add: z.object({

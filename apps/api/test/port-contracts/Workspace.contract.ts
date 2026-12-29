@@ -37,6 +37,23 @@ export function describeWorkspaceContract(
       await session.write('design/nested.md', 'replacement');
       expect(await session.read('design/nested.md')).toBe('replacement');
     });
+    it('replaces a folder whole, and nothing beside it', async () => {
+      const session = harness.port.open(harness.cr);
+      await session.write('kept.md', 'kept');
+      await session.replaceFolder('files', [
+        { path: 'a/one.txt', content: Buffer.from('one') },
+        { path: 'two.txt', content: Buffer.from('two') },
+      ]);
+      await session.replaceFolder('files', [{ path: 'a/three.txt', content: Buffer.from('3') }]);
+      expect(await session.read('files/a/three.txt')).toBe('3');
+      expect(await session.read('files/a/one.txt')).toBeNull();
+      expect(await session.read('files/two.txt')).toBeNull();
+      expect(await session.read('kept.md')).toBe('kept');
+      await expect(async () =>
+        session.replaceFolder('files', [{ path: '../out', content: Buffer.from('x') }]),
+      ).rejects.toThrow();
+      expect(await session.read('files/a/three.txt')).toBe('3');
+    });
     it('isolates CR folders', async () => {
       const other = harness.port.open({
         ...harness.cr,

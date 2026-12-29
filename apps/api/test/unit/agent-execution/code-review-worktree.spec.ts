@@ -13,6 +13,7 @@ import { ensureDevWorktree } from '../../../src/agent-execution/core/dev-workspa
 import { ROGO_VERDICT_SKILL_PATH } from '../../../src/agent-execution/core/domain/slash-commands.js';
 import { ClaudeUserSessionLauncher } from '../../../src/agent-execution/infrastructure/agents/harnesses/claude-code/ClaudeUserSessionLauncher.js';
 import { reviewsWorkingTree } from '../../../src/change-requests/core/activities/activity-types.js';
+import { FakeRequestFiles } from '../../../src/change-requests/core/ports/__fakes__/FakeRequestFiles.js';
 import {
   registerChangeRequestService,
   resetChangeRequestService,
@@ -23,6 +24,10 @@ import {
   registerCrFolderExport,
   resetCrFolderExport,
 } from '../../../src/change-requests/core/ports/CrFolderExport.port.js';
+import {
+  registerRequestFiles,
+  resetRequestFiles,
+} from '../../../src/change-requests/core/ports/RequestFiles.port.js';
 import { FakeChangeRequestService } from '../../../src/shared/core/ports/__fakes__/FakeChangeRequestService.js';
 import { FakeGitService } from '../../../src/shared/core/ports/__fakes__/FakeGitService.js';
 import { createInMemoryStore } from '../../../src/shared/core/ports/__fakes__/store.js';
@@ -46,6 +51,7 @@ function recordingExport(): { port: ICrFolderExport; materialized: CrMaterialize
       delivery: unused,
       acknowledge: unused,
       written: unused,
+      writeFiles: () => Promise.resolve(),
       materialize: (input) => {
         materialized.push(input);
         return Promise.resolve([]);
@@ -67,6 +73,7 @@ async function open(workingTreeReview: boolean) {
   registerChangeRequestService(new FakeChangeRequestService(store));
   const folder = recordingExport();
   registerCrFolderExport(folder.port);
+  registerRequestFiles(new FakeRequestFiles());
   await git.ensureBareClone(REPO, 'https://example.com/r.git');
   await git.createWorktree(REPO, CR, BRANCH, 'main');
   const ws = await ensureDevWorktree(
@@ -85,6 +92,7 @@ function reset(): void {
   resetGitService();
   resetChangeRequestService();
   resetCrFolderExport();
+  resetRequestFiles();
 }
 
 describe('reviewsWorkingTree', () => {

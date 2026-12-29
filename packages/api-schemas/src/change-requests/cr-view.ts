@@ -660,7 +660,24 @@ export const crViewPlanAmendmentSchema = z.strictObject({
 });
 export type CrViewPlanAmendment = z.infer<typeof crViewPlanAmendmentSchema>;
 
+export const crViewFileSchema = z.strictObject({
+  id: z.uuid(),
+  filename: z.string().min(1),
+  contentType: z.string().min(1),
+  bytes: z.number().int().nonnegative(),
+  sha256: z.string().min(1),
+});
+export type CrViewFile = z.infer<typeof crViewFileSchema>;
+
+export const crViewFilesSchema = z.strictObject({
+  files: z.array(crViewFileSchema),
+  by: z.string().min(1),
+  at: iso,
+});
+export type CrViewFiles = z.infer<typeof crViewFilesSchema>;
+
 export const crViewSchema = z.strictObject({
+  files: crViewFilesSchema.optional(),
   hostMerge: z.strictObject({ sha: z.string().min(1), at: z.iso.datetime() }).optional(),
   submissionChecks: z.array(crSubmissionChecksSchema).optional(),
   // The workflow's progress (Phase 8); absent before the change request's draft is written.

@@ -5,6 +5,7 @@
 // lists cannot drift.
 
 import {
+  EDITABLE_FIELDS,
   workItemCreateInputSchema,
   workItemKindSchema,
   workItemProposalDraftShape,
@@ -17,10 +18,12 @@ import {
   KIND_RULES,
   kindFields,
   SHARED_TEXT_FIELDS,
+  writableFields,
 } from '../../../src/work-tracking/core/work-items/kinds.js';
 import { ownFieldKeys } from '../../../src/work-tracking/core/work-items/work-item-fields.js';
 
 const CREATABLE = workItemCreateInputSchema.shape.kind.options;
+const PROPOSABLE: ReadonlySet<string> = new Set(['request', 'bug', 'tech_debt']);
 
 function ownOf(kind: (typeof CREATABLE)[number]): string[] {
   // eslint-disable-next-line security/detect-object-injection -- `kind` is one of the table's keys
@@ -43,7 +46,8 @@ describe('the create tool takes every field its kinds take', () => {
     const proposeKeys = Object.keys(workItemProposalDraftShape);
     for (const field of [...SHARED_TEXT_FIELDS, ...ownOf(kind)]) {
       expect(createKeys, `work_item_create lacks ${kind}.${field}`).toContain(field);
-      expect(proposeKeys, `work_item_propose lacks ${kind}.${field}`).toContain(field);
+      if (PROPOSABLE.has(kind))
+        expect(proposeKeys, `work_item_propose lacks ${kind}.${field}`).toContain(field);
     }
   });
 
@@ -52,9 +56,20 @@ describe('the create tool takes every field its kinds take', () => {
       expect(CREATE_DESCRIPTION, `work_item_create's description lacks ${field}`).toContain(
         `\`${field}\``,
       );
-      expect(PROPOSE_DESCRIPTION, `work_item_propose's description lacks ${field}`).toContain(
-        `\`${field}\``,
-      );
+      if (PROPOSABLE.has(kind))
+        expect(PROPOSE_DESCRIPTION, `work_item_propose's description lacks ${field}`).toContain(
+          `\`${field}\``,
+        );
+    }
+  });
+
+  it.each(
+    CREATABLE,
+  )('%s: work_item_create and edit_work_item take every writable field', (kind) => {
+    const created = Object.keys(workItemCreateInputSchema.shape);
+    for (const field of writableFields(kind)) {
+      expect(created, `work_item_create lacks ${kind}.${field}`).toContain(field);
+      expect(EDITABLE_FIELDS, `edit_work_item lacks ${kind}.${field}`).toContain(field);
     }
   });
 

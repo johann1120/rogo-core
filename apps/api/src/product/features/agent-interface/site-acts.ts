@@ -1,5 +1,5 @@
 import { PRODUCT_ACT_INPUTS as inputs } from '@rogo/api-schemas';
-import { SITE_REQUEST_ACTS, type SiteControlName } from '@rogo/site-api';
+import type { SiteControlName } from '@rogo/site-api';
 import type { z } from 'zod';
 import { siteProductAccess } from '../../../organization/core/ports/SiteCallers.port.js';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
@@ -99,9 +99,19 @@ const INVERSE = new Map<SiteControlName, SiteControlName>([
 
 type ControlArgs = z.output<typeof inputs.site_request_start>;
 
-function controlAct(name: SiteControlName) {
+const CONTROL_DESCRIPTIONS: Readonly<Record<SiteControlName, string>> = {
+  start: 'Start the work on a request that waits to be started.',
+  hold: 'Pause the work on a request; site_request_resume carries on.',
+  resume: 'Carry on with the work on a request that is on hold.',
+  cancel: 'Cancel a request and stop its work. The request is kept, as cancelled.',
+  release: 'Let work that stopped for a person’s approval go on.',
+  close: 'Mark a request as done once its work is merged.',
+};
+
+function controlAct(name: SiteControlName, description: string) {
   return act(
     `site_request_${name}`,
+    description,
     inputs[`site_request_${name}`],
     async (caller, args: ControlArgs, viewer) => {
       const { place, writer } = await siteWriterOf(
@@ -145,9 +155,12 @@ function proposalSubject(args: { productId: string }) {
 
 export function siteActs() {
   return [
-    ...SITE_REQUEST_ACTS.map((name) => controlAct(name)),
+    ...(Object.entries(CONTROL_DESCRIPTIONS) as [SiteControlName, string][]).map(
+      ([name, description]) => controlAct(name, description),
+    ),
     act(
       'site_proposal_accept',
+      'Accept a proposed request on a customer’s site, which files it as work. `projectId` says where it goes when the proposal names no project.',
       inputs.site_proposal_accept,
       async (caller, args, viewer) => {
         const { place, writer } = await siteWriterOf(
@@ -175,6 +188,7 @@ export function siteActs() {
     ),
     act(
       'site_proposal_decline',
+      'Decline a proposed request on a customer’s site, with an optional reason.',
       inputs.site_proposal_decline,
       async (caller, args, viewer) => {
         const { place, writer } = await siteWriterOf(
@@ -202,6 +216,7 @@ export function siteActs() {
     ),
     act(
       'site_file_attach',
+      'Attach a file from this conversation to a request or an area (`toKind`).',
       inputs.site_file_attach,
       async (caller, args, viewer) => {
         const { place, writer } = await siteWriterOf(
@@ -229,6 +244,7 @@ export function siteActs() {
     ),
     act(
       'site_file_detach',
+      'Take a file from this conversation off a request or an area (`toKind`).',
       inputs.site_file_detach,
       async (caller, args, viewer) => {
         const { place, writer } = await siteWriterOf(
@@ -252,6 +268,7 @@ export function siteActs() {
     ),
     act(
       'site_note_add',
+      'Add a note to a request, for the people working on it.',
       inputs.site_note_add,
       async (caller, args, viewer) => {
         const { place, writer } = await siteWriterOf(
@@ -282,6 +299,7 @@ export function siteActs() {
     ),
     act(
       'site_note_remove',
+      'Remove a note from a request.',
       inputs.site_note_remove,
       async (caller, args, viewer) => {
         const { place, writer } = await siteWriterOf(

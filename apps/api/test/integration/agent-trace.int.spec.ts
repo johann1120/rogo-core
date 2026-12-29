@@ -11,6 +11,7 @@ import { FakeGrants } from '../../src/organization/core/ports/__fakes__/FakeGran
 import { registerGrants } from '../../src/organization/core/ports/Grants.port.js';
 import { questionTraceOwnerId } from '../../src/shared/core/domain/question-history.js';
 
+import { closeEditors, editorOf } from '../_helpers/editor-session.js';
 import { buildTestApp, resetAllPorts, TEST_IDS, type TestHarness } from './_setup.js';
 
 const auth = { 'x-test-user': 'tester' };
@@ -128,7 +129,8 @@ describe('/api/change-requests/:id/activities/:activityRecordId/tool-calls', () 
       ],
     });
   });
-  afterEach(() => {
+  afterEach(async () => {
+    await closeEditors();
     resetAllPorts();
   });
 
@@ -151,6 +153,23 @@ describe('/api/change-requests/:id/activities/:activityRecordId/tool-calls', () 
         ],
       },
     ]);
+  });
+
+  it('answers a session the calls of the attempt it names', async () => {
+    const activityRecordId = '00000000-0000-4000-8000-00000000ac01';
+    await harness.agentTraces.recordTurns({
+      agentSessionId: 'sess-2',
+      activityRecordId,
+      changeRequestId: crId,
+      correlationId: 'corr-1',
+      turns: [
+        { ...turn(1), toolCalls: [{ toolUseId: 't1', name: 'read', input: { path: 'a.ts' } }] },
+      ],
+    });
+    const editor = await editorOf(harness, auth['x-test-user']);
+    expect(
+      await editor.ok('cr_tool_calls', { changeRequestId: crId, activityRecordId }),
+    ).toMatchObject({ turns: [{ toolCalls: [{ name: 'read', input: { path: 'a.ts' } }] }] });
   });
 
   it('reads an attempt a redo cleared as no turns, and an attempt it kept with its turns', async () => {

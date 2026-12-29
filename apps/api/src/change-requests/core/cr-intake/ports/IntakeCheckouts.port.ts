@@ -23,7 +23,7 @@ export interface IntakeCheckoutDir {
 // A file the analyst reads beside the code: `name` is a plain file name (`<id8>-<safe name>`).
 export interface IntakeFile {
   name: string;
-  content: Buffer;
+  content: Buffer | readonly { readonly path: string; readonly content: Buffer }[];
 }
 
 // The folder under the root the files go in.

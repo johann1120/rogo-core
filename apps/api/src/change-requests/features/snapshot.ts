@@ -56,11 +56,15 @@ export async function getStepFilesHandler(req: Request, res: Response): Promise<
   res.json({ data: await stepFilesOf(id, stepKey ?? '', activityRecordId) });
 }
 
+export async function reviewEvidenceOf(changeRequestId: string, recordId: string) {
+  const evidence = await readAttemptReviewEvidence(changeRequestId, recordId);
+  if (evidence === null) throw notFound('ReviewEvidence', recordId);
+  return evidence;
+}
+
 export async function getReviewEvidenceHandler(req: Request, res: Response): Promise<void> {
   const { id, recordId } = req.params as { id: string; recordId: string };
-  const body = await readAttemptReviewEvidence(id, recordId);
-  if (body === null) throw notFound('ReviewEvidence', recordId);
-  res.json({ data: body });
+  res.json({ data: await reviewEvidenceOf(id, recordId) });
 }
 
 // The default page and its ceiling: `crEventsQuerySchema`'s, so a caller

@@ -6,7 +6,7 @@
 
 import path from 'node:path';
 
-import { CR_TERMINAL_STATUSES, isAttachmentImage } from '@rogo/api-schemas';
+import { CR_TERMINAL_STATUSES, isAttachmentArchive, isAttachmentImage } from '@rogo/api-schemas';
 import { readsImages } from '../../../agent-execution/core/domain/execution-profile.js';
 import { agentConfigForAssignment } from '../../../agent-execution/core/domain/mapAgentToConfig.js';
 import { getAgentService } from '../../../agent-execution/core/ports/AgentService.port.js';
@@ -21,7 +21,6 @@ import { getLogger } from '../../../logger.js';
 import { withRunContext } from '../../../run-context.js';
 import { Viewer } from '../../../shared/core/domain/access-scope.js';
 import { sha256 } from '../../../shared/core/domain/content-digest.js';
-import { getAttachments } from '../../../work-tracking/core/ports/Attachments.port.js';
 import { getWorkItemChangeRequests } from '../../../work-tracking/core/ports/WorkItemChangeRequests.port.js';
 import type {
   RelatedWorkItem,
@@ -38,6 +37,7 @@ import {
 import type { DocumentSink } from '../ports/DocumentSink.port.js';
 import { getFeatureExperiments } from '../ports/FeatureExperiments.port.js';
 import { getProducedDocumentRepository } from '../ports/ProducedDocumentRepository.port.js';
+import { unpacked } from '../request-files/unpack.js';
 import type { FeatureRunContext } from '../structured-contract/index.js';
 import { intakeKindFor, intakeStrategy } from './kinds/registry.js';
 import { getIntakeCheckouts } from './ports/IntakeCheckouts.port.js';
@@ -146,7 +146,7 @@ async function prepareInFrame(
     repositoryId,
     sha,
   }));
-  const files = await attachedFiles(workItem);
+  const files = await unpacked(workItem.attachments);
   const {
     root,
     dirs,
@@ -222,9 +222,10 @@ async function prepareInFrame(
       }),
     epicPlan: plan?.plan ?? null,
     attachments: files.map((file, n) => ({
-      filename: file.filename,
+      filename: file.file.filename,
       path: path.relative(root, filePaths.at(n) ?? file.name),
-      image: isAttachmentImage(file.contentType),
+      folder: isAttachmentArchive(file.file.contentType),
+      image: isAttachmentImage(file.file.contentType),
     })),
     seesImages: await seesImages(agentId),
     rework:
@@ -383,34 +384,6 @@ function withResolvedTargets(
       .map((functionalAreaId) => ({ ...area, functionalAreaId })),
   );
   return { ...workItem, functionalAreas };
-}
-
-// The work item's files, read for the checkout to write beside the code
-// (_plans/target-chat-and-attachments.md, 2.5), each named `<id8>-<safe name>`. One whose bytes are
-// gone is left out.
-async function attachedFiles(
-  workItem: WorkItemForIntake,
-): Promise<{ name: string; filename: string; contentType: string; content: Buffer }[]> {
-  const files = [];
-  for (const attachment of workItem.attachments) {
-    const read = await getAttachments().read(attachment.id);
-    if (read === null) continue;
-    files.push({
-      name: `${attachment.id.slice(0, 8)}-${safeName(attachment.filename)}`,
-      filename: attachment.filename,
-      contentType: attachment.contentType,
-      content: read.content,
-    });
-  }
-  return files;
-}
-
-function safeName(filename: string): string {
-  const safe = filename
-    .replaceAll(/[^A-Za-z0-9._-]+/g, '-')
-    .replace(/^[.-]+/, '')
-    .slice(0, 120);
-  return safe === '' ? 'file' : safe;
 }
 
 // Whether the agent's harness shows the model an image it reads; no agent, no.

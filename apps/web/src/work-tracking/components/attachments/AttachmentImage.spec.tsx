@@ -6,6 +6,7 @@
 // the alt stands in while it loads, and "(could not be shown)" follows it when the read fails;
 // outside a `BrowserApiProvider` it is the alt alone and reads nothing.
 
+import { ATTACHMENT_MOCKUP_MAX_BYTES } from '@rogo/api-schemas';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -66,7 +67,24 @@ const slot = () => {
   return el;
 };
 
+const page = (bytes: number): Response =>
+  new Response('a'.repeat(bytes), { headers: { 'content-type': 'text/html' } });
+
 describe('AttachmentImage', () => {
+  it('shows a page up to the inline limit and offers a larger one as a download', async () => {
+    stubFetch((url) => page(url.includes(A) ? ATTACHMENT_MOCKUP_MAX_BYTES : 310 * 1024));
+    const { rerender } = render(authed(<AttachmentImage id={A} alt="page.html" />));
+    expect(await screen.findByTitle('page.html')).toBeDefined();
+    expect(createObjectURL).not.toHaveBeenCalled();
+
+    rerender(authed(<AttachmentImage id={B} alt="page.html" />));
+    const link = await screen.findByRole('link', { name: 'Download page.html' });
+    expect(link.getAttribute('href')).toBe('blob:http://web.test/1');
+    expect(link.getAttribute('download')).toBe('page.html');
+    expect(createObjectURL.mock.calls[0]?.[0].type).toBe('application/octet-stream');
+    expect(screen.queryByTitle('page.html')).toBeNull();
+  });
+
   it("reads the bytes with the caller's token and shows them from an object URL", async () => {
     const fetch = stubFetch();
     render(authed(<AttachmentImage id={A} alt="shot.png" />));

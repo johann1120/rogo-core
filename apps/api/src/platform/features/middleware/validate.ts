@@ -36,8 +36,19 @@ function assignParsed(
   });
 }
 
+const declared = new WeakMap<RequestHandler, Schemas>();
+
+export function schemasOf(handler: RequestHandler): Schemas | undefined {
+  return declared.get(handler);
+}
+
+export function carrySchemas(from: RequestHandler, to: RequestHandler): void {
+  const schemas = declared.get(from);
+  if (schemas) declared.set(to, schemas);
+}
+
 export function validate(schemas: Schemas): RequestHandler {
-  return (req, _res, next) => {
+  const handler: RequestHandler = (req, _res, next) => {
     try {
       if (schemas.body) req.body = schemas.body.parse(req.body);
       if (schemas.query)
@@ -59,4 +70,6 @@ export function validate(schemas: Schemas): RequestHandler {
       next(error);
     }
   };
+  declared.set(handler, schemas);
+  return handler;
 }

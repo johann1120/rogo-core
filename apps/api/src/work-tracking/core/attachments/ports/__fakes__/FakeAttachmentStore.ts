@@ -118,6 +118,13 @@ export class FakeAttachmentStore implements AttachmentStore {
     return Promise.resolve();
   }
 
+  async unlinkHeldBefore(ownerKind: string, before: Date, now: Date): Promise<void> {
+    const old = this.links.filter(
+      (link) => link.owner.kind === ownerKind && link.linkedAt < before,
+    );
+    for (const link of old) await this.unlink(link.owner, [link.attachmentId], now);
+  }
+
   remove(id: string): Promise<'removed' | 'linked' | 'missing'> {
     if (!this.files.has(id)) return Promise.resolve('missing');
     if (this.links.some((link) => link.attachmentId === id)) return Promise.resolve('linked');

@@ -77,7 +77,7 @@ cannot lose its content to concurrent deletion.
 | `change-requests` / `change_request` / `evidence` | `ICrStore.evidence` (`PrismaCrStoreEvidence.ts`), read through `ICrEvidence` (`CrStoreEvidence`); the document's `evidence` entries keep identity, kind, key, generation and digest | Retained with the CR across generations and runs; removed on CR deletion |
 | `change-requests` / `change_request` / `transcript` | `ICrStore.transcripts` (`PrismaCrStoreTranscripts.ts`); a `cr_transcripts` row per copied harness file | Kept with the CR; the rows are deleted with its `cr` row |
 | `change-requests` / `change_request` / `phase-diff:<phaseId>` | `ICrStore.documents.put` (`PrismaCrStore.ts`), from `CrStorePhases.recordChanges`; the document's `phases` entry keeps the digest | Kept with the CR; removed by the deletion hook above, bytes another CR still references kept (contract: "deleting a change request removes its document's bytes no other change request keeps"). Refs written as owner kind `cr` before were rewritten by migration `20261110700000_cr_document_blob_owner` |
-| `work-tracking` / `attachment` / `content` | `Attachments`, `PrismaAttachmentStore`; `work_tracking.files` keeps metadata/hash and `work_tracking.links` keeps owner links | Linked files remain; unlinked files expire under attachment retention, default 24 hours |
+| `work-tracking` / `attachment` / `content` | `Attachments`, `PrismaAttachmentStore`; `work_tracking.files` keeps metadata/hash and `work_tracking.links` keeps owner links | Linked files remain; unlinked files expire under attachment retention, default 24 hours. Owners include a change request (`change_request`), a waiting proposal (`work_item_proposal`) and a plan check (`plan_check`, 30 days) |
 
 What a step tried and what the owner approves are not blobs. A step's trials (`experiments`: each
 file written in its trial workspace, with every check result) are a part of its delivery on the
@@ -281,7 +281,7 @@ Git, Temporal and the file system own no CR fact:
 
 | Other fact | Owner | Other copies |
 |---|---|---|
-| Attachment | Work-tracking file record and its content ref | Links from conversations/work items; temporary exported copies |
+| Attachment | Work-tracking file record and its content ref | Links from conversations, work items, proposals, plan checks and change requests; temporary exported copies. Which files a change request has is the CR store's fact (`ChangeRequestFiles`); its link only keeps the bytes. The copies in its folder's `files/` are written by `CrFolderExport`, a zip unpacked |
 | A conversation's name and pin | `agent_execution.conversations.name` and `pinned_at`, written only through `ConversationStore.rename` / `pin` (the base conversation's) | None |
 | Historical run | Immutable run record | Analysis, audit and retrospective findings cite that record |
 | Known fact | `governance.known_facts` through `IKnownFactStore` (`_docs/features/known-facts.md`); every write is a transition applied to the row's version | `_rogo/facts/<area>.md` in the target repository, written by a later change request and acknowledged once merged; the documents delivered from it |

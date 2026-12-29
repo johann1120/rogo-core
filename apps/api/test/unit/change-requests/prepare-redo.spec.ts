@@ -18,10 +18,15 @@ import {
   prepareRedo,
   redoRef,
 } from '../../../src/change-requests/core/pipeline/redo/prepare-redo.js';
+import { FakeRequestFiles } from '../../../src/change-requests/core/ports/__fakes__/FakeRequestFiles.js';
 import type {
   RedoRequest,
   RedoStamp,
 } from '../../../src/change-requests/core/ports/RedoRequests.port.js';
+import {
+  registerRequestFiles,
+  resetRequestFiles,
+} from '../../../src/change-requests/core/ports/RequestFiles.port.js';
 import { getLogger } from '../../../src/logger.js';
 import {
   registerFrozenSettings,
@@ -205,6 +210,7 @@ describe('prepareRedo', () => {
   // Rogo's store of the CR folder's documents, and the exporter a reset writes the folder from
   // (_plans/cr-lands-as-one-commit.md D4: git holds none of it).
   let docs: FakeProducedDocumentRepository;
+  let files: FakeRequestFiles;
   let folder: NonNullable<PrepareRedoDeps['folder']>;
 
   const cr = {
@@ -408,6 +414,8 @@ describe('prepareRedo', () => {
 
   beforeEach(async () => {
     registerFrozenSettings(new FakeFrozenSettings());
+    files = new FakeRequestFiles();
+    registerRequestFiles(files);
     store = createInMemoryStore();
     git = new RedoGit(store);
     docs = new FakeProducedDocumentRepository(store);
@@ -435,6 +443,7 @@ describe('prepareRedo', () => {
   afterEach(() => {
     vi.useRealTimers();
     resetFrozenSettings();
+    resetRequestFiles();
   });
 
   it('a design run in a user_session with several commits: back to where the design started', async () => {
@@ -473,6 +482,7 @@ describe('prepareRedo', () => {
 
     expect(await prepare(requests, 2)).toEqual({ outcome: 'applied', number: 1 });
 
+    expect(files.placed).toEqual([CR_ID]);
     expect(file(`${FOLDER}/design/triage.md`)).toBe('triaged');
     expect(file(`${FOLDER}/design/design.md`)).toBeUndefined();
     expect(await git.readCommittedFile(wt, `${FOLDER}/design/triage.md`)).toBeNull();

@@ -585,7 +585,7 @@ export async function readModels(
   const { facts } = await h.dispatch.factsOf(TEST_IDS.customerId, EVERYONE);
   const dispatched = facts.changeRequests.find((c) => c.ref.id === cr.id) ?? null;
   const unmerged = facts.unmerged.find((c) => c.ref.id === cr.id) ?? null;
-  const [pipeline] = await new FakePipelineFacts(h.store).byIds([cr.id]);
+  const [pipeline] = await new FakePipelineFacts(h.store).byIds([cr.id], 'overlap');
   const asks = await world.asks.listForChangeRequest(cr.id);
   const stepKeys = [...new Set([...asks.map((a) => a.stepKey), ...ASK_STEP_KEYS])];
   const worktree = h.store.worktrees.get(worktreeKey(TEST_IDS.repositoryId, cr.id));

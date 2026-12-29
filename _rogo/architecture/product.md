@@ -351,10 +351,10 @@ The following services live in `product/core/site/` unless a path says otherwise
   card the person accepts, with its undo (detach, remove the note). `siteActTool` fills the
   customer, product, place label and file name; the model gives only ids.
 - The product owner's operations, under `work.control` (`tool-access.ts`): `site_request_start`,
-  `_hold`, `_resume`, `_cancel`, `_release` through `RequestControls.act`, and
+  `_hold`, `_resume`, `_cancel`, `_release`, `_close` through `RequestControls.act`, and
   `site_proposal_accept` / `_decline` through `SiteWorkProposals`. `siteActTool` files the card
   with the request's controls version (`SiteAskReads.controlsVersion`), so a card whose request
-  moved since is refused `STALE`. Hold and Resume undo each other; Cancel, Release and Decline
+  moved since is refused `STALE`. Hold and Resume undo each other; Cancel, Release, Mark done and Decline
   have no undo and their card says so. The site checks `work.control` when the card is accepted
   and when it is undone. The owner-only reads `site_request_controls` and `site_work_proposals`
   (`SiteAskSeen.canControl`) tell the model what is offered.
@@ -370,7 +370,7 @@ Decision: one permission, `work.control` (`shared/core/domain/permission.ts`), h
 a viewer sees no controls, no work policy and no proposals.
 
 - **Offers.** `RequestControls` (`product/core/site/request-controls.ts`) is the one answer to
-  which of Start, Hold, Resume, Cancel and Release a request offers now, and why not; the rules
+  which of Start, Hold, Resume, Cancel, Release and Mark done (`close`) a request offers now, and why not; the rules
   are `request-control-rules.ts` (`stageOf`, `offersOf`). The request detail carries `controls`
   for a caller who holds `work.control`. Each act carries the controls version (a digest of the
   facts it was offered on) and an operation id: an older version is `stale_version`, a replay
@@ -380,7 +380,9 @@ a viewer sees no controls, no work policy and no proposals.
   running change requests; Resume resumes only what the hold paused. Cancel withdraws a request
   with no change request (`ProductWorkService.withdraw`), cancels drafts and running work, and is
   refused once a change has its first implementation commit. Release approves the
-  `integration_review` ticket (`ChangeControls.release`). Each goes through the service that owns
+  `integration_review` ticket (`ChangeControls.release`). Mark done closes the request's work items
+  through Core's guarded completion (work-tracking's `WorkItemCompletion` port); it is
+  offered once every open part's changes have ended with at least one completed. Each goes through the service that owns
   it; `ComposedRequestWork` (composition root) adapts them.
 - **The hold.** `startLinked` refuses a held request (`OWNER_HOLD`), so no start path, Core's
   intake approval included, starts it. The Dispatcher reports a held draft whose turn has come as
@@ -388,6 +390,9 @@ a viewer sees no controls, no work policy and no proposals.
   A request's site status reads On hold with `held: true`; a startable request not yet started
   carries `start` (`you` under a manual start, `itself` under an automatic one), so a site shows
   who starts it without matching its sentence.
+- **Waiting to be marked done.** Finished work stays in flight until a person marks it done. Its
+  status carries `close`: `you` with `waitingOn: 'you'` for a caller with `work.control`, `owner`
+  for everyone else. A request of several parts asks only when every part has finished.
 - **Work policy.** `ProductWorkPolicy` keeps per product whether proposals are accepted, work is
   started and finished work is released `manual` or `auto`, who set each mode and when
   (`acceptSetAt`, `startSetAt`, `releaseSetAt`). `GET`/`PUT …/work-policy` read and set it;

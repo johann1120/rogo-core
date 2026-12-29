@@ -178,6 +178,7 @@ const SITE_ONLY: ReadonlySet<string> = new Set([
   'site_request_resume',
   'site_request_cancel',
   'site_request_release',
+  'site_request_close',
   'site_proposal_accept',
   'site_proposal_decline',
 ]);

@@ -158,7 +158,7 @@ case "$ROGO_ENV" in
     ROGO_API_SERVICE=api
     ROGO_WORKER_SERVICE=worker
     ROGO_WEB_SERVICE=web
-    ROGO_UP_SERVICES="api worker web proxy loki alloy tempo prometheus grafana temporal-ui backup"
+    ROGO_UP_SERVICES="api worker web proxy loki alloy tempo prometheus grafana temporal-ui"
     case ",$(env_key COMPOSE_PROFILES)," in *,site,*) ROGO_UP_SERVICES="$ROGO_UP_SERVICES site-tailnet" ;; esac
     # The origin Caddy serves web AND api on, inside the box. Every verify talks
     # to this rather than to PUBLIC_HOST: it proves the stack, not the tailnet in

@@ -555,10 +555,9 @@ order, and where it stopped tells you what state the box is in.
   running stack is untouched; the old containers are still serving. The `web`
   image bakes in no URL — it reads `BROWSER_API_URL` / `BROWSER_GRAFANA_URL` at
   run time — so changing the public origin is a restart, not a rebuild.
-- **dump** — the deployer's own `pg_dump -Fc` into `$BACKUP_DIR` as
-  `pre-deploy-<sha>.dump`, taken before anything migrates. Skipped on a first
-  deploy (there is nothing to dump) and when `_<env>/.env` names no
-  `DEPLOY_DUMP_SERVICE`. Only a deploy that reaches PASS prunes them (Backups, below).
+- **dump** — `rogo-backup pre-deploy <sha>`, onto the storage drive as `pre-deploy-<sha>.dump`,
+  before anything migrates; a deploy that cannot write it is refused (Backups, below). Skipped on a
+  first deploy (there is nothing to dump) and when `_<env>/.env` names no `DEPLOY_DUMP_SERVICE`.
 - **migrate** — a **documented no-op for Rogo**. `apps/api/docker-entrypoint.sh`
   runs `prisma migrate deploy` on every container start, so `up` performs the
   migration and a second `migrate deploy` here would only run it twice. The
@@ -616,8 +615,8 @@ box's checkout to that SHA (`move-checkout.sh`), then runs `rogo-deploy rollback
 recipe's migration guard knows the direction. It refuses across a
 `prisma/migrations` boundary (compared by file name, either direction) unless
 `--force` — and if you force it, the **pre-deploy dump** from the original
-deploy is the real undo, not the rollback command. The newest `DEPLOY_DUMP_KEEP`
-of them are kept (Backups, below).
+deploy is the real undo, not the rollback command. It is on the
+storage drive (Backups, below).
 
 Its one hard limit is the one above: the target SHA must carry
 `_rogo/deploy.sh`. A commit from before the recipe existed cannot be deployed by
@@ -739,25 +738,26 @@ it would run the new code on the old queue.
 
 ## Backups + restore drill
 
-The `backup` sidecar dumps `pg_dump -Fc` daily into `$BACKUP_DIR`, pruned to 3; older ones are on the storage root (below).
-Every deploy ALSO takes its own dump first, named `pre-deploy-<sha>.dump`, in
-the same directory — the daily loop's glob never touches it. The deployer prunes
-those itself, after a PASS: it keeps the newest `DEPLOY_DUMP_KEEP` by mtime (their
-names are SHAs, which do not sort by age) and removes the rest. `DEPLOY_DUMP_KEEP`
-is an optional key in `_<env>/.env`, default 3 and never below 2 — the newest is
-the undo of this deploy's migrations, the one before it the undo of the deploy a
-rollback lands on; a value that is not a whole number keeps 3. The deploy log names
-every dump it keeps and removes, even when it removes none. A deploy that stops
-before PASS prunes nothing.
+**Backups are written to the storage drive and nowhere else.** `scripts/storage/rogo-backup` is the
+one writer. It streams `pg_dump -Fc` out of the Postgres container straight into
+`$ROGO_STORAGE_ROOT/rogo/$ROGO_STORAGE_BACKUPS/`, reads the file back with `pg_restore`, and only
+then gives it its name; nothing is written on the box, and there is no local fallback.
 
-A second copy goes off the box: the admin's `backups` service, on mac01, copies
-prod's dumps to the storage root, `<root>/rogo/shyfox/rogo/_prod/backups/`, and
-keeps them longer there (`STORAGE_BACKUP_KEEP_DAYS`, default 90). Hourly, it takes
-only dumps whose size and mtime held for a minute, reads each through with
-`pg_restore -f /dev/null` before it replaces the drive's copy, and never prunes a
-file mac03 still holds. `rogo-admin status` prints its `backups prod:` line, with
-`FAILED` when the last pass failed or the newest daily on the drive is over 26 h old
-(the admin's README, "The backups service").
+- **Daily:** the launchd agent `ai.shyfox.rogo.backup` runs `rogo-backup daily` every hour; it takes
+  a `rogo-<UTC time>.dump` when the newest on the drive is over 23 h old.
+- **Before a deploy or a rollback:** the deployer runs `rogo-backup check` before it changes
+  anything, and `rogo-backup pre-deploy <sha>` before the new version starts. When either fails the
+  run is **refused**: `BACKUP FAILED: <why>`, then `rogo: REFUSED DEPLOY STOPPED: …`, which the admin
+  records as the deploy's reason. `--force` does not pass it.
+- **When a backup fails** it is said in four places: that output, the system status banner on every
+  page of Rogo (`backup`: `BACKUP FAILED: <why>`, or `BACKUP NOT RUNNING` after 3 h without a
+  report), a macOS notification on the box, and `_<env>/data/backup/status.json`, which the banner
+  reads.
+
+The admin's `backups` service, on mac01, prunes the drive: it keeps every dump for
+`STORAGE_BACKUP_KEEP_DAYS` (default 90) and never removes the newest 14 dailies.
+`rogo-admin status` prints its `backups prod:` line, with `FAILED` when the last pass failed or the
+newest daily on the drive is over 26 h old (the admin's README, "The backups service").
 
 A `FAILED` that names a dump (`last pass failed: <name>: pg_restore: error: …`) is a dump on
 mac03 that does not read through — every other file is still copied, and the pass fails every
@@ -820,6 +820,7 @@ whole drive, every other box mounts its share), and the repo webhook is GitHub's
 | `~/bin/rogo-release` | a two-line wrapper that `exec`s the **edit clone's** `scripts/rogo-release/rogo-release` | as above; the edit clone's copy because a release runs before the prod checkout has the new code (R15) | `scripts/rogo-release/` | step 6 | the same script by its full path |
 | `~/.orbstack/config/docker.json` | the Docker daemon's config; holds the build-cache cap, `builder.gc.policy` | OrbStack reads the daemon's config only from there, and one daemon serves every stack on the box | `docker/orbstack/builder-gc.json` (the `builder` key — the one source of the cap) | step 4 | BuildKit's cache grows unbounded (it reached 43 GB) toward the full disk that made the VM read-only on 2026-10-13; the host check alarms `cache-cap` |
 | `~/Library/LaunchAgents/ai.shyfox.rogo.host-check.plist` | launchd's hourly schedule for the prod checkout's `scripts/box-janitor/rogo-host-check` | launchd loads a user's agents only from that folder; the check runs on the host, outside Docker, because it has to alarm when Docker itself is dead, hung or read-only | `scripts/box-janitor/ai.shyfox.rogo.host-check.plist` (a template: `@SOURCE_ROOT@` is filled in at install) | step 15 (`scripts/box-janitor/README.md`) | **only** the daily alarm (free space, a read-only VM, a missing cache cap, and the storage root where the box's env file sets it) — nothing else depends on it. Its log and marker are inside `SOURCE_ROOT`, under `_prod/data/host-check/` |
+| `~/Library/LaunchAgents/ai.shyfox.rogo.backup.plist` | launchd's hourly schedule for the prod checkout's `scripts/storage/rogo-backup daily` | launchd loads a user's agents only from that folder; it runs on the host because no container may bind the storage share (R17) | `scripts/storage/ai.shyfox.rogo.backup.plist` (a template: `@SOURCE_ROOT@` is filled in at install) | the host check's steps, `scripts/box-janitor/README.md`, with this file | no daily backup; the banner says `BACKUP NOT RUNNING` |
 | `~/.ssh` | the box's ssh key and `~/.ssh/config` host aliases. On the admin's box also the admin's key, `~/.ssh/rogo-admin`, and `~/.ssh/rogo-admin.known_hosts` (the host keys of every box it reaches). On the build box (mac01), mac02, mac03 and mac04, the admin's public key in `authorized_keys`, with Remote Login on | where ssh looks; `docker-compose.yml` binds it **read-only** into local's and e2e's api and worker (`/home/node/.ssh`), and `setup-repo` adds the same bind to a deployed stack's `mounts.yml` for an ssh-origin repo. The admin's two files bind read-only into the admin's container | none — the keys are the operator's | step 2 (`mkdir`); the key and aliases by the operator; the admin's: "The admin", step 2 | an ssh-origin repo (`_docs/repo-management.md` §7.1) cannot fetch or push. A missing folder is created by Docker on the first `up`. Without the admin's key on a box, or with Remote Login off, the admin cannot reach it: no build, no sweep, no deploy there |
 | `/var/run/docker.sock` | OrbStack's Docker socket | the one daemon; bound into every stack's worker (local through `docker-compose.override.yml`), into the box's `janitor` (`rogo-box`) and into Alloy | none — OrbStack's | installing OrbStack (step 2) | no preview starts, the leftover reaper skips every pass, the janitor cannot run, and no container's logs reach Loki |
 | `~/.orbstack/log/vmgr*.log` | OrbStack's VM log, **read** by the host check, never written | OrbStack writes it | none | OrbStack | the host check's `vm-log` check alarms that it is blind |
@@ -872,7 +873,6 @@ The full layout and its rules: `_docs/repo-management.md`.
   uses for a repo whose preview runs on another machine. **Not** clones or
   worktrees — those are under `SOURCE_ROOT` (`_repos/<repo>.git`,
   `_repos/<repo>-worktrees/`), reached through the `mounts.yml` binds
-- `_<env>/backups` (`BACKUP_DIR`) — dumps
 - `_<env>/builds/<sha>` — the detached build worktrees
 - `_repos/<repo>-<env>/.deploy/{current,previous,env,env.rogo}` — the deploy
   record plus the two compose interpolation files, regenerated every run
@@ -1093,9 +1093,8 @@ Then edit `_prod/.env`:
   `ROGO_DOCKER_GID=<docker-gid>` (on OrbStack the host's own `stat` of the
   socket answers wrongly), and the `ROGO_PROVIDER_*_URL` lines of step 0.
 - **The deployer's keys:** `DEPLOY_DUMP_SERVICE=postgres`, `DEPLOY_DUMP_USER=rogo`,
-  `DEPLOY_DUMP_DB=rogo`, so it dumps before every deploy; optionally
-  `DEPLOY_DUMP_KEEP` (pre-deploy dumps kept after a PASS, default 3, never
-  below 2).
+  `DEPLOY_DUMP_DB=rogo`, so it dumps before every deploy, and
+  `ROGO_STORAGE_ROOT` and `ROGO_STORAGE_BACKUPS`, the drive and the folder the dumps go to.
 - **Optional brakes:** `JANITOR_*` (the janitor sidecar) and `CR_REAPER_*` (the
   leftover reaper) — `_docs/environments.md`, "Disk on the box". A new box has
   nothing to remove, so the defaults are fine; `report-only` is the brake for a

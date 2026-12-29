@@ -18,13 +18,13 @@ git -C $ROOT/shyfox/rogo-core/_repos/rogo-core-prod diff --name-only <prev> <sha
 == build
 docker image inspect -f '{{.Id}}' rogo-core-api:<sha>
 docker image inspect -f '{{.Id}}' rogo-core-web:<sha>
-docker compose exec -T postgres sh -c 'pg_dump -U rogo -d rogo -Fc -f /tmp/pre-deploy-<sha>.dump'
-docker compose cp postgres:/tmp/pre-deploy-<sha>.dump $ROOT/shyfox/rogo-core/_prod/backups/pre-deploy-<sha>.dump
-docker compose exec -T postgres rm -f /tmp/pre-deploy-<sha>.dump
+docker ps -q --filter label=com.docker.compose.project=rogo-core-prod --filter label=com.docker.compose.service=postgres
+docker exec pg-1 pg_dump -U rogo -d rogo -Fc
+docker exec -i pg-1 pg_restore -f /dev/null
 == migrate
 == up
 docker compose up -d temporal-bootstrap
-docker compose up -d --wait --wait-timeout 600 --no-build api worker web proxy loki alloy tempo prometheus grafana temporal-ui backup
+docker compose up -d --wait --wait-timeout 600 --no-build api worker web proxy loki alloy tempo prometheus grafana temporal-ui
 docker ps -aq --filter label=com.docker.compose.project=rogo-core-prod --filter label=com.docker.compose.service=janitor
 docker ps -q --filter label=com.docker.compose.project=rogo-box --filter label=com.docker.compose.service=janitor
 == verify

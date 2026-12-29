@@ -35,6 +35,7 @@ import {
 } from '../../read-cr-state-view.js';
 import type {
   ChangeRequestFacts,
+  FactsAsked,
   HostMerge,
   PipelineFactsReader,
   RecordFacts,
@@ -118,12 +119,20 @@ export class FakePipelineFacts implements PipelineFactsReader {
     return Promise.all(selected.map(({ cr, projection }) => this.factsOf(cr, projection)));
   }
 
-  async byIds(changeRequestIds: string[]): Promise<ChangeRequestFacts[]> {
-    const asked = new Set(changeRequestIds);
+  async byIds(changeRequestIds: string[], asked?: FactsAsked): Promise<ChangeRequestFacts[]> {
+    const ids = new Set(changeRequestIds);
     return Promise.all(
       this.crs()
-        .filter((cr) => asked.has(cr.id))
-        .map((cr) => this.factsOf(cr)),
+        .filter((cr) => ids.has(cr.id))
+        .map(async (cr) => {
+          const facts = await this.factsOf(cr);
+          if (asked === undefined) delete facts.design;
+          if (asked !== 'overlap') {
+            delete facts.overlapSources;
+            delete facts.overlapIdentity;
+          }
+          return facts;
+        }),
     );
   }
 

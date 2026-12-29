@@ -261,6 +261,20 @@ export function describePipelineViewContract(
       expect(normal).not.toHaveProperty('positionVersion');
     });
 
+    it('reads the design and the overlap facts by id only when asked for', async () => {
+      const id = await h.write.changeRequest({ status: 'draft', createdAt: ago(10) });
+      const [plain] = await h.facts.byIds([id]);
+      expect(plain).not.toHaveProperty('design');
+      expect(plain).not.toHaveProperty('overlapIdentity');
+      const [designed] = await h.facts.byIds([id], 'design');
+      expect(designed).toHaveProperty('design');
+      expect(designed).not.toHaveProperty('overlapIdentity');
+      const [whole] = await h.facts.byIds([id], 'overlap');
+      expect(whole).toHaveProperty('overlapSources');
+      expect(whole).toHaveProperty('overlapIdentity');
+      expect(whole).toMatchObject({ ...plain, design: designed?.design });
+    });
+
     it('a draft is queued, at Queued', async () => {
       const id = await h.write.changeRequest({ status: 'draft', createdAt: ago(10) });
       expect(await stateOf(id)).toMatchObject({ state: 'queued', attention: null });

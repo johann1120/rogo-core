@@ -1,5 +1,5 @@
 import { PRODUCT_ACT_INPUTS as inputs } from '@rogo/api-schemas';
-import type { SiteControlName } from '@rogo/site-api';
+import { SITE_REQUEST_ACTS, type SiteControlName } from '@rogo/site-api';
 import type { z } from 'zod';
 import { siteProductAccess } from '../../../organization/core/ports/SiteCallers.port.js';
 import type { Viewer } from '../../../shared/core/domain/access-scope.js';
@@ -145,7 +145,7 @@ function proposalSubject(args: { productId: string }) {
 
 export function siteActs() {
   return [
-    ...(['start', 'hold', 'resume', 'cancel', 'release'] as const).map((name) => controlAct(name)),
+    ...SITE_REQUEST_ACTS.map((name) => controlAct(name)),
     act(
       'site_proposal_accept',
       inputs.site_proposal_accept,

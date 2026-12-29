@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { siteOpIdSchema } from './op-id.js';
 
 export const SITE_CONTROLS = ['start', 'hold', 'resume', 'cancel', 'release'] as const;
-export const siteControlNameSchema = z.enum(SITE_CONTROLS);
-export type SiteControlName = z.infer<typeof siteControlNameSchema>;
+export const SITE_REQUEST_ACTS = [...SITE_CONTROLS, 'close'] as const;
+export type SiteControlName = (typeof SITE_REQUEST_ACTS)[number];
 
 export const siteControlSchema = z.discriminatedUnion('offered', [
   z.object({ offered: z.literal(true) }),
@@ -21,6 +21,7 @@ export const siteRequestControlsSchema = z.object({
   resume: siteControlSchema,
   cancel: siteControlSchema,
   release: siteControlSchema,
+  close: siteControlSchema.optional(),
   held: siteHoldSchema.nullable(),
   preview: z.string().nullable(),
 });
@@ -33,12 +34,16 @@ export const siteControlBodySchema = z.object({
 export type SiteControlBody = z.infer<typeof siteControlBodySchema>;
 
 export const siteControlResultSchema = z.object({
-  act: siteControlNameSchema,
+  act: z.enum(SITE_CONTROLS),
   done: z.array(z.string()),
   controls: siteRequestControlsSchema,
 });
-export type SiteControlResult = z.infer<typeof siteControlResultSchema>;
+export const siteCloseResultSchema = siteControlResultSchema.extend({ act: z.literal('close') });
+export type SiteControlResult =
+  | z.infer<typeof siteControlResultSchema>
+  | z.infer<typeof siteCloseResultSchema>;
 export const siteControlReplySchema = z.object({ data: siteControlResultSchema });
+export const siteCloseReplySchema = z.object({ data: siteCloseResultSchema });
 
 export const SITE_WORK_MODES = ['accept', 'start', 'release'] as const;
 export const siteWorkModeNameSchema = z.enum(SITE_WORK_MODES);

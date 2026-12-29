@@ -114,6 +114,7 @@ const CONTROL_ACTS: ReadonlySet<SiteRouteName> = new Set([
   'resumeRequest',
   'cancelRequest',
   'releaseRequest',
+  'closeRequest',
 ]);
 
 function validBody(w: World, name: SiteRouteName): object {

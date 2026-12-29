@@ -1044,6 +1044,7 @@ import {
   CR_REAPER_MODE,
   WORKFLOW_AUTO_RETRY_CAP,
 } from '../platform/core/domain/settings/workflow.js';
+import { BackupReadinessCheck } from '../platform/core/health/BackupReadinessCheck.js';
 import { DispatchHeartbeatReadinessCheck } from '../platform/core/health/DispatchHeartbeatReadinessCheck.js';
 import { DispatchHeldReadinessCheck } from '../platform/core/health/DispatchHeldReadinessCheck.js';
 import { DispatchProgressReadinessCheck } from '../platform/core/health/DispatchProgressReadinessCheck.js';
@@ -1113,6 +1114,7 @@ import { PrismaSignalOutbox } from '../platform/infrastructure/data/prisma/Prism
 import { PrismaSiteSettingsStore } from '../platform/infrastructure/data/prisma/PrismaSiteSettingsStore.js';
 import { LexicalSimilarityIndex } from '../platform/infrastructure/data/similarity/LexicalSimilarityIndex.js';
 import { VoyageEmbeddingProvider } from '../platform/infrastructure/data/similarity/VoyageEmbeddingProvider.js';
+import { readBackupReport } from '../platform/infrastructure/disk/backup-report.js';
 import { freeDiskSpace } from '../platform/infrastructure/disk/free-space.js';
 import {
   createPortFaultWrapper,
@@ -1484,6 +1486,7 @@ import { API_VERSION } from '../version.js';
 import { workFactsOf } from '../work-tracking/core/agent-interface/facts.js';
 import { namesOf } from '../work-tracking/core/agent-interface/reads.js';
 import { WorkSignals } from '../work-tracking/core/agent-interface/signals.js';
+import { GuardedWorkItemCompletion } from '../work-tracking/core/agent-interface/work-item-completion.js';
 import { FactsWorkStatus } from '../work-tracking/core/agent-interface/work-status.js';
 import { workItemAskStart } from '../work-tracking/core/assist-starts/work-item.js';
 import { AttachmentsService } from '../work-tracking/core/attachments/attachments.js';
@@ -1532,6 +1535,7 @@ import {
   getWorkItemChangeRequests,
   registerWorkItemChangeRequests,
 } from '../work-tracking/core/ports/WorkItemChangeRequests.port.js';
+import { registerWorkItemCompletion } from '../work-tracking/core/ports/WorkItemCompletion.port.js';
 import {
   getWorkItemCreator,
   registerWorkItemCreator,
@@ -2549,6 +2553,7 @@ export async function wireSharedPorts(
     }),
   );
   registerRecordedAuthors(new RecordedAuthorResolver(getAuthorPeople));
+  registerWorkItemCompletion(new GuardedWorkItemCompletion());
   registerWorkStatus(new FactsWorkStatus({ facts: workFactsOf, names: namesOf }));
   registerRequestReads(
     new WorkItemRequestReads({
@@ -3376,6 +3381,7 @@ export async function wireSharedPorts(
       readDisks,
     ),
   );
+  registerReadinessCheck(new BackupReadinessCheck(() => readBackupReport(env.DATA_DIR)));
   // The infrastructure probes, non-blocking: they report `degraded`, never
   // refuse work. Bound to the port getters here, so the check itself holds no
   // adapter.

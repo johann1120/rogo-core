@@ -250,6 +250,11 @@ const CALLS: Record<SiteRouteName, Call> = {
     (w) => `${base}/requests/${w.itemId}/release`,
     () => ({ opId: op(), version: 'outdated' }),
   ),
+  closeRequest: send(
+    'post',
+    (w) => `${base}/requests/${w.itemId}/close`,
+    () => ({ opId: op(), version: 'outdated' }),
+  ),
   workPolicy: get(() => `${base}/work-policy`),
   saveWorkPolicy: send(
     'put',
@@ -395,6 +400,7 @@ const EXPECTED_REFUSALS: readonly SiteRouteName[] = [
   'resumeRequest',
   'cancelRequest',
   'releaseRequest',
+  'closeRequest',
   'saveWorkPolicy',
   'acceptWorkProposal',
   'declineWorkProposal',

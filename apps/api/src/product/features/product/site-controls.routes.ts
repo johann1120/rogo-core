@@ -1,5 +1,5 @@
 import {
-  SITE_CONTROLS,
+  SITE_REQUEST_ACTS,
   type SiteControlBody,
   type SiteWorkPolicyBody,
   type SiteWorkProposalAcceptBody,
@@ -50,7 +50,7 @@ siteControlsRouter.put(
   },
 );
 
-for (const act of SITE_CONTROLS)
+for (const act of SITE_REQUEST_ACTS)
   siteControlsRouter.post(
     `${PLACE}/requests/:id/${act}`,
     validate({ body: siteControlBodySchema }),

@@ -51,7 +51,11 @@ function request(members: MemberFacts[], held = false): RequestFacts {
   };
 }
 
-const ownerHold = { hold: ON, resume: off(REASONS.notHeld) };
+const ownerHold = {
+  hold: ON,
+  resume: off(REASONS.notHeld),
+  close: off(REASONS.nothingToClose),
+};
 
 describe('the stage table (2.3)', () => {
   it('no intake (its start failed): Start starts the intake, Hold, Cancel withdraws', () => {
@@ -177,6 +181,7 @@ describe('the stage table (2.3)', () => {
       resume: ON,
       cancel: off(REASONS.built),
       release: off(REASONS.held),
+      close: off(REASONS.held),
     });
     const waiting = member({ intake: intake('submitted', 'proceed') });
     expect(offersOf(request([waiting], true))).toMatchObject({
@@ -201,6 +206,9 @@ describe('the stage table (2.3)', () => {
         resume: off(REASONS.notHeld),
         cancel: off(REASONS.finished),
         release: off(REASONS.nothingToRelease),
+        close: facts.changes.some((item) => item.lifecycle === 'completed')
+          ? ON
+          : off(REASONS.nothingToClose),
       });
     }
   });
@@ -235,6 +243,22 @@ describe('a request of several parts', () => {
   it('ignores a finished part', () => {
     const done = member({ workItemId: 'w-1', state: 'done' });
     expect(offersOf(request([done, later]))).toMatchObject({ start: ON, cancel: ON });
+  });
+});
+
+describe('marking a request done', () => {
+  const finished = member({
+    workItemId: 'w-1',
+    state: 'in_progress',
+    changes: [change({ lifecycle: 'completed' })],
+  });
+  const running = member({ workItemId: 'w-2', state: 'in_progress', changes: [change()] });
+
+  it('is offered once every open part has finished, and never on hold', () => {
+    const done = member({ workItemId: 'w-3', state: 'done' });
+    expect(offersOf(request([finished, done])).close).toEqual(ON);
+    expect(offersOf(request([finished, running])).close).toEqual(off(REASONS.nothingToClose));
+    expect(offersOf(request([finished], true)).close).toEqual(off(REASONS.held));
   });
 });
 

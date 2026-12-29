@@ -185,6 +185,7 @@ export const PRODUCT_ACT_INPUTS = {
   site_request_resume: siteControlArgs,
   site_request_cancel: siteControlArgs,
   site_request_release: siteControlArgs,
+  site_request_close: siteControlArgs,
   site_proposal_accept: z.object({
     ...write,
     productId: z.uuid(),

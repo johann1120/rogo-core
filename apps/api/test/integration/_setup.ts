@@ -151,6 +151,7 @@ import {
 } from '../../src/shared/core/ports/PlaceEvents.port.js';
 import { workFactsOf } from '../../src/work-tracking/core/agent-interface/facts.js';
 import { namesOf } from '../../src/work-tracking/core/agent-interface/reads.js';
+import { GuardedWorkItemCompletion } from '../../src/work-tracking/core/agent-interface/work-item-completion.js';
 import { FactsWorkStatus } from '../../src/work-tracking/core/agent-interface/work-status.js';
 import { attachmentSubjectResolvers } from '../../src/work-tracking/core/attachments/subject-customers.js';
 import {
@@ -180,6 +181,10 @@ import {
   registerRequestWrites,
   resetRequestWrites,
 } from '../../src/work-tracking/core/ports/RequestWrites.port.js';
+import {
+  registerWorkItemCompletion,
+  resetWorkItemCompletion,
+} from '../../src/work-tracking/core/ports/WorkItemCompletion.port.js';
 import {
   registerWorkItemEdits,
   resetWorkItemEdits,
@@ -1608,6 +1613,7 @@ export function buildTestApp(people?: PeopleStore): TestHarness {
       changed: (customerId, id) => signalRequest(customerId, id),
     }),
   );
+  registerWorkItemCompletion(new GuardedWorkItemCompletion());
   registerWorkStatus(new FactsWorkStatus({ facts: workFactsOf, names: namesOf }));
   registerRequestReads(
     new WorkItemRequestReads({
@@ -2276,6 +2282,7 @@ export function resetAllPorts(): void {
   resetAuthorPeople();
   resetRecordedAuthors();
   resetRequestReads();
+  resetWorkItemCompletion();
   resetWorkStatus();
   resetWorkItemNoteStore();
   resetForwardedQuestionStore();

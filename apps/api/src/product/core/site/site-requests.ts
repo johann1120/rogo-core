@@ -41,6 +41,7 @@ export interface SiteWorkPlace {
   productId: string;
   projectIds: readonly string[] | null;
   canAnswer?: (projectId: string) => Promise<boolean>;
+  canControl?: () => Promise<boolean>;
 }
 
 export interface SiteRequestsDeps {
@@ -90,6 +91,7 @@ export function decodeCursor(text: string): RequestCursor {
 type ReadScope = RequestScope & {
   productId?: string;
   canAnswer?: SiteWorkPlace['canAnswer'];
+  canControl?: SiteWorkPlace['canControl'];
 };
 
 export interface OwnerFacts {
@@ -166,6 +168,7 @@ export class SiteRequests {
       projectIds,
       me,
       canAnswer: place.canAnswer,
+      canControl: place.canControl,
     };
   }
 
@@ -359,7 +362,8 @@ export class SiteRequests {
     viewer: Viewer,
   ): Promise<ProgressRequest[]> {
     const members = drafts.flatMap((draft) => draft.parts ?? [draft]);
-    const [owner, asking, waits] = await Promise.all([
+    const [canClose, owner, asking, waits] = await Promise.all([
+      scope.canControl?.() ?? false,
       this.ownerRead(scope, drafts),
       this.asking(scope.customerId, members),
       this.deps.waits.of(
@@ -387,9 +391,10 @@ export class SiteRequests {
           ? {
               ...progressOf(draft),
               ...ownerOf(owner, heldOf),
+              canClose,
               parts: await Promise.all(draft.parts.map((member) => part(member, heldOf))),
             }
-          : part(draft, heldOf);
+          : { ...(await part(draft, heldOf)), canClose };
       }),
     );
   }

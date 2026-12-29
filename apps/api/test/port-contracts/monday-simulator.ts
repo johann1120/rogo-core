@@ -148,10 +148,16 @@ export class MondaySimulator {
           id: SIM.columns.devStatus,
           title: 'Status',
           type: 'status',
-          labels: ['In progress', 'Done', 'Canceled', 'Deferred'],
+          labels: ['In progress', 'Done', 'Canceled', 'Deferred', 'Queued', 'Building'],
         },
       ],
     });
+  }
+
+  rollUpDevStatus(): this {
+    const column = this.columnOf(SIM.developmentBoard, SIM.columns.devStatus);
+    if (column) column.calculated = true;
+    return this;
   }
 
   readonly fetch: typeof fetch = async (url, init) => {
@@ -307,6 +313,31 @@ export class MondaySimulator {
     return this.boards.get(boardId)?.columns.find((column) => column.id === columnId);
   }
 
+  private rolledUp(item: SimItem, column: SimColumn): Map<string, number> {
+    const children = [...this.items.values()].filter((child) => child.parentId === item.id);
+    const counts = new Map<string, number>();
+    if (children.length === 0) {
+      const label = String(this.render(item, column)['text']);
+      const index = column.labels.indexOf(label);
+      if (index !== -1) counts.set(String(index + 1), 1);
+      return counts;
+    }
+    for (const child of children)
+      for (const [key, count] of this.rolledUp(child, column))
+        counts.set(key, (counts.get(key) ?? 0) + count);
+    return counts;
+  }
+
+  private shownValue(item: SimItem, column: SimColumn): Record<string, unknown> {
+    const value = this.render(item, column);
+    if (column.type !== 'status' || column.calculated !== true) return value;
+    return {
+      ...value,
+      text: '',
+      battery_value: [...this.rolledUp(item, column)].map(([key, count]) => ({ key, count })),
+    };
+  }
+
   private render(item: SimItem, column: SimColumn): Record<string, unknown> {
     const stored = item.values[column.id];
     const base = { id: column.id, type: column.type, column: { title: column.title } };
@@ -359,7 +390,8 @@ export class MondaySimulator {
     }
   }
 
-  private shown(item: SimItem, cols: unknown): Record<string, unknown> {
+  private shown(item: SimItem, cols: unknown, query: string): Record<string, unknown> {
+    const rollups = /column_values\([^)]*capabilities: \[CALCULATED\]/.test(query);
     const columns = this.boards.get(item.boardId)?.columns ?? [];
     const wanted = Array.isArray(cols) ? (cols as string[]) : null;
     return {
@@ -382,7 +414,8 @@ export class MondaySimulator {
       creator_id: item.creatorId,
       column_values: columns
         .filter((column) => wanted === null || wanted.includes(column.id))
-        .map((column) => this.render(item, column)),
+        .filter((column) => rollups || column.type !== 'status' || column.calculated !== true)
+        .map((column) => this.shownValue(item, column)),
       assets: item.assets.map((asset) => ({
         id: asset.id,
         name: asset.name,
@@ -398,6 +431,7 @@ export class MondaySimulator {
     limit: number,
     cols: unknown,
     newestFirst: boolean,
+    query: string,
   ) {
     const all = [...this.items.values()]
       .filter((item) => item.boardId === boardId)
@@ -408,7 +442,7 @@ export class MondaySimulator {
     const next = offset + size;
     return {
       cursor: next < all.length ? cursorOf(boardId, next, newestFirst) : null,
-      items: all.slice(offset, next).map((item) => this.shown(item, cols)),
+      items: all.slice(offset, next).map((item) => this.shown(item, cols, query)),
     };
   }
 
@@ -449,6 +483,24 @@ export class MondaySimulator {
           ],
         };
       }
+      case 'RogoColumnLabels': {
+        const [boardId] = variables['board'] as string[];
+        const cols = variables['cols'] as string[];
+        return {
+          boards: [
+            {
+              columns: (this.boards.get(boardId ?? '')?.columns ?? [])
+                .filter((column) => cols.includes(column.id))
+                .map((column) => ({
+                  id: column.id,
+                  settings: {
+                    labels: column.labels.map((label, index) => ({ id: index + 1, label })),
+                  },
+                })),
+            },
+          ],
+        };
+      }
       case 'RogoRecent':
       case 'RogoCandidates':
       case 'RogoDevItems': {
@@ -462,6 +514,7 @@ export class MondaySimulator {
                 Number(variables['limit']),
                 variables['cols'],
                 operation === 'RogoCandidates' || operation === 'RogoRecent',
+                query,
               ),
             },
           ],
@@ -478,6 +531,7 @@ export class MondaySimulator {
             Number(variables['limit']),
             variables['cols'],
             order === 'n',
+            query,
           ),
         };
       }
@@ -494,7 +548,7 @@ export class MondaySimulator {
         return {
           items: (variables['ids'] as string[]).flatMap((id) => {
             const item = this.items.get(id);
-            return item === undefined ? [] : [this.shown(item, variables['cols'])];
+            return item === undefined ? [] : [this.shown(item, variables['cols'], query)];
           }),
         };
       }
@@ -552,7 +606,7 @@ export class MondaySimulator {
             {
               subitems: [...this.items.values()]
                 .filter((item) => item.parentId === parent)
-                .map((item) => this.shown(item, null)),
+                .map((item) => this.shown(item, null, query)),
             },
           ],
         };

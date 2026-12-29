@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
+set -uo pipefail
+
+main() {
+
+PROG="$(basename "$0")"
+SELF="$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")"
+HERE="$(dirname "$SELF")"
+
+STATUS_FILE=""
+report() {
+  local ok="$1" message
+  [ -n "$STATUS_FILE" ] || return 0
+  message="$(printf '%s' "$2" | tr -d '"\\' | tr '[:cntrl:]' ' ')"
+  mkdir -p "$(dirname "$STATUS_FILE")" &&
+    printf '{"ok":%s,"at":"%s","message":"%s"}\n' "$ok" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$message" >"$STATUS_FILE.new" &&
+    mv -f "$STATUS_FILE.new" "$STATUS_FILE"
+}
+die() {
+  local already=0
+  printf '%s: BACKUP FAILED: %s\n' "$PROG" "$*" >&2
+  [ -n "$STATUS_FILE" ] && grep -q '"ok":false' "$STATUS_FILE" 2>/dev/null && already=1
+  report false "$*"
+  if [ "$already" -eq 0 ] && command -v osascript >/dev/null 2>&1; then
+    bounded 15 osascript -e 'on run argv' -e 'display notification (item 1 of argv) with title "Rogo BACKUP FAILED"' -e 'end run' "$*" >/dev/null 2>&1
+  fi
+  exit 1
+}
+say() { printf '%s: %s\n' "$PROG" "$*"; }
+
+MODE="${1:-}"
+case "$MODE" in
+  daily)      [ $# -eq 1 ] || { printf 'usage: %s daily | check | pre-deploy <sha>\n' "$PROG" >&2; exit 2; } ;;
+  check)      [ $# -eq 1 ] || { printf 'usage: %s daily | check | pre-deploy <sha>\n' "$PROG" >&2; exit 2; } ;;
+  pre-deploy) [[ "${2:-}" =~ ^[0-9a-f]{7,40}$ ]] || { printf 'usage: %s pre-deploy <sha>\n' "$PROG" >&2; exit 2; } ;;
+  *)          printf 'usage: %s daily | check | pre-deploy <sha>\n' "$PROG" >&2; exit 2 ;;
+esac
+
+# shellcheck source=../box-janitor/bounded.sh
+. "$HERE/../box-janitor/bounded.sh" || die "cannot load bounded.sh"
+# shellcheck source=storage-lib.sh
+. "$HERE/storage-lib.sh" || die "cannot load storage-lib.sh"
+
+ENV_FILE="${ROGO_STORAGE_ENV_FILE:-}"
+[ -n "$ENV_FILE" ] || ENV_FILE="$(storage_env_file "$SELF")" || die "no env file for $SELF"
+[ -f "$ENV_FILE" ] || die "$ENV_FILE is missing"
+STATUS_FILE="$(dirname "$ENV_FILE")/data/backup/status.json"
+key() { storage_env_key "$ENV_FILE" "$1"; }
+
+TOUCH_TIMEOUT="${ROGO_STORAGE_TIMEOUT:-10}"
+DUMP_TIMEOUT="${ROGO_BACKUP_TIMEOUT:-1800}"
+FRESH_MINUTES=1380
+
+ROOT="$(key ROGO_STORAGE_ROOT)"
+[ -n "$ROOT" ] || die "ROGO_STORAGE_ROOT is not set in $ENV_FILE — backups go to the storage drive only"
+FOLDER="$(key ROGO_STORAGE_BACKUPS)"
+[ -n "$FOLDER" ] || FOLDER="$(storage_box_folder "$ENV_FILE")/backups" || die "no backup folder for $ENV_FILE"
+case "/$FOLDER/" in */../*|//*) die "ROGO_STORAGE_BACKUPS='$FOLDER' is not a folder under the share" ;; esac
+DIR="$ROOT/rogo/$FOLDER"
+
+bounded "$TOUCH_TIMEOUT" test -f "$ROOT/rogo/.rogo-storage-root" \
+  || die "the storage drive is not available at $ROOT/rogo — no backup was taken"
+bounded "$TOUCH_TIMEOUT" mkdir -p "$DIR" || die "cannot make $DIR"
+PROBE="$DIR/.probe-$$"
+bounded "$TOUCH_TIMEOUT" touch "$PROBE" || die "cannot write to $DIR"
+bounded "$TOUCH_TIMEOUT" rm -f "$PROBE"
+if [ "$MODE" = check ]; then say "storage ready at $DIR"; exit 0; fi
+
+if [ "$MODE" = daily ]; then
+  fresh="$(bounded "$TOUCH_TIMEOUT" find "$DIR" -maxdepth 1 -name 'rogo-*.dump' -mmin "-$FRESH_MINUTES")" \
+    || die "cannot list $DIR"
+  if [ -n "$fresh" ]; then
+    report true "today's backup is on storage"
+    say "today's backup is already on storage"
+    exit 0
+  fi
+  NAME="rogo-$(date -u +%Y%m%dT%H%M%S).dump"
+else
+  NAME="pre-deploy-$2.dump"
+fi
+
+SERVICE="$(key DEPLOY_DUMP_SERVICE)"
+[ -n "$SERVICE" ] || die "DEPLOY_DUMP_SERVICE is not set in $ENV_FILE"
+PROJECT="$(key ROGO_PROJECT)"
+[ -n "$PROJECT" ] || die "ROGO_PROJECT is not set in $ENV_FILE"
+DB_USER="$(key DEPLOY_DUMP_USER)"
+DB_NAME="$(key DEPLOY_DUMP_DB)"
+CONTAINER="$(bounded 30 docker ps -q --filter "label=com.docker.compose.project=$PROJECT" --filter "label=com.docker.compose.service=$SERVICE")" \
+  || die "docker did not answer"
+[ -n "$CONTAINER" ] || die "no running $SERVICE in $PROJECT"
+[ "$(printf '%s\n' "$CONTAINER" | wc -l | tr -d ' ')" = 1 ] || die "more than one $SERVICE in $PROJECT"
+
+PARTIAL="$DIR/.partial-$NAME"
+trap 'bounded "$TOUCH_TIMEOUT" rm -f "$PARTIAL"' EXIT
+bounded "$DUMP_TIMEOUT" sh -c 'docker exec "$1" pg_dump -U "$2" -d "$3" -Fc > "$4"' sh \
+  "$CONTAINER" "${DB_USER:-postgres}" "${DB_NAME:-postgres}" "$PARTIAL" \
+  || die "the dump did not finish"
+bounded "$DUMP_TIMEOUT" sh -c 'docker exec -i "$1" pg_restore -f /dev/null < "$2"' sh "$CONTAINER" "$PARTIAL" \
+  || die "the dump on storage does not read back"
+bounded "$TOUCH_TIMEOUT" mv -f "$PARTIAL" "$DIR/$NAME" || die "cannot finish $DIR/$NAME"
+trap - EXIT
+report true "saved $NAME"
+say "saved $DIR/$NAME"
+exit 0
+
+}
+
+main "$@"

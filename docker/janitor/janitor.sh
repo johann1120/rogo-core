@@ -5,7 +5,7 @@
 #
 # Every stack on the box (local, develop, prod, e2e, CR previews) shares one Docker daemon, so
 # one janitor per daemon: it runs as the `janitor` service of docker-compose.box.yml, in the
-# official `docker:<version>-cli` image with the host's socket, a container loop like `backup`
+# official `docker:<version>-cli` image with the host's socket, a container loop
 # (not cron/launchd — the same compose runs unchanged on any box). Read
 # `_docs/environments.md`, "Disk on the box", first.
 #

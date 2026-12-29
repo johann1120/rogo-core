@@ -68,8 +68,9 @@ for a customer's Product site. It is off unless `SITE_PORT` and its three certif
 set and grants are stored ([../environments.md](../environments.md)); its rules are
 `arch.product`, "The site API".
 
-Production adds two containers in `docker-compose.prod.yml`: `proxy` (Caddy, the one origin in
-front of `api` and `web`) and `backup` (a daily `pg_dump -Fc`, the last 3 kept on the box, older ones on the storage root). Each box also
+Production adds one container in `docker-compose.prod.yml`: `proxy` (Caddy, the one origin in
+front of `api` and `web`). Its database backups go straight to the storage drive
+(`scripts/storage/rogo-backup`, run on the host). Each box also
 runs one `rogo-box` project (`docker-compose.box.yml`) whose only service is the `janitor`. A
 change request's browser verification runs on a short-lived stack built from
 `docker-compose.verification.yml` on top of the e2e file.

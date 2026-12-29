@@ -7,7 +7,7 @@
 # NODE_ENV=production, no --inspect, no compose watch, every host port bound
 # to 127.0.0.1 (Tailscale is the only public ingress — decisions 3/4), Grafana
 # anonymous access off, DEPLOY_SHA required (no "dev" default), and a `proxy`
-# (Caddy) + `backup` sidecar that dev never runs. The janitor is the box's, not
+# (Caddy) that dev never runs. The janitor is the box's, not
 # prod's: docker-compose.box.yml.
 #
 # Host ports: each `127.0.0.1:${PROD_<X>_PORT:-<n>}:<port>`, the default being
@@ -219,32 +219,6 @@ services:
   # Phase 5; the deployer also dumps before every migration (`~/bin/rogo-deploy`)
   # step 5). A container loop, not cron/launchd, so the same image runs
   # unchanged on mac02 or any other box (portability rules).
-  backup:
-    image: pgvector/pgvector:pg18
-    restart: unless-stopped
-    environment:
-      PGHOST: postgres
-      PGPORT: "5432"
-      PGUSER: rogo
-      PGPASSWORD: rogo
-      PGDATABASE: rogo
-    volumes:
-      - ${BACKUP_DIR:?BACKUP_DIR is required}:/backups
-    depends_on:
-      postgres: { condition: service_healthy }
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        set -eu
-        while true; do
-          stamp=$$(date +%Y%m%dT%H%M%S)
-          echo "backup: dumping rogo-$$stamp.dump"
-          pg_dump -Fc -f "/backups/rogo-$$stamp.dump"
-          ls -1t /backups/rogo-*.dump | tail -n +4 | xargs -r rm --
-          sleep 86400
-        done
-    networks: [rogo]
-
   loki:
     restart: unless-stopped
     ports: !override ["127.0.0.1:${PROD_LOKI_PORT:-19505}:3100"]

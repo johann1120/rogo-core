@@ -455,6 +455,7 @@ declareSite('work.control', 'sitePlace', [
   `POST ${SITE_PLACE}/requests/:id/hold`,
   `POST ${SITE_PLACE}/requests/:id/resume`,
   `POST ${SITE_PLACE}/requests/:id/cancel`,
+  `POST ${SITE_PLACE}/requests/:id/close`,
   `POST ${SITE_PLACE}/requests/:id/release`,
   `GET ${SITE_PLACE}/work-policy`,
   `PUT ${SITE_PLACE}/work-policy`,

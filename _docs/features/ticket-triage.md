@@ -42,6 +42,9 @@ Both Modules columns must target the same board. Both Product columns must targe
 and Tickets link columns by ID. Similar names can belong to obsolete links. If Monday
 omits partner metadata, discovery checks for matching links in both directions.
 Connect refuses an unverified pair or missing labels. Discovery supplies the available Severity and Development Type labels and includes Monday roll-up columns.
+The Development Status may be a roll-up: an item without subitems has its own label, a parent has the
+label its subitems share, and a parent whose subitems differ reads as open. Replacing a mapped column
+changes its ID, so connect again with the new one.
 
 ## What happens during a pass
 

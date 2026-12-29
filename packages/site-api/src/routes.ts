@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import { siteAreasReplySchema } from './areas.js';
 import { siteComponentsReplySchema } from './components.js';
 import {
+  siteCloseReplySchema,
   siteControlBodySchema,
   siteControlReplySchema,
   siteWorkPolicyBodySchema,
@@ -331,6 +332,13 @@ export const SITE_ROUTES = {
     query: sitePlaceQuerySchema,
     body: siteControlBodySchema,
     reply: siteControlReplySchema,
+  },
+  closeRequest: {
+    method: 'POST',
+    path: `${SITE_PLACE_PATH}/requests/:id/close`,
+    query: sitePlaceQuerySchema,
+    body: siteControlBodySchema,
+    reply: siteCloseReplySchema,
   },
   workPolicy: {
     method: 'GET',

@@ -530,6 +530,7 @@ const productWrites: Record<keyof typeof PRODUCT_ACT_INPUTS, Permission> = {
   site_request_resume: 'work.control',
   site_request_cancel: 'work.control',
   site_request_release: 'work.control',
+  site_request_close: 'work.control',
   site_proposal_accept: 'work.control',
   site_proposal_decline: 'work.control',
   attachment_move: 'work.edit',

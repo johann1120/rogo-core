@@ -112,7 +112,6 @@ $SOURCE_ROOT/
     │   ├── mounts.yml                per-product _repos binds — Rogo's own product only
     │   ├── data/                     DATA_DIR
     │   ├── admin/                    the admin's deployment snapshot     recipe makes; admin's agent writes [Rogo's own product]
-    │   ├── backups/                  pre-deploy dumps                    deployer                  [A only]
     │   └── builds/<sha>/             the tree each deploy was built from deployer                  [A only]
     ├── _prod/                        prod environment — same shape as _develop
     └── _<name>/                      a named instance, e.g. _prod-2 — same shape as _prod        [named]
@@ -162,7 +161,6 @@ rogo-admin.
 | `.env` | the environment's configuration and secrets, mode 600. The one file the deployer hands the recipe (as a path, `SECRETS_FILE`) and Docker reads (`COMPOSE_ENV_FILES` / `--env-file`). | you write; the deployer reads `PUBLIC_HOST` and the `DEPLOY_DUMP_*` keys by name; the recipe and the app read the rest |
 | `admin/` | Rogo's own product only: where the admin's agent writes this instance's deployment snapshot, `deployment.json` (`_plans/deploy-instances.md` 3.2), replaced atomically. Bound **read-only** into the api at `/run/rogo/admin`, as a directory because an atomic `mv` replaces the file a single-file bind would pin. Rogo's recipe creates it before any compose call, so Docker never makes it root-owned. Local's is `_local/admin/`, named by `ROGO_ADMIN_DIR` in local's `.env`; without that key local mounts an empty volume. | the admin's agent writes; the api reads |
 | `data/` | `DATA_DIR` — the app's filesystem state between restarts. For Rogo: prompts, fixtures, `cr-test/seeds`, `preview/`, `harness/<id>/`, `worktrees/` (read-only checkouts of the governed repos for intake, run analysis and chats). Legacy attachment bytes remain here only until the leased migration moves them. Mutable document, evidence and attachment content is in Postgres shared blobs and database backups. The one folder under `_<env>/` a **Rogo** container mounts. | the app |
-| `backups/` | the dump the deployer takes before a deploy, when `.env` names a `DEPLOY_DUMP_SERVICE`; after a PASS it keeps the newest `DEPLOY_DUMP_KEEP` (default 3) | deployer |
 | `builds/<sha>/` | the exact tree a deploy was built from; what `rollback` returns to | deployer |
 | `mounts.yml` | which products' `_repos` this **Rogo stack** binds (§6). Only the product that *is* Rogo has one; a governed product's `_repos` is named *in* Rogo's file, not in its own. | you write; Rogo's recipe appends it to `COMPOSE_FILE` |
 | `services/<repo>/` | a C repo's runtime (§1a): `.env`, mode 600, holds every key the service's containers read; `data/` is its state, bound by the service's own compose and by no Rogo container (R11) — apart from a Hermes home, which is a named volume and leaves only its backups in `data/hermes-backups/` (§4); `builds/`, when the service builds, is its build folder (the admin's); beside them, the operator's behaviour snapshots of the running service. `services` is reserved: no repo may be named `services`, or this folder collides with its `_local/<repo>/`. | you write; the service's compose and its `scripts/` read |
@@ -318,7 +316,7 @@ storage check takes the drive's path from the env file's keys (§5), never from 
 
 **R17. The storage root holds cold data, and nothing that does work needs it.** A third root beside
 `SOURCE_ROOT` and `DATA_DIR`: one drive, outside `SOURCE_ROOT`, for what is written once and read
-rarely — the admin's image registry, the drive's copies of prod's dumps. The box the drive is
+rarely — the admin's image registry, prod's database dumps. The box the drive is
 attached to sees the volume itself (`/Volumes/Storage01`); every other box mounts the drive's
 `rogo/` folder over SMB the way Finder does, at `/Volumes/rogo`, so its root is `/Volumes`
 (`_docs/deploy.md` step 7a). Only `rogo/` is shared, so `<root>/rogo/…` is one layout on every box:
@@ -342,8 +340,9 @@ $ROGO_STORAGE_ROOT/
   `<root>/rogo-admin/` and the folder of the environment it copies for (prod's dumps, into
   `<root>/rogo/shyfox/rogo/_prod/backups/`). NEVER another box's or another environment's.
 - A missing, unmounted or unmarked root degrades the feature that uses it — that feature says so
-  and carries on, or its one service waits — and NEVER the stack: no boot, preflight, deploy or
-  `verify` refuses on it. A root without its marker is unset: an unplugged macOS volume leaves
+  and carries on, or its one service waits — and NEVER the running stack: no boot and no `verify`
+  refuses on it. One exception: a deploy or rollback that takes a database backup is refused, because
+  the backup goes to the drive and nowhere else. A root without its marker is unset: an unplugged macOS volume leaves
   `/Volumes/<name>` a writable folder on the boot disk. The drive's own box proves the root by the
   drive's marker, every other box its mount by the share's.
 - NEVER bind the SMB share into a container: an SMB share bind-mounted into OrbStack can hang
@@ -434,7 +433,7 @@ recipe untouched.
 
 | Reader | Keys |
 |---|---|
-| the deployer, any product | `PUBLIC_HOST` — refused without it. `DEPLOY_DUMP_SERVICE` optional: the compose service to dump before a deploy; absent means no dump. `DEPLOY_DUMP_USER`, `DEPLOY_DUMP_DB` with it. `DEPLOY_DUMP_KEEP` optional: how many pre-deploy dumps a PASS keeps, newest first — default 10, never below 2. |
+| the deployer, any product | `PUBLIC_HOST` — refused without it. `DEPLOY_DUMP_SERVICE` optional: the compose service to dump before a deploy; absent means no dump. `DEPLOY_DUMP_USER`, `DEPLOY_DUMP_DB` with it. `ROGO_STORAGE_ROOT` and `ROGO_STORAGE_BACKUPS`, required with it: the dump goes to the storage drive only, and a deploy that cannot write it is refused. |
 | Rogo's recipe | everything `.env.prod.example` lists — refused on a missing key. Optional in any environment: `ROGO_ENV` (default: the environment the folder names). A named production instance (§2) additionally: `ROGO_PROJECT` and every `PROD_*_PORT` (`PROD_PROXY_PORT`, `PROD_POSTGRES_PORT`, `PROD_REDIS_PORT`, `PROD_TEMPORAL_PORT`, `PROD_TEMPORAL_UI_PORT`, `PROD_LOKI_PORT`, `PROD_TEMPO_PORT`, `PROD_TEMPO_OTLP_HTTP_PORT`, `PROD_TEMPO_OTLP_GRPC_PORT`, `PROD_PROMETHEUS_PORT`, `PROD_GRAFANA_PORT`), commented-optional in `.env.prod.example` with `_prod`'s values as defaults. `ROGO_API_ORIGIN`, `ROGO_WEB_ORIGIN_LOCAL` and `ROGO_LOKI_URL` are optional overrides of what the recipe derives from those ports. The deployer exports all of these from the `.env`, so an older recipe, which reads them from its shell, honours them on a rollback. Develop additionally: `SHARED_COMPOSE_PROJECT` (= local's project, `rogo-local`), `DEVELOP_ORIGIN`, `DEV_GRAFANA_URL`, `ROGO_CR_SEEDS`, `ROGO_DOCKER_GID` (optional; defaults to the socket's gid), `DEPLOY_GUARDS=off` (skips the version, temporal and migration guards — develop's CRs are throwaway; never in prod). |
 | another product's recipe and app | whatever that product's `_rogo/deploy.sh` and app read — e.g. ledgerly: `LEDGERLY_PORT`. The file reaches the container whole (`--env-file`). |
 

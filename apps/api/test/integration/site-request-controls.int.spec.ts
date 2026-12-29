@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   type SiteControlName,
   type SiteRequestControls,
+  siteCloseReplySchema,
   siteControlReplySchema,
   siteErrorSchema,
   siteWorkPolicyReplySchema,
@@ -14,6 +15,7 @@ import {
   IntakeActionError,
 } from '../../src/change-requests/core/ports/IntakeActions.port.js';
 import { getPhaseService } from '../../src/change-requests/core/ports/PhaseService.port.js';
+import { getInFlightService } from '../../src/dispatch/core/in-flight/InFlightService.js';
 import { ComposedRequestWork } from '../../src/infrastructure/request-work.js';
 import { getWorkByPolicy } from '../../src/product/core/policy/work-by-policy.js';
 import { getFeatureLinkStore } from '../../src/product/core/ports/FeatureLinkStore.port.js';
@@ -224,7 +226,7 @@ describe('the controls on a site request', () => {
     const id = await created(w);
     const { version } = await offered(w, id);
     const headers = role === 'requester' ? w.requester.headers : w.viewer.headers;
-    for (const name of ['start', 'hold', 'resume', 'cancel', 'release'] as const) {
+    for (const name of ['start', 'hold', 'resume', 'cancel', 'release', 'close'] as const) {
       const reply = await act(w, id, name, version, randomUUID(), headers);
       expect(reply.status).toBe(403);
       expect(siteErrorSchema.parse(reply.body).error.code).toBe('NOT_ALLOWED');
@@ -376,6 +378,64 @@ describe('the controls on a site request', () => {
       status: 'resolved',
       outcome: 'approved',
     });
+  });
+
+  it('asks the product owner to mark finished work done, and closes it once they do', async () => {
+    const w = await world();
+    const id = await created(w);
+    const crId = await running(w, id);
+    expect((await offered(w, id)).close).toEqual({
+      offered: false,
+      reason: 'Nothing is waiting to be marked done.',
+    });
+    await setCrFixtureStatus(w.f.h.store, crId, 'completed');
+    const recordId = `rec-close-${crId}`;
+    const now = new Date();
+    w.f.h.store.activityRecords.set(recordId, {
+      id: recordId,
+      changeRequestId: crId,
+      phaseId: null,
+      activityType: 'cr_closer',
+      agentId: null,
+      status: 'completed',
+      attemptNumber: 1,
+      maxAttempts: 3,
+      inputData: null,
+      outputData: { shape: 'system_result', summary: 'merged', merged: true, mergeSha: 'abc123' },
+      errorMessage: null,
+      correlationId: 'corr-1',
+      deliveredSha: null,
+      startedAt: now,
+      completedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const projection = w.f.h.store.crProjections.get(crId);
+    if (projection === undefined) throw new Error('no projection');
+    projection.state.delivery.mergeRecordRef = { kind: 'activity_record', id: recordId };
+    getInFlightService().invalidate(customerId);
+    const status = async (headers: Headers) => {
+      const reply = await request(w.f.app).get(`${base}/requests/${id}`).set(headers).expect(200);
+      return (reply.body as { data: { status: object } }).data.status;
+    };
+    expect(await status(w.owner.headers)).toMatchObject({
+      label: 'Waiting for you to mark it done',
+      waitingOn: 'you',
+      close: 'you',
+    });
+    expect(await status(w.requester.headers)).toMatchObject({
+      label: 'Waiting to be marked done',
+      waitingOn: null,
+      close: 'owner',
+    });
+    const { version } = await offered(w, id);
+    const opId = randomUUID();
+    const reply = await act(w, id, 'close', version, opId);
+    expect(reply.status, JSON.stringify(reply.body)).toBe(200);
+    expect(siteCloseReplySchema.parse(reply.body).data).toMatchObject({ act: 'close', done: [id] });
+    expect((await getWorkItemStore().findById(customerId, id, EVERYONE))?.status).toBe('done');
+    expect(await status(w.owner.headers)).toMatchObject({ bucket: 'done', label: 'Done' });
+    expect((await act(w, id, 'close', version, opId)).status).toBe(200);
   });
 });
 

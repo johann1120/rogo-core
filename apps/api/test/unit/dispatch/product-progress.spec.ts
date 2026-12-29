@@ -358,10 +358,40 @@ describe('the product view of progress', () => {
     live();
     expect(await one(request({ changeRequestIds: [completed] }))).toMatchObject({
       bucket: 'in_flight',
-      label: 'Finishing',
+      label: 'Waiting to be marked done',
       station: 'done',
+      waitingOn: null,
+      close: 'owner',
       upToDate: true,
     });
+    expect(
+      await one({ ...request({ changeRequestIds: [completed] }), canClose: true }),
+    ).toMatchObject({
+      bucket: 'in_flight',
+      label: 'Waiting for you to mark it done',
+      waitingOn: 'you',
+      close: 'you',
+    });
+  });
+
+  it('asks for a request of several parts to be marked done only when every part has finished', async () => {
+    const [first, second] = [randomUUID(), randomUUID()];
+    histories.set(first, { ending: 'completed', activities: [] });
+    histories.set(second, { ending: 'completed', activities: [] });
+    const moving = change('build');
+    live(moving);
+    const parts = (last: string) => ({
+      ...request(),
+      canClose: true,
+      parts: [
+        { ...request({ changeRequestIds: [first] }), id: 'part-1' },
+        { ...request({ changeRequestIds: [last] }), id: 'part-2' },
+      ],
+    });
+    const early = await one(parts(moving.id));
+    expect(early.close).toBeUndefined();
+    expect(early.waitingOn).toBeNull();
+    expect(await one(parts(second))).toMatchObject({ waitingOn: 'you', close: 'you' });
   });
 
   it('carries released from the release answers: all changes, or not', async () => {

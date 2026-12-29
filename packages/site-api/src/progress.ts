@@ -39,6 +39,7 @@ const partStatusSchema = z.object({
   upToDate: z.boolean(),
   held: z.boolean().optional(),
   start: z.enum(['you', 'itself']).optional(),
+  close: z.enum(['you', 'owner']).optional(),
 });
 const partFields = {
   title: z.string(),

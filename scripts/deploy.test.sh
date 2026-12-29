@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Tests for `scripts/deploy`'s pre-deploy dump retention (prune_dumps,
-# _plans/box-disk-maintenance.md 6.1) and its forwarding to another box
+# Tests for `scripts/deploy`: its backup to the storage drive and its forwarding to another box
 # (`_<env>/box`, `--box`), against a product folder built in a temp directory —
 # never a real checkout, never docker, never a real ssh.
 #
@@ -128,113 +127,6 @@ end() {
 # ── cases ──────────────────────────────────────────────────────────────────────
 
 export ROGO_INSTANCE_ID=i-test ROGO_INSTANCE_NAME=test-instance
-
-begin "default keeps the newest 3 by mtime, not by name, and leaves other dumps alone"
-dumps 12
-printf 'daily\n' >"$BACKUPS/rogo-2026-10-01.dump"
-touch -t 202001010000 "$BACKUPS/rogo-2026-10-01.dump"
-run_deploy
-expect_rc 0
-expect_count 3
-for i in 1 2 3; do expect_present "$(dump_name "$i")"; done
-expect_absent "$(dump_name 4)"
-expect_absent "$(dump_name 12)"
-expect_present rogo-2026-10-01.dump
-expect_out "dumps: keep   $(dump_name 1)"
-expect_out "dumps: remove $(dump_name 12)"
-expect_out "dumps: kept 3, removed 9 (newest 3 kept)"
-expect_out "PASS"
-end
-
-begin "DEPLOY_DUMP_KEEP from the env file"
-dumps 6
-env_line DEPLOY_DUMP_KEEP=3
-run_deploy
-expect_rc 0
-expect_count 3
-for i in 1 2 3; do expect_present "$(dump_name "$i")"; done
-for i in 4 5 6; do expect_absent "$(dump_name "$i")"; done
-expect_out "dumps: kept 3, removed 3 (newest 3 kept)"
-end
-
-begin "the last DEPLOY_DUMP_KEEP line wins, as for every key"
-dumps 6
-env_line DEPLOY_DUMP_KEEP=2
-env_line DEPLOY_DUMP_KEEP=4
-run_deploy
-expect_count 4
-end
-
-begin "DEPLOY_DUMP_KEEP=1 is clamped to 2"
-dumps 5
-env_line DEPLOY_DUMP_KEEP=1
-run_deploy
-expect_rc 0
-expect_count 2
-expect_present "$(dump_name 1)"
-expect_present "$(dump_name 2)"
-expect_out "DEPLOY_DUMP_KEEP=1 is below 2 — keeping 2"
-expect_out "dumps: kept 2, removed 3 (newest 2 kept)"
-end
-
-begin "DEPLOY_DUMP_KEEP=0 is clamped to 2"
-dumps 4
-env_line DEPLOY_DUMP_KEEP=0
-run_deploy
-expect_count 2
-expect_out "is below 2 — keeping 2"
-end
-
-begin "a DEPLOY_DUMP_KEEP that is not a whole number keeps 3"
-dumps 11
-env_line DEPLOY_DUMP_KEEP=-3
-run_deploy
-expect_rc 0
-expect_count 3
-expect_out "is not a whole number — keeping 3"
-end
-
-begin "fewer dumps than N: nothing removed, and it says so"
-dumps 3
-run_deploy
-expect_rc 0
-expect_count 3
-expect_out "dumps: kept 3, removed 0 (newest 3 kept)"
-expect_not_out "dumps: remove"
-end
-
-begin "no dumps at all"
-run_deploy
-expect_rc 0
-expect_out "dumps: kept 0, removed 0 (newest 3 kept)"
-end
-
-begin "no backups folder"
-rmdir "$BACKUPS"
-run_deploy
-expect_rc 0
-expect_out "nothing to prune"
-expect_out "PASS"
-end
-
-begin "dry run lists what it would remove and removes nothing"
-dumps 12
-run_deploy --dry-run
-expect_rc 0
-expect_count 12
-expect_out "dumps: remove $(dump_name 11)"
-expect_out "would run: rm -f $BACKUPS/$(dump_name 12)"
-expect_out "dumps: would keep 3, would remove 9 (newest 3 kept)"
-end
-
-begin "a failed verify prunes nothing"
-dumps 12
-touch "$T/shyfox/rogo/_prod/verify-fails"
-run_deploy
-expect_rc 1
-expect_count 12
-expect_not_out "dumps:"
-end
 
 # ── another box: `_<env>/box` and `--box` ───────────────────────────────────────
 #
@@ -463,16 +355,19 @@ begin_release() {
   printf 'SHA_CURRENT=%s\nAT=2026-10-01T00:00:00Z\n' "$PREV" >"$repo/.deploy/current"
   printf 'SHA_CURRENT=%s\nAT=2026-09-01T00:00:00Z\n' "$OLD" >"$repo/.deploy/previous"
 
-  sed '/^ROGO_PROJECT=/d' "$REPO_ROOT/.env.prod.example" >"$env_dir/.env"
+  sed -e '/^ROGO_PROJECT=/d' -e 's/^DEPLOY_DUMP_SERVICE=.*/DEPLOY_DUMP_SERVICE=/' "$REPO_ROOT/.env.prod.example" >"$env_dir/.env"
   if [ "$ENV_NAME" = prod ]; then
     cat >>"$env_dir/.env" <<'EOF'
 ROGO_PROJECT=rogo-core-prod
+ROGO_STORAGE_ROOT=@VOL@
 PUBLIC_HOST=https://box.test.invalid:4443
 ROGO_DOCKER_GID=984
 DEPLOY_DUMP_SERVICE=postgres
 DEPLOY_DUMP_USER=rogo
 DEPLOY_DUMP_DB=rogo
 EOF
+    mkdir -p "$T/vol/rogo"; : >"$T/vol/rogo/.rogo-storage-root"
+    sed -e "s|@VOL@|$T/vol|" "$env_dir/.env" >"$env_dir/.env.new" && mv "$env_dir/.env.new" "$env_dir/.env"
   elif [ "$ENV_NAME" = develop ]; then
     cat >>"$env_dir/.env" <<'EOF'
 ROGO_PROJECT=rogo-core-develop
@@ -551,6 +446,8 @@ img_untag() {  # img_untag <ref> — its image goes dangling when that was its l
 all=" $* "
 last="${*: -1}"
 case "${1:-}" in
+  exec)
+    case "$all" in *' pg_dump '*) [ ! -e "$STUB_DIR/dump-fails" ] || exit 1; echo dump ;; esac ;;
   compose)
     case "$all" in
       *' build '*)
@@ -625,6 +522,7 @@ case "${1:-}" in
       echo "$id $ref"
     done <"$DB" ;;
   ps)
+    case "$all" in *' ps -q '*com.docker.compose.service=postgres*) echo pg-1; exit 0 ;; esac
     case "$all" in
       *service=janitor*project=rogo-box*|*project=rogo-box*service=janitor*) echo cid-box-janitor ;;
       *service=janitor*) ;;
@@ -1683,6 +1581,33 @@ expect_out "moving $repo to ${SHA:0:7}"
 end
 
 # ── result ─────────────────────────────────────────────────────────────────────
+
+begin_release prod "no storage drive: the deploy stops before anything changes, and says so"
+rm "$T/vol/rogo/.rogo-storage-root"
+run_release --no-check
+expect_rc 1
+expect_out "BACKUP FAILED: the storage drive is not available"
+expect_out "rogo: REFUSED DEPLOY STOPPED: the backup drive is not available"
+log_lacks "docker compose up"
+grep -q '"ok":false' "$T/shyfox/rogo-core/_prod/data/backup/status.json" || fail "the failure was not reported"
+end
+
+begin_release prod "a dump that fails stops the deploy before the new version starts, and leaves no half file"
+: >"$T/stub/dump-fails"
+run_release --no-check
+expect_rc 1
+expect_out "BACKUP FAILED: the dump did not finish"
+expect_out "rogo: REFUSED DEPLOY STOPPED: the database backup to the storage drive failed"
+log_lacks "docker compose up"
+[ -z "$(find "$T/vol" -name '*.dump')" ] || fail "a half dump was left on the drive"
+end
+
+begin_release prod "the backup is on the storage drive and not on the box"
+run_release --no-check
+expect_rc 0
+[ -s "$T/vol/rogo/shyfox/rogo/_core-prod/backups/pre-deploy-$SHA.dump" ] || fail "no dump on the drive"
+[ -z "$(find "$T/shyfox" -name '*.dump')" ] || fail "a dump was written to the box"
+end
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 if [ "$FAIL" -gt 0 ]; then

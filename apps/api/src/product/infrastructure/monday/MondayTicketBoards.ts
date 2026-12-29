@@ -54,6 +54,7 @@ const columnValue = z.object({
   checked: z.boolean().nullish(),
   persons_and_teams: z.array(z.object({ id, kind: z.string() })).nullish(),
   linked_item_ids: z.array(id).optional(),
+  battery_value: z.array(z.object({ key: id, count: z.number() })).nullish(),
 });
 type ColumnValue = z.infer<typeof columnValue>;
 
@@ -75,6 +76,11 @@ const boardsSchema = z.object({
     }),
   ),
   users: z.array(z.object({ id, name: z.string(), enabled: z.boolean().nullish() })),
+});
+const columnLabelsSchema = z.object({
+  boards: z.array(
+    z.object({ columns: z.array(z.object({ id: z.string(), settings: z.unknown() })) }),
+  ),
 });
 const hierarchy = { subitems: z.array(z.object({ id })).nullable() };
 const candidateItem = z.object({
@@ -188,8 +194,8 @@ const subitemsSchema = z.object({
 });
 const changedSchema = z.object({ change_multiple_column_values: z.object({ id }) });
 const commentSchema = z.object({ create_update: z.object({ id, created_at: when }) });
-const DEV_FIELDS =
-  'id name parent_item { id } column_values(ids: $cols) { id text ... on BoardRelationValue { linked_item_ids } ... on CheckboxValue { checked } }';
+const ROLLED_UP = '... on BatteryValue { battery_value { key count } }';
+const DEV_FIELDS = `id name parent_item { id } column_values(ids: $cols, capabilities: [CALCULATED]) { id text ... on BoardRelationValue { linked_item_ids } ... on CheckboxValue { checked } ${ROLLED_UP} }`;
 const CANDIDATE_FIELDS =
   'id created_at updated_at subitems { id } column_values(ids: $cols) { id text ... on CheckboxValue { checked } }';
 const RECENT_FIELDS = 'id group { id } parent_item {id} created_at creator_id';
@@ -215,8 +221,9 @@ const QUERIES = {
   devItemsNext: `query RogoDevItemsNext($cursor: String!, $limit: Int!, $cols: [String!]) { next_items_page(cursor: $cursor, limit: $limit) { cursor items { ${DEV_FIELDS} } } }`,
   links:
     'query RogoItemLinks($ids: [ID!], $cols: [String!]) { items(ids: $ids) { id column_values(ids: $cols) { id ... on BoardRelationValue { linked_item_ids } } } }',
-  itemDetails:
-    'query RogoItemDetails($ids:[ID!],$cols:[String!]) {items(ids:$ids){id state board{id} parent_item{id} column_values(ids:$cols){id text}}}',
+  itemDetails: `query RogoItemDetails($ids:[ID!],$cols:[String!]) {items(ids:$ids){id state board{id} parent_item{id} column_values(ids:$cols, capabilities: [CALCULATED]){id text ${ROLLED_UP}}}}`,
+  columnLabels:
+    'query RogoColumnLabels($board: [ID!], $cols: [String]) { boards(ids: $board) { columns(ids: $cols, capabilities: [null, CALCULATED]) { id settings } } }',
   recent: `query RogoRecent($board:[ID!],$limit:Int!){boards(ids:$board){items_page(limit:$limit,query_params:{order_by:[{column_id:"__creation_log__",direction:desc}]}){cursor items{${RECENT_FIELDS}}}}}`,
   recentNext: `query RogoRecentNext($cursor:String!,$limit:Int!){next_items_page(cursor:$cursor,limit:$limit){cursor items{${RECENT_FIELDS}}}}`,
   createItem:
@@ -277,6 +284,21 @@ const textOf = (values: readonly ColumnValue[], columnId: string | null): string
   const text = values.find((value) => value.id === columnId)?.text;
   return text === undefined || text === null || text === '' ? null : text;
 };
+
+function soleKeyOf(value: ColumnValue): string | null {
+  const filled = (value.battery_value ?? []).filter((entry) => entry.count > 0);
+  return filled.length === 1 ? (filled[0]?.key ?? null) : null;
+}
+
+function labelsByKey(settings: unknown): Map<string, string> {
+  const modern = z
+    .object({ labels: z.array(z.object({ id, label: z.string() })) })
+    .safeParse(settings);
+  if (modern.success)
+    return new Map(modern.data.labels.map((entry) => [entry.id, entry.label] as const));
+  const indexed = z.object({ labels: z.record(z.string(), z.string()) }).safeParse(settings);
+  return new Map(indexed.success ? Object.entries(indexed.data.labels) : []);
+}
 
 function labelsOf(type: string, parsed: unknown): string[] {
   const labels = z.object({ labels: z.unknown() }).safeParse(parsed);
@@ -453,7 +475,8 @@ export class MondayTicketBoards implements TicketBoards {
             cols,
           });
           for (const item of page.items) sample(board, item.column_values, item.id);
-          for (const item of page.items.filter((candidate) => !candidate.parent_item)) {
+          const topLevel = page.items.filter((candidate) => !candidate.parent_item);
+          for (const item of await this.labelled(token, board.id, topLevel)) {
             const values = item.column_values;
             items.push({
               id: item.id,
@@ -668,8 +691,9 @@ export class MondayTicketBoards implements TicketBoards {
         boardId: conn.developmentBoardId,
         cols,
       });
+      const labelled = await this.labelled(conn, conn.developmentBoardId, items.items);
       found.push(
-        ...items.items
+        ...labelled
           .map((item) => devItemOf(item, conn.columns))
           .filter((item) => item.status === null || !conn.closedLabels.includes(item.status)),
       );
@@ -731,6 +755,36 @@ export class MondayTicketBoards implements TicketBoards {
     } while (cursor);
     return found;
   }
+  private async labelled<T extends { column_values: ColumnValue[] }>(
+    source: string | BoardAccess,
+    boardId: string,
+    items: readonly T[],
+  ): Promise<readonly T[]> {
+    const cols = [
+      ...new Set(
+        items.flatMap((item) =>
+          item.column_values.filter((value) => soleKeyOf(value) !== null).map((value) => value.id),
+        ),
+      ),
+    ];
+    if (cols.length === 0) return items;
+    const data = await this.call(source, columnLabelsSchema, {
+      boardId,
+      query: QUERIES.columnLabels,
+      variables: { board: [boardId], cols },
+    });
+    const labels = new Map(
+      (data.boards[0]?.columns ?? []).map((column) => [column.id, labelsByKey(column.settings)]),
+    );
+    return items.map((item) => ({
+      ...item,
+      column_values: item.column_values.map((value) => {
+        const key = soleKeyOf(value);
+        return key === null ? value : { ...value, text: labels.get(value.id)?.get(key) ?? null };
+      }),
+    }));
+  }
+
   private async itemDetails(conn: BoardAccess, ids: readonly string[]) {
     const data = await this.call(conn, itemDetailsSchema, {
       boardId: conn.developmentBoardId,
@@ -746,7 +800,8 @@ export class MondayTicketBoards implements TicketBoards {
   async itemStatuses(conn: BoardAccess, ids: readonly string[]) {
     const statuses = new Map<string, string | null>();
     for (let i = 0; i < ids.length; i += PAGE) {
-      for (const item of await this.itemDetails(conn, ids.slice(i, i + PAGE)))
+      const items = await this.itemDetails(conn, ids.slice(i, i + PAGE));
+      for (const item of await this.labelled(conn, conn.developmentBoardId, items))
         if (item.state === 'active')
           statuses.set(item.id, textOf(item.column_values, conn.columns.devStatus));
     }

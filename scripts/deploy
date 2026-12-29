@@ -373,9 +373,8 @@ ROGO_INSTANCE_NAME="${ROGO_INSTANCE_NAME:-$ENVIRONMENT}"
 # What the pre-deploy dump takes, when the environment wants one. Read from the
 # env file for the same reason PUBLIC_HOST is: it is the product's fact, and a
 # dump nobody asked for is not taken.
+BACKUP="$(dirname "$SELF")/storage/rogo-backup"
 DUMP_SERVICE="$(env_key DEPLOY_DUMP_SERVICE)"
-DUMP_USER="$(env_key DEPLOY_DUMP_USER)"
-DUMP_DB="$(env_key DEPLOY_DUMP_DB)"
 
 # ── records ─────────────────────────────────────────────────────────────────
 
@@ -427,49 +426,6 @@ prune_builds() {  # prune_builds <keep> <keep>
     run git -C "$REPO_DIR" worktree remove --force "$dir" || true
   done
   run git -C "$REPO_DIR" worktree prune
-}
-
-# Keep the newest N pre-deploy dumps, by mtime (their names are SHAs, which do
-# not sort by age), and drop the rest. Never fewer than 2: the dump this deploy
-# just took is the real undo of its migrations, and the one before it is the
-# undo of the deploy a rollback would land on. Only `pre-deploy-*.dump` — the
-# backup sidecar's daily dumps share the folder and are its to keep. It says
-# what it keeps and what it removes, even when it removes nothing, so a deploy
-# log answers "where did that dump go".
-prune_dumps() {
-  if [ ! -d "$BACKUP_DIR" ]; then
-    say "dumps: no $BACKUP_DIR — nothing to prune"
-    return 0
-  fi
-  local keep raw dump n=0 kept=0 removed=0
-  raw="$(env_key DEPLOY_DUMP_KEEP 3)"
-  case "$raw" in
-    ''|*[!0-9]*) say "dumps: DEPLOY_DUMP_KEEP='$raw' is not a whole number — keeping 3"; keep=3 ;;
-    *)           keep=$((10#$raw)) ;;
-  esac
-  if [ "$keep" -lt 2 ]; then
-    say "dumps: DEPLOY_DUMP_KEEP=$keep is below 2 — keeping 2"
-    keep=2
-  fi
-  # `ls -t` is newest first on GNU and BSD alike. The names are
-  # `pre-deploy-<sha>.dump`, so no whitespace reaches the loop.
-  while IFS= read -r dump; do
-    [ -n "$dump" ] || continue
-    n=$((n + 1))
-    if [ "$n" -le "$keep" ]; then
-      say "dumps: keep   ${dump##*/}"
-      kept=$((kept + 1))
-    else
-      say "dumps: remove ${dump##*/}"
-      run rm -f "$dump"
-      removed=$((removed + 1))
-    fi
-  done < <(ls -1t "$BACKUP_DIR"/pre-deploy-*.dump 2>/dev/null || true)
-  if [ "$DRY_RUN" -eq 1 ]; then
-    say "dumps: would keep $kept, would remove $removed (newest $keep kept)"
-  else
-    say "dumps: kept $kept, removed $removed (newest $keep kept)"
-  fi
 }
 
 # ── what the recipe is handed ───────────────────────────────────────────────
@@ -551,13 +507,15 @@ pre_migrate_dump() {  # pre_migrate_dump <sha>
     say "nothing deployed yet — nothing to dump"
     return 0
   fi
-  local out="$BACKUP_DIR/pre-deploy-$1.dump"
-  step "pre-deploy dump -> $out"
-  run mkdir -p "$BACKUP_DIR"
-  run docker compose exec -T "$DUMP_SERVICE" \
-    sh -c "pg_dump -U ${DUMP_USER:-postgres} -d ${DUMP_DB:-postgres} -Fc -f /tmp/pre-deploy-$1.dump"
-  run docker compose cp "$DUMP_SERVICE:/tmp/pre-deploy-$1.dump" "$out"
-  run docker compose exec -T "$DUMP_SERVICE" rm -f "/tmp/pre-deploy-$1.dump"
+  step "pre-deploy dump -> the storage drive"
+  run env ROGO_STORAGE_ENV_FILE="$ENV_FILE" "$BACKUP" pre-deploy "$1" \
+    || refuse "DEPLOY STOPPED: the database backup to the storage drive failed (the BACKUP FAILED line above says why). Nothing was deployed, the running version is untouched"
+}
+
+storage_ready() {
+  [ -n "${DUMP_SERVICE:-}" ] && [ -n "$DEPLOY_PREVIOUS_SHA" ] || return 0
+  run env ROGO_STORAGE_ENV_FILE="$ENV_FILE" "$BACKUP" check \
+    || refuse "DEPLOY STOPPED: the backup drive is not available (the BACKUP FAILED line above says why). Nothing was deployed, the running version is untouched"
 }
 
 # ── one deploy at a time, per product and environment ──────────────────────
@@ -653,6 +611,7 @@ do_release() {  # do_release <sha> — the body shared by deploy and rollback
   say "product=$PRODUCT env=$ENVIRONMENT repo=$REPO sha=$sha"
   say "currently deployed: ${DEPLOY_PREVIOUS_SHA:-(nothing)}"
 
+  storage_ready
   move_checkout "$sha"
   prepare_worktree "$sha"
   export_recipe_env "$sha"
@@ -678,7 +637,6 @@ do_release() {  # do_release <sha> — the body shared by deploy and rollback
 
   record_write "$sha"
   prune_builds "$sha" "$DEPLOY_PREVIOUS_SHA"
-  prune_dumps
   # The recipe's own pruning (images, for Rogo), when it has any. Never one of
   # the required hooks: a rollback sources the recipe of an older SHA, which
   # may not define it. After the record, so it keeps what was just deployed;

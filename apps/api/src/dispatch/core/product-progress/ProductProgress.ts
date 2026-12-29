@@ -298,7 +298,7 @@ function stationsOf(change: Change, title: string): SiteWorkflowStation[] {
 }
 
 type Placed = Pick<SiteStatus, 'bucket' | 'label' | 'station' | 'sentence' | 'stations'> &
-  Partial<Pick<SiteStatus, 'waitingOn' | 'changedAt' | 'start'>>;
+  Partial<Pick<SiteStatus, 'waitingOn' | 'changedAt' | 'start' | 'close'>>;
 
 const DELIVERY_WAIT = {
   label: WITH_DELIVERY,
@@ -319,6 +319,19 @@ const NEEDS_YOU: Pick<SiteStatus, 'label' | 'waitingOn' | 'sentence'> = {
   sentence: 'A question is waiting for your answer.',
 };
 
+const TO_CLOSE = {
+  label: 'Waiting to be marked done',
+  sentence: 'The work is finished and waits for the product owner to mark it done.',
+  close: 'owner',
+} as const;
+
+const YOU_CLOSE = {
+  label: 'Waiting for you to mark it done',
+  waitingOn: 'you',
+  sentence: 'The work is finished. Check it, then mark it done.',
+  close: 'you',
+} as const;
+
 function atPlace(place: Place): Placed {
   return {
     bucket: place.station === 'intake' ? 'not_started' : 'in_flight',
@@ -335,13 +348,20 @@ function atPlace(place: Place): Placed {
 function finishing(unmerged: boolean): Placed {
   return {
     bucket: 'in_flight',
-    label: unmerged ? 'Waiting to be merged' : 'Finishing',
     station: 'done',
-    sentence: unmerged
-      ? 'The work is finished and waits to be merged.'
-      : 'The work is finished and the request is being closed.',
     stations: statesAt('done', 'done'),
+    ...(unmerged
+      ? {
+          label: 'Waiting to be merged',
+          sentence: 'The work is finished and waits to be merged.',
+        }
+      : TO_CLOSE),
   };
+}
+
+function forCloser(status: SiteStatus, request: ProgressRequest): SiteStatus {
+  if (status.close === undefined || status.waitingOn !== null || status.held) return status;
+  return request.canClose === true ? { ...status, ...YOU_CLOSE } : status;
 }
 
 function untouched(started: boolean): Placed {
@@ -397,9 +417,12 @@ function overall(parts: NonNullable<SiteStatus['parts']>, released: SiteReleased
     parts.find((p) => p.waitsFor.length > 0 && p.status.waitingOn === 'delivery');
   const active =
     statuses.find((s) => s.bucket === 'in_flight') ?? statuses.find((s) => s.bucket !== 'done');
+  const finished =
+    statuses.some((s) => s.close !== undefined) &&
+    statuses.every((s) => s.bucket === 'done' || s.close !== undefined);
   const base = question ?? active ?? statuses.find((s) => s.station === 'done') ?? first.status;
   const words = question ?? waiting?.status;
-  return {
+  const status: SiteStatus = {
     ...base,
     parts,
     released,
@@ -412,7 +435,10 @@ function overall(parts: NonNullable<SiteStatus['parts']>, released: SiteReleased
     ...(started &&
       !allDone && { bucket: 'in_flight' as const, ...partsSummary(done.length, parts.length) }),
     ...(words && { label: words.label, sentence: words.sentence, waitingOn: words.waitingOn }),
+    ...(finished && TO_CLOSE),
   };
+  if (!finished) delete status.close;
+  return status;
 }
 
 export class ProductProgress implements RequestProgress {
@@ -610,19 +636,22 @@ export class ProductProgress implements RequestProgress {
         const parts = members(request);
         const status = (part: ProgressPart) =>
           this.status(part, live, histories, this.released(part, releases), computedAt);
-        if (parts.length === 1) return [request.id, status(request)] as const;
+        if (parts.length === 1) return [request.id, forCloser(status(request), request)] as const;
         const released = this.released(
           { ...request, changeRequestIds: parts.flatMap((part) => part.changeRequestIds) },
           releases,
         );
         return [
           request.id,
-          onHold(
-            overall(
-              parts.map((part) => partView(part, parts, status(part))),
-              released,
+          forCloser(
+            onHold(
+              overall(
+                parts.map((part) => partView(part, parts, status(part))),
+                released,
+              ),
+              request.held,
             ),
-            request.held,
+            request,
           ),
         ] as const;
       }),

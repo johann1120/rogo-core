@@ -116,6 +116,12 @@ export class InFlightNotFoundError extends Error {
   }
 }
 
+function readerOf(viewer: Viewer): string {
+  const places = viewer.restrictedTo();
+  if (places === undefined) return '*';
+  return JSON.stringify([viewer.kind, viewer.sub, viewer.personId ?? null, places]);
+}
+
 export class InFlightService implements WorkInFlight {
   private readonly cache = new Map<string, { at: number; view: Promise<InFlightView> }>();
   // When this api first saw each failing check, for "since" on the outage line.
@@ -486,18 +492,19 @@ export class InFlightService implements WorkInFlight {
     return { workItemId, changed: [...byArea.values()] };
   }
 
-  // Kept per customer, product and period: a product's view and the
-  // customer's are never one another's. `invalidate` drops all of a customer's.
+  // Kept per customer, product, period and reader: a product's view and the
+  // customer's are never one another's, and a person who may not see every
+  // customer reads only their own. `invalidate` drops all of a customer's.
   private async cachedView(
     customerId: string,
     done: InFlightDone | null,
     productId: string | null,
     viewer: Viewer,
   ): Promise<InFlightView> {
-    const key = `${customerId}:${productId ?? '*'}:${done ?? 'open'}`;
+    const key = `${customerId}:${productId ?? '*'}:${done ?? 'open'}:${readerOf(viewer)}`;
     const now = Date.now();
-    const restricted = viewer.restrictedTo() !== undefined;
-    const hit = restricted ? undefined : this.cache.get(key);
+    this.forgetPast(now);
+    const hit = this.cache.get(key);
     if (hit !== undefined && now - hit.at < VIEW_CACHE_MS) return hit.view;
     const view = Promise.all([
       this.readView(customerId, done, productId, viewer),
@@ -529,7 +536,6 @@ export class InFlightService implements WorkInFlight {
         ],
       };
     });
-    if (restricted) return view;
     this.cache.set(key, { at: now, view });
     // A failed read is not kept: the next one tries again.
     // silent-catch-ok: evicts the failed read; the caller receives the rejection through `view`
@@ -537,6 +543,12 @@ export class InFlightService implements WorkInFlight {
       if (this.cache.get(key)?.view === view) this.cache.delete(key);
     });
     return view;
+  }
+
+  private forgetPast(now: number): void {
+    for (const [key, kept] of this.cache) {
+      if (now - kept.at >= VIEW_CACHE_MS) this.cache.delete(key);
+    }
   }
 
   private async readView(

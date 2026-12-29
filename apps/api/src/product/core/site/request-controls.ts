@@ -9,13 +9,19 @@ import type { WorkItemReader } from '../../../work-tracking/core/ports/WorkItemR
 import type { IFeatureLinkStore } from '../ports/FeatureLinkStore.port.js';
 import type { IProductReceipts } from '../ports/ProductReceipts.port.js';
 import type { RequestHolds } from '../ports/RequestHolds.port.js';
-import type { ChangeActOutcome, ChangeControls, MemberChanges } from '../ports/RequestWork.port.js';
+import type {
+  ChangeActOutcome,
+  ChangeControls,
+  MemberChanges,
+  MemberCompletion,
+} from '../ports/RequestWork.port.js';
 import { ProductRequests } from '../requests/ProductRequests.js';
 import {
   controlsVersion,
   type MemberFacts,
   type MemberStage,
   memberCancel,
+  memberClose,
   memberRelease,
   memberStart,
   offersOf,
@@ -43,7 +49,7 @@ export interface RequestControlsDeps {
   readonly links: Pick<IFeatureLinkStore, 'ofProduct'>;
   readonly reader: () => Pick<WorkItemReader, 'get'>;
   readonly intake: () => Pick<IntakeActions, 'latestFor' | 'start' | 'approve'>;
-  readonly changes: MemberChanges & ChangeControls;
+  readonly changes: MemberChanges & MemberCompletion & ChangeControls;
   readonly holds: RequestHolds;
   readonly authors: () => RecordedAuthors;
   readonly receipts: IProductReceipts;
@@ -225,6 +231,13 @@ export class RequestControls {
             : Promise.resolve(DONE),
         );
       }
+      case 'close': {
+        return this.eachMember(
+          act,
+          (_stage, member) => memberClose(member),
+          (member) => this.deps.changes.complete(act.place.customerId, member.workItemId, viewer),
+        );
+      }
       case 'cancel': {
         return this.cancel(act, viewer);
       }
@@ -239,7 +252,7 @@ export class RequestControls {
 
   private async eachMember(
     act: Act,
-    offered: (stage: MemberStage) => { offered: boolean },
+    offered: (stage: MemberStage, member: MemberFacts) => { offered: boolean },
     run: (member: MemberFacts, stage: MemberStage) => Promise<ChangeActOutcome>,
   ): Promise<Performed> {
     const { customerId } = act.place;
@@ -256,7 +269,7 @@ export class RequestControls {
         continue;
       }
       const stage = stageOf(member);
-      if (!offered(stage).offered) continue;
+      if (!offered(stage, member).offered) continue;
       const outcome = await run(member, stage);
       if (!outcome.done) return { done, refused: outcome.reason };
       await this.deps.receipts.remember(key, true);

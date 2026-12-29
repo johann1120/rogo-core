@@ -232,7 +232,7 @@ export class CorePipelineView implements PipelineView {
   async changedAreas(changeRequestIds: string[]): Promise<Map<string, ChangedAreas>> {
     const out = new Map<string, ChangedAreas>();
     if (changeRequestIds.length === 0) return out;
-    const facts = await this.deps.facts.byIds(changeRequestIds);
+    const facts = await this.deps.facts.byIds(changeRequestIds, 'design');
     const indexes = await this.indexesOf(facts.map((cr) => cr.repositoryId));
     for (const cr of facts) {
       out.set(cr.id, {

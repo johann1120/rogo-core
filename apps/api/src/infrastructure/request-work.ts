@@ -12,6 +12,7 @@ import type {
   ChangeLifecycle,
   MemberChange,
   MemberChanges,
+  MemberCompletion,
 } from '../product/core/ports/RequestWork.port.js';
 import type { Viewer } from '../shared/core/domain/access-scope.js';
 import { actorFromId } from '../shared/core/domain/actor.js';
@@ -25,6 +26,7 @@ import {
   getWorkItemChangeRequests,
   StartRefusedError,
 } from '../work-tracking/core/ports/WorkItemChangeRequests.port.js';
+import { getWorkItemCompletion } from '../work-tracking/core/ports/WorkItemCompletion.port.js';
 
 const REVIEW_STEP = 'integration_review';
 const PREVIEW_STEP = 'preview_deploy';
@@ -85,7 +87,7 @@ async function previewOf(changeRequestId: string): Promise<string | null> {
   return deployed ?? null;
 }
 
-export class ComposedRequestWork implements MemberChanges, ChangeControls {
+export class ComposedRequestWork implements MemberChanges, MemberCompletion, ChangeControls {
   async ofWorkItem(
     _customerId: string,
     workItemId: string,
@@ -114,6 +116,17 @@ export class ComposedRequestWork implements MemberChanges, ChangeControls {
         };
       }),
     );
+  }
+
+  async complete(
+    customerId: string,
+    workItemId: string,
+    viewer: Viewer,
+  ): Promise<ChangeActOutcome> {
+    const completed = await getWorkItemCompletion().complete(customerId, workItemId, viewer);
+    return completed
+      ? { done: true }
+      : { done: false, reason: 'It changed just now. Read it again.' };
   }
 
   start(changeRequestId: string, by: string, viewer: Viewer): Promise<ChangeActOutcome> {

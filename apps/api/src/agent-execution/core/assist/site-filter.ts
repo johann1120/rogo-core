@@ -132,6 +132,7 @@ const PROPOSAL_WORDS: ReadonlyMap<string, Words> = new Map<string, Words>([
     'site_request_release',
     (args) => `Release ${text(args['destination']) ?? 'the request'}. This cannot be undone`,
   ],
+  ['site_request_close', (args) => `Mark ${text(args['destination']) ?? 'the request'} as done`],
   ['site_proposal_accept', (args) => `Accept ${text(args['destination']) ?? 'the proposal'}`],
   [
     'site_proposal_decline',

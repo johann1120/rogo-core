@@ -25,6 +25,10 @@ export type ChangeActOutcome =
   | { readonly done: true }
   | { readonly done: false; readonly reason: string };
 
+export interface MemberCompletion {
+  complete(customerId: string, workItemId: string, viewer: Viewer): Promise<ChangeActOutcome>;
+}
+
 export interface ChangeControls {
   start(changeRequestId: string, by: string, viewer: Viewer): Promise<ChangeActOutcome>;
   pause(changeRequestId: string, by: string): Promise<ChangeActOutcome>;

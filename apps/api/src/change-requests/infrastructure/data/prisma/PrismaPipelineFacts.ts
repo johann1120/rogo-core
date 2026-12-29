@@ -24,6 +24,7 @@ import type { WorkflowEventType } from '../../../core/domain/workflow.js';
 import { currentRunPhasesOf } from '../../../core/pipeline/cr-store-phases.js';
 import type {
   ChangeRequestFacts,
+  FactsAsked,
   HostMerge,
   PhaseFacts,
   PipelineFactsReader,
@@ -190,17 +191,17 @@ export class PrismaPipelineFacts implements PipelineFactsReader {
       select: CR_SELECT,
       orderBy: { createdAt: 'asc' },
     });
-    return this.withFacts(crs, selected);
+    return this.withFacts(crs, 'overlap', selected);
   }
 
-  async byIds(changeRequestIds: string[]): Promise<ChangeRequestFacts[]> {
+  async byIds(changeRequestIds: string[], asked?: FactsAsked): Promise<ChangeRequestFacts[]> {
     if (changeRequestIds.length === 0) return [];
     const crs = await this.prisma.changeRequest.findMany({
       where: { id: { in: changeRequestIds } },
       select: CR_SELECT,
       orderBy: { createdAt: 'asc' },
     });
-    return this.withFacts(crs);
+    return this.withFacts(crs, asked);
   }
 
   // One read: the closer's records of the repository's change requests whose
@@ -300,6 +301,7 @@ export class PrismaPipelineFacts implements PipelineFactsReader {
   // Everything but the CRs themselves, one read per kind of fact, all at once.
   private async withFacts(
     crs: CrRow[],
+    asked: FactsAsked | undefined,
     captured?: CrProgressProjection[],
   ): Promise<ChangeRequestFacts[]> {
     if (crs.length === 0) return [];
@@ -335,19 +337,21 @@ export class PrismaPipelineFacts implements PipelineFactsReader {
       this.events.latestOfType(ids, PARK_EVENT_TYPES, PARKS_PER_CR),
       this.costs(ids),
       this.stepIns(ids),
-      readProjectedDesignOutputs(
-        this.prisma,
-        ids,
-        crs.map((cr) => {
-          const projection = byId.get(cr.id);
-          if (projection === undefined) throw new CrProjectionUnavailableError(cr.id);
-          return { id: cr.id, state: projection.state, definition: cr.definitionSnapshot };
-        }),
-        inCurrentRun,
-      ),
+      asked === undefined
+        ? null
+        : readProjectedDesignOutputs(
+            this.prisma,
+            ids,
+            crs.map((cr) => {
+              const projection = byId.get(cr.id);
+              if (projection === undefined) throw new CrProjectionUnavailableError(cr.id);
+              return { id: cr.id, state: projection.state, definition: cr.definitionSnapshot };
+            }),
+            inCurrentRun,
+          ),
       // The stop each start set, as the CR store holds it (one-cr-store 7.6).
       getCrStore().readMany(ids),
-      overlapSourcesIn(this.prisma, ids),
+      asked === 'overlap' ? overlapSourcesIn(this.prisma, ids) : null,
     ]);
     const parksByCr = groupBy(parks, (e) => e.changeRequestId);
     return crs.map((cr) => {
@@ -359,8 +363,9 @@ export class PrismaPipelineFacts implements PipelineFactsReader {
       const cost = costs.get(cr.id);
       const mergeOrders = docs.get(cr.id)?.view.mergeOrders;
       const hostMerge = docs.get(cr.id)?.view.hostMerge;
-      const design = designs.get(cr.id);
-      if (design === undefined) throw new Error(`Missing canonical design selection for ${cr.id}`);
+      const design = designs?.get(cr.id);
+      if (designs !== null && design === undefined)
+        throw new Error(`Missing canonical design selection for ${cr.id}`);
       return {
         projection,
         ...(hostMerge === undefined ? {} : { hostMerge }),
@@ -371,19 +376,22 @@ export class PrismaPipelineFacts implements PipelineFactsReader {
         title: cr.title,
         status: statusOf(state),
         declaredAreas: declaredAreasOf(cr.metadata),
-        design,
-        overlapSources: sources.get(cr.id) ?? null,
-        overlapIdentity: overlapIdentityOf(
-          cr.id,
-          design,
-          currentRunPhasesOf(docs.get(cr.id)?.view),
-          cr.baseSha,
-          {
-            ...docs.get(cr.id)?.view,
-            generation: projection.state.generation,
-            sources: sources.get(cr.id) ?? null,
-          },
-        ),
+        ...(design !== undefined && { design }),
+        ...(design !== undefined &&
+          sources !== null && {
+            overlapSources: sources.get(cr.id) ?? null,
+            overlapIdentity: overlapIdentityOf(
+              cr.id,
+              design,
+              currentRunPhasesOf(docs.get(cr.id)?.view),
+              cr.baseSha,
+              {
+                ...docs.get(cr.id)?.view,
+                generation: projection.state.generation,
+                sources: sources.get(cr.id) ?? null,
+              },
+            ),
+          }),
         // Null until started. What it froze is what it runs, a seeded CR's
         // slice included (the snapshot service re-joins that slice for show).
         definition: (cr.definitionSnapshot ?? null) as DefinitionSnapshot | null,

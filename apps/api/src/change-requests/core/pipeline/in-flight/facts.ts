@@ -162,6 +162,8 @@ export interface UnmergedOptions {
   seen: readonly string[];
 }
 
+export type FactsAsked = 'design' | 'overlap';
+
 export interface PipelineFactsReader {
   history(input: {
     repositoryIds: string[];
@@ -176,8 +178,9 @@ export interface PipelineFactsReader {
     doneSince: Date;
     unmerged?: UnmergedOptions;
   }): Promise<ChangeRequestFacts[]>;
-  // These CRs, whatever their status; an unknown id is left out.
-  byIds(changeRequestIds: string[]): Promise<ChangeRequestFacts[]>;
+  // These CRs, whatever their status; an unknown id is left out. The accepted design, and with
+  // `overlap` its sources and identity too, are the costly reads: only when asked for.
+  byIds(changeRequestIds: string[], asked?: FactsAsked): Promise<ChangeRequestFacts[]>;
   // Every CR of these repositories with no durable state projection: what `open`
   // and `byIds` leave out, for a page to show as an error instead.
   unreadable(repositoryIds: string[]): Promise<UnreadableChangeRequest[]>;

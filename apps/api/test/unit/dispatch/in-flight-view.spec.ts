@@ -454,6 +454,21 @@ describe('InFlightService', () => {
     expect(inFlight).toHaveBeenCalledTimes(1);
   });
 
+  it('answers one person’s burst with one read, and never another person with it', async () => {
+    const d = deps();
+    const inFlight = vi.spyOn(d.pipeline, 'inFlight');
+    const service = new InFlightService(d);
+    const person = (sub: string) =>
+      Viewer.person(sub, { placesWith: () => [{ kind: 'customer', id: CUSTOMER }] });
+    await Promise.all([
+      service.view(CUSTOMER, null, null, person('ada')),
+      service.count(CUSTOMER, person('ada')),
+    ]);
+    expect(inFlight).toHaveBeenCalledTimes(1);
+    await service.view(CUSTOMER, null, null, person('ben'));
+    expect(inFlight).toHaveBeenCalledTimes(2);
+  });
+
   it('reads again after a change for the customer, never a view from before it', async () => {
     const d = deps();
     const inFlight = vi.spyOn(d.pipeline, 'inFlight');

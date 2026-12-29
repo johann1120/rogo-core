@@ -40,6 +40,7 @@ export const REASONS = {
   finished: 'It is finished.',
   built: 'The work is built; ask the delivery team.',
   nothingToRelease: 'Nothing is waiting to be released.',
+  nothingToClose: 'Nothing is waiting to be marked done.',
   held: 'It is on hold. Resume it first.',
   heldAlready: 'It is on hold already.',
   notHeld: 'It is not on hold.',
@@ -134,6 +135,23 @@ export function memberRelease(stage: MemberStage): SiteControl {
   return stage.kind === 'review' ? offered : refused(REASONS.nothingToRelease);
 }
 
+export function memberClose(member: MemberFacts): SiteControl {
+  const closable =
+    member.state !== 'done' &&
+    member.state !== 'canceled' &&
+    member.changes.every((change) => !OPEN_CHANGE.has(change.lifecycle)) &&
+    member.changes.some((change) => change.lifecycle === 'completed');
+  return closable ? offered : refused(REASONS.nothingToClose);
+}
+
+function closeOffer(members: readonly MemberFacts[], held: boolean): SiteControl {
+  if (held) return refused(REASONS.held);
+  const open = members.filter((member) => member.state !== 'done' && member.state !== 'canceled');
+  return open.length > 0 && open.every((member) => memberClose(member).offered)
+    ? offered
+    : refused(REASONS.nothingToClose);
+}
+
 function anyOffered(controls: readonly SiteControl[], fallback: string): SiteControl {
   if (controls.some((control) => control.offered)) return offered;
   const first = controls.find((control) => !control.offered);
@@ -173,6 +191,7 @@ export function offersOf(facts: RequestFacts): RequestOffers {
           live.map((stage) => memberRelease(stage)),
           REASONS.nothingToRelease,
         ),
+    close: closeOffer(facts.members, held),
   };
 }
 

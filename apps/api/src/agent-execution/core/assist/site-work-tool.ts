@@ -95,6 +95,7 @@ const SITE_CONTROL_TOOLS = [
   'site_request_resume',
   'site_request_cancel',
   'site_request_release',
+  'site_request_close',
 ] as const;
 const CONTROLS: ReadonlySet<string> = new Set(SITE_CONTROL_TOOLS);
 

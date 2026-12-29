@@ -43,72 +43,80 @@ function adapterOn(sim: MondaySimulator, sleeps: number[] = [], timeoutMs = 15_0
   });
 }
 
-describeTicketBoardsContract('Monday adapter on a simulated api', () => {
-  const sim = new MondaySimulator();
-  const port = adapterOn(sim);
-  return {
-    port,
-    conn: connOf(SIM.columns),
+describe.each([
+  ['Monday adapter on a simulated api', () => new MondaySimulator()],
+  [
+    'Monday adapter with a roll-up Development Status',
+    () => new MondaySimulator().rollUpDevStatus(),
+  ],
+])('%s', (name, simulator) => {
+  describeTicketBoardsContract(name, () => {
+    const sim = simulator();
+    const port = adapterOn(sim);
+    return {
+      port,
+      conn: connOf(SIM.columns),
 
-    token: SIM.token,
-    meId: SIM.meId,
-    seedTicket: (ticket) => {
-      sim.addItem({
-        id: ticket.id,
-        ...(ticket.parentId && { parentId: ticket.parentId }),
-        ...(ticket.childCount !== undefined && { childCount: ticket.childCount }),
-        boardId: SIM.ticketsBoard,
-        createdAt: ticket.createdAt.toISOString(),
-        ...(ticket.updatedAt && { updatedAt: ticket.updatedAt.toISOString() }),
-        creatorId: ticket.creatorId ?? null,
-        assets: ticket.attachments ?? [],
-        ...(ticket.name !== undefined && { name: ticket.name }),
-        values: {
-          [SIM.columns.ticketParent]: ticket.parentChecked ?? false,
-          ...(ticket.description !== undefined && { long_text_details: ticket.description }),
-          ...(ticket.email !== undefined && { text_email: ticket.email }),
-          ...(ticket.status !== undefined && {
-            [SIM.columns.ticketStatus]: { label: ticket.status },
-          }),
-        },
-      });
-    },
-    seedDevItem: (item) => {
-      sim.addItem({
-        id: item.id,
-        ...(item.parentId && { parentId: item.parentId }),
-        boardId: SIM.developmentBoard,
-        ...(item.name !== undefined && { name: item.name }),
-        values: {
-          ...(item.description !== undefined && {
-            [SIM.columns.devDescription]: item.description,
-          }),
-          ...(item.ticketIds !== undefined && {
-            [SIM.columns.devTickets]: { item_ids: item.ticketIds.map(Number) },
-          }),
-          ...(item.status !== undefined && {
-            [SIM.columns.devStatus]: { label: item.status },
-          }),
-        },
-      });
-    },
-    seedUpdate: (itemId, update) => {
-      sim.addUpdate(itemId, { creatorId: update.authorId, text: update.text, at: update.at });
-    },
-    devItem: (id) => {
-      const item = sim.items.get(id);
-      if (item === undefined) return null;
-      const owner = item.values[SIM.columns.devOwner] as
-        | { personsAndTeams: { id: number }[] }
-        | undefined;
-      return {
-        ownerId: owner === undefined ? null : String(owner.personsAndTeams[0]?.id),
-      };
-    },
-    loseNextResponse: () => {
-      sim.loseNextResponse();
-    },
-  };
+      token: SIM.token,
+      meId: SIM.meId,
+      seedTicket: (ticket) => {
+        sim.addItem({
+          id: ticket.id,
+          ...(ticket.parentId && { parentId: ticket.parentId }),
+          ...(ticket.childCount !== undefined && { childCount: ticket.childCount }),
+          boardId: SIM.ticketsBoard,
+          createdAt: ticket.createdAt.toISOString(),
+          ...(ticket.updatedAt && { updatedAt: ticket.updatedAt.toISOString() }),
+          creatorId: ticket.creatorId ?? null,
+          assets: ticket.attachments ?? [],
+          ...(ticket.name !== undefined && { name: ticket.name }),
+          values: {
+            [SIM.columns.ticketParent]: ticket.parentChecked ?? false,
+            ...(ticket.description !== undefined && { long_text_details: ticket.description }),
+            ...(ticket.email !== undefined && { text_email: ticket.email }),
+            ...(ticket.status !== undefined && {
+              [SIM.columns.ticketStatus]: { label: ticket.status },
+            }),
+          },
+        });
+      },
+      seedDevItem: (item) => {
+        sim.addItem({
+          id: item.id,
+          ...(item.parentId && { parentId: item.parentId }),
+          boardId: SIM.developmentBoard,
+          ...(item.name !== undefined && { name: item.name }),
+          values: {
+            ...(item.description !== undefined && {
+              [SIM.columns.devDescription]: item.description,
+            }),
+            ...(item.ticketIds !== undefined && {
+              [SIM.columns.devTickets]: { item_ids: item.ticketIds.map(Number) },
+            }),
+            ...(item.status !== undefined && {
+              [SIM.columns.devStatus]: { label: item.status },
+            }),
+          },
+        });
+      },
+      seedUpdate: (itemId, update) => {
+        sim.addUpdate(itemId, { creatorId: update.authorId, text: update.text, at: update.at });
+      },
+      devItem: (id) => {
+        const item = sim.items.get(id);
+        if (item === undefined) return null;
+        const owner = item.values[SIM.columns.devOwner] as
+          | { personsAndTeams: { id: number }[] }
+          | undefined;
+        return {
+          ownerId: owner === undefined ? null : String(owner.personsAndTeams[0]?.id),
+        };
+      },
+      loseNextResponse: () => {
+        sim.loseNextResponse();
+      },
+    };
+  });
 });
 
 const limited = () => new Response('{}', { status: 429, headers: { 'retry-after': '3' } });
@@ -318,6 +326,36 @@ describe('MondayTicketBoards', () => {
     item.state = 'active';
     await port.setColumns(conn, '711', { on: 'devItem', status: 'Done' }, 'restored');
     expect((await port.itemStatuses(conn, ['711'])).get('711')).toBe('Done');
+  });
+
+  it('reads a roll-up status when the subitems agree and none when they differ', async () => {
+    const sim = new MondaySimulator().rollUpDevStatus();
+    const port = adapterOn(sim);
+    const add = (id: string, status: string, parentId?: string) =>
+      sim.addItem({
+        id,
+        boardId: SIM.developmentBoard,
+        ...(parentId && { parentId }),
+        values: { [SIM.columns.devStatus]: { label: status } },
+      });
+    add('720', 'Queued');
+    add('721', 'Done', '720');
+    const last = add('722', 'Building', '720');
+    expect(await port.itemStatuses(conn, ['720', '721', '722'])).toEqual(
+      new Map([
+        ['720', null],
+        ['721', 'Done'],
+        ['722', 'Building'],
+      ]),
+    );
+    expect((await port.openDevItems(conn)).map((item) => item.id)).toEqual(['720', '722']);
+    last.values = { [SIM.columns.devStatus]: { label: 'Done' } };
+    expect((await port.itemStatuses(conn, ['720'])).get('720')).toBe('Done');
+    expect(await port.openDevItems(conn)).toEqual([]);
+    const boards = await port.discover(SIM.token, [SIM.ticketsBoard, SIM.developmentBoard]);
+    expect(boards.find((board) => board.id === SIM.developmentBoard)?.items).toMatchObject([
+      { id: '720', status: 'Done' },
+    ]);
   });
 
   it('retains only safe target metadata on a rejected status, then reads the accepted value back', async () => {

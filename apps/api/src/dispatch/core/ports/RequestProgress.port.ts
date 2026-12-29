@@ -16,6 +16,7 @@ export interface ProgressPart {
 
 export interface ProgressRequest extends ProgressPart {
   parts?: readonly ProgressPart[];
+  canClose?: boolean;
 }
 
 export interface RequestFunctionalArea {

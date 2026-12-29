@@ -23,10 +23,7 @@ import {
 import { resolveCrReadScope } from '../../../../governance/core/code-map-driven-governance/cr-read-scope.js';
 import { decisionQueryAreas } from '../../../../governance/core/design-decision-driven-governance/relevance.js';
 import type { ProducerClaim } from '../../../../governance/core/document-driven-governance/profile.js';
-import {
-  type DocumentRunPosition,
-  resolveDocumentsForActivity,
-} from '../../../../governance/core/document-driven-governance/resolve.js';
+import type { DocumentRunPosition } from '../../../../governance/core/document-driven-governance/resolve.js';
 import type { ProducerLedger } from '../../../../governance/core/obligation-ledger/attestation-rule.js';
 import {
   attestationContextFor,
@@ -47,6 +44,7 @@ import { resolvePlanPhaseId } from '../../../core/activities/plan-phase-id.js';
 import { savedCompletionForRun } from '../../../core/completion/saved-read.js';
 import { crDocsDirRel as crDocsDirRelOf } from '../../../core/deliverables/index.js';
 import { crDocumentsProfileRel, STEPS_DIR } from '../../../core/deliverables/layout.js';
+import { documentsForRun } from '../../../core/doer-flows/doer-review-and-do/documents.js';
 import { readDoerDelivery } from '../../../core/doer-reviewer/delivery.js';
 import type { ActivityRecordRow } from '../../../core/domain/activity-record.js';
 import { toldAssuranceLevel } from '../../../core/domain/assurance-level.js';
@@ -106,7 +104,6 @@ import {
   reviseRunHistory,
 } from '../../../core/review-protocol/revise-run.js';
 import {
-  contractAnswersObligations,
   contractAttestsCode,
   contractAttestsObligations,
 } from '../../../core/structured-contract/index.js';
@@ -315,7 +312,7 @@ export class ContextGatherer implements IContextGatherer {
     const areaMap = await areaMapIfWanted(wantsAreaMap, worktreePath, listFiles, priorOutputs);
     // Also area-dependent, so also post-loop. Same shared resolution the
     // interactive session calls — the parity test holds the two together.
-    const documents = await documentsFor(
+    const profiles = await documentsFor(
       worktreePath,
       listFiles,
       params.activityType,
@@ -333,9 +330,8 @@ export class ContextGatherer implements IContextGatherer {
       {
         claims: blockingClaimsOf(priorOutputs),
         ledgers: producerLedgersOf(priorOutputs),
-        attests: contractAttestsObligations(activity.structuredContract),
-        attestsCode: contractAttestsCode(activity.structuredContract),
-        filesConformance: contractAnswersObligations(activity.structuredContract),
+        contract: activity.structuredContract,
+        producer: params.reviewAndDoProducer,
       },
       // Where this run sits, for the path scoping at delivery (#12a).
       {
@@ -369,7 +365,7 @@ export class ContextGatherer implements IContextGatherer {
       priorOutputs,
       stepParameters: params.parameters ?? {},
       decisionMemory,
-      documents,
+      ...profiles,
       reviewComments,
       history: history.text,
       reviewCommentsFromCycle: history.reviewCommentsFromCycle,
@@ -389,7 +385,7 @@ export class ContextGatherer implements IContextGatherer {
         {
           worktreePath,
           crDocsDir,
-          documentEntries: documents?.entries ?? null,
+          documentEntries: profiles.documents?.entries ?? null,
           ...phaseSourceFields({
             upstream: exactContext.upstreamReads,
             completionPolicy: exactContext.fields.completionPolicy,
@@ -405,7 +401,7 @@ export class ContextGatherer implements IContextGatherer {
       ...(await settledUpstreamFieldOf(activity.structuredContract, cr.id, params, definition, {
         worktreePath,
         priorOutputs,
-        documents,
+        documents: profiles.documents,
         upstream: exactContext.upstreamReads,
         records: exactContext.records,
       })),
@@ -835,37 +831,37 @@ async function documentsFor(
   producers: {
     claims: ProducerClaim[];
     ledgers: ProducerLedger[];
-    attests: boolean;
-    attestsCode: boolean;
-    filesConformance: boolean;
+    contract: string | null;
+    producer: string | undefined;
   },
   position: DocumentRunPosition,
-): Promise<AgentContext['documents']> {
-  if (mode === null) return null;
+): Promise<Pick<AgentContext, 'documents' | 'revisionDocuments'>> {
+  if (mode === null) return { documents: null };
   const allPaths = await listFiles();
-  return resolveDocumentsForActivity({
-    source: { allPaths, read: (relPath) => readOptional(path.join(worktreePath, relPath)) },
-    worktreePath,
-    activityType,
-    mode,
-    areas,
-    profileRelPath: crDocumentsProfileRel(cr.crNumber, cr.slug),
-    // The record this delivery is for — `documents.delivered` is emitted
-    // inside the shared resolution (audit-pipeline Phase 2).
-    audit: {
-      changeRequestId: cr.changeRequestId,
-      activityRecordId: cr.activityRecordId,
-      phaseId: cr.phaseId,
-      correlationId: cr.correlationId,
-      panel: cr.panel,
+  return documentsForRun(
+    {
+      source: { allPaths, read: (relPath) => readOptional(path.join(worktreePath, relPath)) },
+      worktreePath,
+      activityType,
+      mode,
+      areas,
+      profileRelPath: crDocumentsProfileRel(cr.crNumber, cr.slug),
+      // The record this delivery is for — `documents.delivered` is emitted
+      // inside the shared resolution (audit-pipeline Phase 2).
+      audit: {
+        changeRequestId: cr.changeRequestId,
+        activityRecordId: cr.activityRecordId,
+        phaseId: cr.phaseId,
+        correlationId: cr.correlationId,
+        panel: cr.panel,
+      },
+      producerClaims: producers.claims,
+      producerLedgers: producers.ledgers,
+      position,
     },
-    producerClaims: producers.claims,
-    producerLedgers: producers.ledgers,
-    attestsUpstream: producers.attests,
-    attestsCode: producers.attestsCode,
-    filesConformance: producers.filesConformance,
-    position,
-  });
+    producers.contract,
+    producers.producer,
+  );
 }
 
 // The code map brief off the worktree. Same shape the fake gatherer builds

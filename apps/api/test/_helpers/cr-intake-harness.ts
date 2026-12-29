@@ -72,6 +72,7 @@ import {
 } from '../../src/change-requests/core/structured-contract/index.js';
 import { AgentFeatureHeadlessRuns } from '../../src/change-requests/infrastructure/agents/execution/feature-headless-runs.js';
 import type { WorkSignal } from '../../src/dispatch/core/ports/WorkSignal.port.js';
+import { getSubjectCustomers } from '../../src/platform/core/ports/SubjectCustomers.port.js';
 import { FakeWorkSignal } from '../../src/shared/core/ports/__fakes__/FakeWorkSignal.js';
 import { findHostedTool } from '../../src/shared/core/ports/__fakes__/session-tool-invocation.js';
 
@@ -319,7 +320,13 @@ export function wireCrIntake(
   sessions.onParked(CR_INTAKE_FEATURE, (key, why) => service.onParked(key, why));
   // Intake is a purpose of the base conversation (03, step 1); the base itself is wired beside
   // target chat's (integration/_setup.ts).
-  registerConversationPurpose(buildIntakePurpose(service, () => sessions));
+  registerConversationPurpose(
+    buildIntakePurpose(
+      service,
+      () => sessions,
+      (conv) => getSubjectCustomers().placeOf('intakeId', conv.id),
+    ),
+  );
   // As `wireApiPorts` registers it (12, A2): open, then the purpose's join rule.
   registerSessionJoinRule(
     CR_INTAKE_FEATURE,

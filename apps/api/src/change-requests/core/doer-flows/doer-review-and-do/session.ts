@@ -108,7 +108,10 @@ export function reviewSession(
       return review.buildGateContext(input);
     },
   };
-  async function attach(input: ObtainInput) {
+  async function attach(
+    input: ObtainInput,
+    revisionDocuments: NonNullable<GateContextInput['documentProfile']> | null,
+  ) {
     if (!source) throw new Error('Missing review context');
     const { session } = input;
     if (!(session.state instanceof DraftState)) throw new Error('Missing review draft');
@@ -120,6 +123,8 @@ export function reviewSession(
     if (!submit) throw new Error('Missing producer submission tool');
     const base = { ...source };
     delete base.reviewProtocol;
+    if (revisionDocuments) base.documentProfile = revisionDocuments;
+    else delete base.documentProfile;
     if (writes && reviewRevisionOf(state.submitted()) !== undefined)
       gateOfRevision = await producer.buildGateContext(base);
     const tools = session.sessionTools.tools;

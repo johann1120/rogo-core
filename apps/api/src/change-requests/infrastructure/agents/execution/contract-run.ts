@@ -93,6 +93,8 @@ export async function runContractActivity(
         ...(context.testSelection !== undefined && { testSelection: context.testSelection }),
       },
     );
+    const { revisionDocuments } = context;
+    if (revisionDocuments === undefined) throw new Error('Missing revision document context');
     const combined = reviewSession(
       contract,
       producer,
@@ -111,7 +113,7 @@ export async function runContractActivity(
       {
         ...host,
         obtainSubmission: async (input) => {
-          await combined.attach(input);
+          await combined.attach(input, revisionDocuments);
           return host.obtainSubmission(input);
         },
       },

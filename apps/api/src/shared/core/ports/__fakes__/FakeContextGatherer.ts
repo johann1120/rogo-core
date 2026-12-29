@@ -9,6 +9,7 @@ import {
   crDocsDirRel as crDocsDirRelOf,
   crDocumentsProfileRel,
 } from '../../../../change-requests/core/deliverables/index.js';
+import { documentsForRun } from '../../../../change-requests/core/doer-flows/doer-review-and-do/documents.js';
 import { contextRequirementsSchema } from '../../../../change-requests/core/domain/context-requirement-schema.js';
 import {
   crFunctionalAreasOf,
@@ -36,11 +37,6 @@ import { exactGatherContextOf } from '../../../../change-requests/core/review-pr
 import { priorOutputDirectivesAt } from '../../../../change-requests/core/review-protocol/roster.js';
 import { toldUpstream } from '../../../../change-requests/core/review-protocol/upstream-reads.js';
 import { triageLocations } from '../../../../change-requests/core/structured-contract/prior-outputs.js';
-import {
-  contractAnswersObligations,
-  contractAttestsCode,
-  contractAttestsObligations,
-} from '../../../../change-requests/core/structured-contract/registry.js';
 import { compileAreaIndexFromFiles } from '../../../../governance/core/code-map-driven-governance/area-map.js';
 import {
   areaMapBrief,
@@ -48,7 +44,6 @@ import {
 } from '../../../../governance/core/code-map-driven-governance/brief.js';
 import { resolveCrReadScope } from '../../../../governance/core/code-map-driven-governance/cr-read-scope.js';
 import { decisionQueryAreas } from '../../../../governance/core/design-decision-driven-governance/relevance.js';
-import { resolveDocumentsForActivity } from '../../../../governance/core/document-driven-governance/resolve.js';
 import {
   blockingClaimsOf,
   producerLedgersOf,
@@ -232,38 +227,39 @@ export class FakeContextGatherer implements IContextGatherer {
     const areaMap = await areaMapIfWanted(wantsAreaMap, wt?.files ?? new Map(), priorOutputs);
 
     // Same shared resolution production runs, over the Map instead of disk.
-    let documents: AgentContext['documents'] = null;
+    let profiles: Pick<AgentContext, 'documents' | 'revisionDocuments'> = { documents: null };
     if (documentsMode !== null) {
-      documents = await resolveDocumentsForActivity({
-        source: {
-          allPaths: [...(wt?.files.keys() ?? [])],
-          read: (relPath) => Promise.resolve(wt?.files.get(relPath) ?? null),
+      profiles = await documentsForRun(
+        {
+          source: {
+            allPaths: [...(wt?.files.keys() ?? [])],
+            read: (relPath) => Promise.resolve(wt?.files.get(relPath) ?? null),
+          },
+          worktreePath,
+          activityType: params.activityType,
+          mode: documentsMode,
+          areas,
+          profileRelPath: crDocumentsProfileRel(cr.crNumber, cr.slug),
+          audit: {
+            changeRequestId: cr.id,
+            activityRecordId: params.activityRecordId,
+            phaseId: phase?.phaseId ?? null,
+            correlationId: params.correlationId,
+            panel: params.panel,
+          },
+          producerClaims: blockingClaimsOf(priorOutputs),
+          producerLedgers: producerLedgersOf(priorOutputs),
+          position: {
+            repositoryId: cr.repositoryId,
+            changeRequestId: cr.id,
+            branch: recordedBranch(cr),
+            crDocsDirRel,
+            phaseId: params.phaseId ?? null,
+          },
         },
-        worktreePath,
-        activityType: params.activityType,
-        mode: documentsMode,
-        areas,
-        profileRelPath: crDocumentsProfileRel(cr.crNumber, cr.slug),
-        audit: {
-          changeRequestId: cr.id,
-          activityRecordId: params.activityRecordId,
-          phaseId: phase?.phaseId ?? null,
-          correlationId: params.correlationId,
-          panel: params.panel,
-        },
-        producerClaims: blockingClaimsOf(priorOutputs),
-        producerLedgers: producerLedgersOf(priorOutputs),
-        attestsUpstream: contractAttestsObligations(activity.structuredContract),
-        attestsCode: contractAttestsCode(activity.structuredContract),
-        filesConformance: contractAnswersObligations(activity.structuredContract),
-        position: {
-          repositoryId: cr.repositoryId,
-          changeRequestId: cr.id,
-          branch: recordedBranch(cr),
-          crDocsDirRel,
-          phaseId: params.phaseId ?? null,
-        },
-      });
+        activity.structuredContract,
+        params.reviewAndDoProducer,
+      );
     }
 
     // Same as the real gatherer: a redo's instructions, first cycle only (stage 4, 9a).
@@ -306,7 +302,7 @@ export class FakeContextGatherer implements IContextGatherer {
       priorOutputs,
       stepParameters: params.parameters ?? {},
       decisionMemory,
-      documents,
+      ...profiles,
       reviewComments: params.priorComments ?? [],
       history: '',
       ...(redoInstructions !== null && { redoInstructions }),

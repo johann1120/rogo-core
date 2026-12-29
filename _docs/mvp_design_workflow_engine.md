@@ -1547,7 +1547,9 @@ One turn of review and fix:
    (`check_submission`), ask the person where the step is listed in `workflow.askPerson.activities`
    (`ask_person`; the answer resumes the same turn), and submit exactly one of an **approval** of
    the unchanged work with its own obligation assessments, or a **revision**, validated in the
-   session by the producer's own contract. A design's revision is the complete corrected design; a
+   session by the producer's own contract. Preview and submission use the producer's document
+   selection and evidence requirements for corrections. Approval keeps the reviewer's checklist.
+   A design's revision is the complete corrected design; a
    code revision is what the fix changes in the developer's report, and the work tree is the fix.
 2. **Publication.** A revision is published as a new delivery of the producer by the reviewer that
    wrote it — one plain call through the producer's normal completion, with no model session and

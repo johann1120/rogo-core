@@ -100,6 +100,7 @@ export interface ExecuteActivityInput extends CompletionExecutionFacts {
 }
 
 export interface GatherContextParams extends CompletionExecutionFacts {
+  reviewAndDoProducer?: string;
   correlationId: string;
   activityType: string;
   changeRequestId: string;

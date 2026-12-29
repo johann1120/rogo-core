@@ -1380,6 +1380,7 @@ export class ActivityExecutor implements IActivityExecutor {
     agentConfig: AgentConfig,
   ): Promise<AgentContext> {
     return getContextGatherer().gather({
+      ...(input.flowTurn?.role === 'review' && { reviewAndDoProducer: input.flowTurn.producer }),
       correlationId: input.correlationId,
       activityType: input.activityType,
       changeRequestId: input.changeRequestId,

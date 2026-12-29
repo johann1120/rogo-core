@@ -4031,7 +4031,11 @@ export function wireApiPorts({
   hostedSessions.onParked(CR_INTAKE_FEATURE, (key, why) => intakeService.onParked(key, why));
   // A purpose of the base conversation (_plans/mvp-rework/03-move-chats-onto-base.md, step 1): every
   // write the person makes goes through the base, which holds it while a batch waits.
-  registerConversationPurpose(buildIntakePurpose(intakeService, getSessionHost));
+  registerConversationPurpose(
+    buildIntakePurpose(intakeService, getSessionHost, (conv) =>
+      getSubjectCustomers().placeOf('intakeId', conv.id),
+    ),
+  );
   // Who joins its room (12, A2): while the intake is open, whom its join rule admits.
   registerSessionJoinRule(
     CR_INTAKE_FEATURE,

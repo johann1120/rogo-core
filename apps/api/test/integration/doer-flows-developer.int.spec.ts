@@ -144,6 +144,8 @@ describe('review and fix at the developer gate, through the executor', () => {
     expect(first.result.status, first.result.errorMessage).toBe('success');
     expect(isReviewRevision(first.result.outputData)).toBe(true);
     expect(world.calls.map((made) => made.agentId)).toEqual([SOL]);
+    expect(world.calls[0]?.context.revisionDocuments?.rowsOwed).toBe(true);
+    expect(world.calls[0]?.context.documents?.rowsOwed).toBe(false);
     const tools = world.calls[0]?.params.tools ?? [];
     expect(tools).toEqual(expect.arrayContaining(['Read', 'Edit', 'Write', 'Bash']));
 

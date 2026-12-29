@@ -153,6 +153,35 @@ export function describeTicketBoardsContract(
       ]);
     });
 
+    it('reads many tickets at once, naming those on another board and leaving out the missing', async () => {
+      const h = factory();
+      const ids = Array.from({ length: 30 }, (_, i) => String(501 + i));
+      for (const id of ids) h.seedTicket({ id, createdAt: at(1) });
+      h.seedDevItem({ id: '711' });
+      const read = await h.port.ticketsRead(h.conn, [...ids, '711', '999']);
+      expect([...read.tickets.keys()]).toEqual(ids);
+      expect(read.tickets.get('501')).toEqual(await h.port.ticket(h.conn, '501'));
+      expect([...read.elsewhere]).toEqual(['711']);
+    });
+
+    it('lists the updates of many items, each after its own time', async () => {
+      const h = factory();
+      for (const id of ['501', '502', '503']) h.seedTicket({ id, createdAt: at(1) });
+      h.seedUpdate('501', { authorId: '77', text: 'one', at: at(2) });
+      h.seedUpdate('501', { authorId: '77', text: 'two', at: at(4) });
+      h.seedUpdate('502', { authorId: '77', text: 'three', at: at(2) });
+      const read = await h.port.updatesSinceEach(h.conn, [
+        { itemId: '501', at: at(3) },
+        { itemId: '502', at: at(1) },
+        { itemId: '503', at: at(1) },
+      ]);
+      expect([...read].map(([id, updates]) => [id, updates.map((u) => u.text)])).toEqual([
+        ['501', ['two']],
+        ['502', ['three']],
+        ['503', []],
+      ]);
+    });
+
     it('creates only one child on repeated calls and exposes no structural changes', async () => {
       const h = factory();
       expect(h.port).not.toHaveProperty('moveItem');

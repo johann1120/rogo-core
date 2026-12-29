@@ -330,6 +330,62 @@ describe('TicketTriageService.pass', () => {
     expect(h.boards.devItems.size).toBe(1);
   });
 
+  it.each([1, 12])('reads %i waiting tickets with the same number of calls', async (count) => {
+    const h = await triageHarness({ maxJudged: count });
+    for (let i = 0; i < count; i += 1) {
+      const id = String(501 + i);
+      h.boards.addTicket({ id, createdAt: AFTER });
+      h.judge.answerFor(id, { unsorted: 'Unclear.', questions: ['Which?'] });
+    }
+    await h.pass();
+    h.boards.calls.length = 0;
+    expect((await h.pass()).tickets).toEqual([]);
+    expect(h.boards.calls.map((call) => call.method)).toEqual([
+      'me',
+      'ticketsRead',
+      'updatesSinceEach',
+      'candidates',
+      'ticketsRead',
+      'itemStatuses',
+    ]);
+  });
+
+  it('reads one by one when the batch cannot be read, so one bad ticket fails alone', async () => {
+    const h = await triageHarness();
+    for (const id of ['501', '502']) {
+      h.boards.addTicket({ id, createdAt: AFTER });
+      h.judge.answerFor(id, { unsorted: 'Unclear.', questions: ['Which?'] }, validNew());
+    }
+    await h.pass();
+    h.boards.addUpdate('502', { authorId: REPORTER, text: 'Firefox.' });
+    vi.spyOn(h.boards, 'ticketsRead').mockRejectedValue(
+      new TicketBoardError('invalid_reply', 'Unreadable.'),
+    );
+    const ticket = h.boards.ticket.bind(h.boards);
+    vi.spyOn(h.boards, 'ticket').mockImplementation((conn, id) =>
+      id === '501'
+        ? Promise.reject(new TicketBoardError('invalid_reply', 'Unreadable.'))
+        : ticket(conn, id),
+    );
+    expect((await h.pass()).tickets).toContainEqual({ ticketId: '502', outcome: 'triaged' });
+  });
+
+  it('sends no reminder when a reply arrives after the batch was read', async () => {
+    const h = await triageHarness({ reminderDays: 3 });
+    h.boards.addTicket({ id: '502', createdAt: AFTER });
+    h.judge.answerFor('502', { unsorted: 'Unclear.', questions: ['Which?'] }, validNew());
+    await h.pass();
+    h.advance(4 * DAY_MS);
+    const read = h.boards.updatesSinceEach.bind(h.boards);
+    vi.spyOn(h.boards, 'updatesSinceEach').mockImplementationOnce(async (...args) => {
+      const before = await read(...args);
+      h.boards.addUpdate('502', { authorId: REPORTER, text: 'Firefox.' });
+      return before;
+    });
+    expect((await h.pass()).tickets).toEqual([]);
+    expect((await h.pass()).tickets).toEqual([{ ticketId: '502', outcome: 'triaged' }]);
+  });
+
   it('sends no reminder when the reminder age is zero', async () => {
     const h = await triageHarness({ reminderDays: 0 });
     h.boards.addTicket({ id: '502', createdAt: AFTER });

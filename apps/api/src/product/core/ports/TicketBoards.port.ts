@@ -176,6 +176,20 @@ export interface TicketUpdate {
   readonly text: string;
 }
 
+export interface TicketsRead {
+  readonly tickets: ReadonlyMap<string, Ticket>;
+  readonly elsewhere: ReadonlySet<string>;
+}
+export function ticketFrom(read: TicketsRead, id: string): Ticket | null {
+  if (read.elsewhere.has(id))
+    throw new TicketBoardError('TICKET_NOT_ON_BOARD', 'Ticket is not on this board.');
+  return read.tickets.get(id) ?? null;
+}
+export interface UpdatesAsk {
+  readonly itemId: string;
+  readonly at: Date;
+}
+
 export interface DevItem {
   readonly parentId: string | null;
   readonly parentChecked: boolean;
@@ -244,6 +258,7 @@ export interface TicketBoards {
   me(conn: BoardAccess): Promise<{ id: string }>;
   candidates(conn: BoardAccess, since: Date): Promise<TicketCandidates>;
   ticket(conn: BoardAccess, id: string): Promise<Ticket | null>;
+  ticketsRead(conn: BoardAccess, ids: readonly string[]): Promise<TicketsRead>;
   ticketsUnder(conn: BoardAccess, parentId: string, limit: number): Promise<Ticket[]>;
   attachment(
     conn: BoardAccess,
@@ -251,6 +266,10 @@ export interface TicketBoards {
     attachmentId: string,
   ): Promise<TicketAttachmentContent | null>;
   updatesSince(conn: BoardAccess, itemId: string, at: Date): Promise<TicketUpdate[]>;
+  updatesSinceEach(
+    conn: BoardAccess,
+    asks: readonly UpdatesAsk[],
+  ): Promise<ReadonlyMap<string, TicketUpdate[]>>;
   openDevItems(conn: BoardAccess): Promise<DevItem[]>;
   itemStatuses(conn: BoardAccess, ids: readonly string[]): Promise<Map<string, string | null>>;
   itemsCreatedSince(conn: BoardAccess, groupId: string, since: Date): Promise<Subitem[]>;

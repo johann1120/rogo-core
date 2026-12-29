@@ -23,8 +23,11 @@ import {
   type TicketBoardFailureDetails,
   type TicketBoards,
   type TicketCandidates,
+  type TicketsRead,
   type TicketUpdate,
   ticketCandidates,
+  ticketFrom,
+  type UpdatesAsk,
   withMarker,
 } from '../../core/ports/TicketBoards.port.js';
 import { readMondayReply } from './monday-reply.js';
@@ -36,6 +39,7 @@ const PAGE = 100;
 const CANDIDATE_PAGES = 20;
 const DEV_ITEM_PAGES = 5;
 const UPDATES = 100;
+const UPDATE_ITEMS = 25;
 const RETRY_MAX_SECONDS = 60;
 const id = z.union([z.string(), z.number()]).transform(String);
 const when = z.string().transform((text, context) => {
@@ -132,21 +136,14 @@ const ticketSchema = z.object({
 const assetSchema = z.object({
   assets: z.array(z.object({ id, public_url: z.string().nullish() })),
 });
+const updateRow = z.object({
+  id,
+  text_body: z.string().nullish(),
+  created_at: when,
+  creator_id: id.nullish(),
+});
 const updatesSchema = z.object({
-  items: z.array(
-    z.object({
-      updates: z
-        .array(
-          z.object({
-            id,
-            text_body: z.string().nullish(),
-            created_at: when,
-            creator_id: id.nullish(),
-          }),
-        )
-        .nullish(),
-    }),
-  ),
+  items: z.array(z.object({ id, updates: z.array(updateRow).nullish() })),
 });
 const linksSchema = z.object({
   items: z.array(z.object({ id, column_values: z.array(columnValue) })),
@@ -214,14 +211,14 @@ const QUERIES = {
   candidates: `query RogoCandidates($board: [ID!], $limit: Int!, $cols: [String!]) { boards(ids: $board) { items_page(limit: $limit, hierarchy_scope_config:"allItems", query_params: { order_by: [{ column_id: "__creation_log__", direction: desc }] }) { cursor items { ${CANDIDATE_FIELDS} } } } }`,
   candidatesNext: `query RogoCandidatesNext($cursor: String!, $limit: Int!, $cols: [String!]) { next_items_page(cursor: $cursor, limit: $limit) { cursor items { ${CANDIDATE_FIELDS} } } }`,
   ticket:
-    'query RogoTicket($ids: [ID!]) { items(ids: $ids) { id name board {id} parent_item { id name } subitems {id} created_at creator_id column_values { id type text column { title } ... on CheckboxValue { checked } ... on BoardRelationValue {linked_item_ids} ... on PeopleValue {persons_and_teams {id kind}} } assets(assets_source: all) { id name file_extension file_size } } }',
+    'query RogoTicket($ids: [ID!]) { items(ids: $ids, limit: 100) { id name board {id} parent_item { id name } subitems {id} created_at creator_id column_values { id type text column { title } ... on CheckboxValue { checked } ... on BoardRelationValue {linked_item_ids} ... on PeopleValue {persons_and_teams {id kind}} } assets(assets_source: all) { id name file_extension file_size } } }',
   updates:
-    'query RogoUpdates($ids: [ID!], $limit: Int!,$page:Int!) { items(ids: $ids) { updates(limit: $limit,page:$page) { id text_body created_at creator_id } } }',
+    'query RogoUpdates($ids: [ID!], $limit: Int!,$page:Int!) { items(ids: $ids, limit: 100) { id updates(limit: $limit,page:$page) { id text_body created_at creator_id } } }',
   devItems: `query RogoDevItems($board: [ID!], $limit: Int!, $cols: [String!]) { boards(ids: $board) { items_page(limit: $limit,hierarchy_scope_config:"allItems") { cursor items { ${DEV_FIELDS} } } } }`,
   devItemsNext: `query RogoDevItemsNext($cursor: String!, $limit: Int!, $cols: [String!]) { next_items_page(cursor: $cursor, limit: $limit) { cursor items { ${DEV_FIELDS} } } }`,
   links:
     'query RogoItemLinks($ids: [ID!], $cols: [String!]) { items(ids: $ids) { id column_values(ids: $cols) { id ... on BoardRelationValue { linked_item_ids } } } }',
-  itemDetails: `query RogoItemDetails($ids:[ID!],$cols:[String!]) {items(ids:$ids){id state board{id} parent_item{id} column_values(ids:$cols, capabilities: [CALCULATED]){id text ${ROLLED_UP}}}}`,
+  itemDetails: `query RogoItemDetails($ids:[ID!],$cols:[String!]) {items(ids:$ids,limit:100){id state board{id} parent_item{id} column_values(ids:$cols, capabilities: [CALCULATED]){id text ${ROLLED_UP}}}}`,
   columnLabels:
     'query RogoColumnLabels($board: [ID!], $cols: [String]) { boards(ids: $board) { columns(ids: $cols, capabilities: [null, CALCULATED]) { id settings } } }',
   recent: `query RogoRecent($board:[ID!],$limit:Int!){boards(ids:$board){items_page(limit:$limit,query_params:{order_by:[{column_id:"__creation_log__",direction:desc}]}){cursor items{${RECENT_FIELDS}}}}}`,
@@ -386,6 +383,17 @@ function ticketOf(item: z.infer<typeof ticketSchema>['items'][number], conn: Boa
       size: asset.file_size ?? null,
     })),
     createdAt: item.created_at,
+  };
+}
+
+function updateOf(update: z.infer<typeof updateRow>): TicketUpdate {
+  const text = update.text_body ?? '';
+  return {
+    id: update.id,
+    authorId: update.creator_id ?? null,
+    createdAt: update.created_at,
+    marker: markerOf(text),
+    text,
   };
 }
 
@@ -580,16 +588,23 @@ export class MondayTicketBoards implements TicketBoards {
   }
 
   async ticket(conn: BoardAccess, ticketId: string): Promise<Ticket | null> {
-    const data = await this.call(conn, ticketSchema, {
-      boardId: conn.ticketsBoardId,
-      query: QUERIES.ticket,
-      variables: { ids: [ticketId] },
-    });
-    const item = data.items[0];
-    if (item === undefined) return null;
-    if (item.board.id !== conn.ticketsBoardId)
-      throw new TicketBoardError('TICKET_NOT_ON_BOARD', 'Ticket is not on this board.');
-    return ticketOf(item, conn);
+    return ticketFrom(await this.ticketsRead(conn, [ticketId]), ticketId);
+  }
+
+  async ticketsRead(conn: BoardAccess, ids: readonly string[]): Promise<TicketsRead> {
+    const tickets = new Map<string, Ticket>();
+    const elsewhere = new Set<string>();
+    for (let i = 0; i < ids.length; i += PAGE) {
+      const data = await this.call(conn, ticketSchema, {
+        boardId: conn.ticketsBoardId,
+        query: QUERIES.ticket,
+        variables: { ids: ids.slice(i, i + PAGE) },
+      });
+      for (const item of data.items)
+        if (item.board.id === conn.ticketsBoardId) tickets.set(item.id, ticketOf(item, conn));
+        else elsewhere.add(item.id);
+    }
+    return { tickets, elsewhere };
   }
 
   async attachment(
@@ -646,38 +661,41 @@ export class MondayTicketBoards implements TicketBoards {
     });
     const ids = (parent.items[0]?.subitems ?? []).map((child) => child.id).slice(0, limit);
     if (ids.length === 0) return [];
-    const data = await this.call(conn, ticketSchema, {
-      boardId: conn.ticketsBoardId,
-      query: QUERIES.ticket,
-      variables: { ids },
-    });
-    return data.items
-      .filter((item) => item.board.id === conn.ticketsBoardId)
-      .map((item) => ticketOf(item, conn));
+    const { tickets } = await this.ticketsRead(conn, ids);
+    return [...tickets.values()];
   }
 
   async updatesSince(conn: BoardAccess, itemId: string, at: Date): Promise<TicketUpdate[]> {
-    const updates: TicketUpdate[] = [];
-    for (let page = 1; ; page += 1) {
-      const data = await this.call(conn, updatesSchema, {
-        query: QUERIES.updates,
-        variables: { ids: [itemId], limit: UPDATES, page },
-      });
-      const batch = data.items[0]?.updates ?? [];
-      updates.push(
-        ...batch
-          .filter((update) => update.created_at.getTime() > at.getTime())
-          .map((update) => ({
-            id: update.id,
-            authorId: update.creator_id ?? null,
-            createdAt: update.created_at,
-            marker: markerOf(update.text_body ?? ''),
-            text: update.text_body ?? '',
-          })),
-      );
-      if (batch.length < UPDATES || batch.some((update) => update.created_at <= at)) break;
+    const found = await this.updatesSinceEach(conn, [{ itemId, at }]);
+    return found.get(itemId) ?? [];
+  }
+
+  async updatesSinceEach(
+    conn: BoardAccess,
+    asks: readonly UpdatesAsk[],
+  ): Promise<Map<string, TicketUpdate[]>> {
+    const found = new Map(asks.map((ask) => [ask.itemId, [] as TicketUpdate[]]));
+    for (let i = 0; i < asks.length; i += UPDATE_ITEMS) {
+      let pending = asks.slice(i, i + UPDATE_ITEMS);
+      let page = 1;
+      while (pending.length > 0) {
+        const data = await this.call(conn, updatesSchema, {
+          query: QUERIES.updates,
+          variables: { ids: pending.map((ask) => ask.itemId), limit: UPDATES, page },
+        });
+        const batches = new Map(data.items.map((item) => [item.id, item.updates ?? []]));
+        pending = pending.filter(({ itemId, at }) => {
+          const batch = batches.get(itemId) ?? [];
+          const newer = batch.filter((update) => update.created_at > at);
+          found.get(itemId)?.push(...newer.map((update) => updateOf(update)));
+          return batch.length === UPDATES && newer.length === batch.length;
+        });
+        page += 1;
+      }
     }
-    return updates.toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    for (const updates of found.values())
+      updates.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    return found;
   }
 
   async openDevItems(conn: BoardAccess): Promise<DevItem[]> {

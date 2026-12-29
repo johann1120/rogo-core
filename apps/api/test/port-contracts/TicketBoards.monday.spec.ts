@@ -445,6 +445,28 @@ describe('MondayTicketBoards', () => {
     });
     expect(JSON.stringify(error)).not.toMatch(/private/i);
   });
+  it('reads thirty statuses whole, and pages only the items with more updates', async () => {
+    const sim = new MondaySimulator();
+    const port = adapterOn(sim);
+    const ids = Array.from({ length: 30 }, (_, i) => String(601 + i));
+    for (const id of ids) sim.addItem({ id, boardId: SIM.developmentBoard });
+    expect((await port.itemStatuses(conn, ids)).size).toBe(30);
+    for (let i = 0; i < 130; i += 1)
+      sim.addUpdate('601', {
+        creatorId: '77',
+        text: String(i),
+        at: new Date(T0.getTime() + (i + 1) * 1000),
+      });
+    sim.requests.length = 0;
+    const read = await port.updatesSinceEach(conn, [
+      { itemId: '601', at: T0 },
+      { itemId: '602', at: T0 },
+    ]);
+    expect(read.get('601')?.map((update) => update.text)).toEqual(
+      Array.from({ length: 130 }, (_, i) => String(i)),
+    );
+    expect(sim.requests.map((r) => r.variables['ids'])).toEqual([['601', '602'], ['601']]);
+  });
   it('can inspect an uncertain create after expiry without reissuing it', async () => {
     const sim = new MondaySimulator();
     sim.now = () => T0;

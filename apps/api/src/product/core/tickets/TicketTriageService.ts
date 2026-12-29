@@ -13,9 +13,12 @@ import {
   isInitialStatus,
   isLeafTicket,
   stopsBoard,
+  type Ticket,
   TicketBoardError,
   type TicketBoards,
   type TicketUpdate,
+  ticketFrom,
+  type UpdatesAsk,
 } from '../ports/TicketBoards.port.js';
 import type { StoredTicketPreview } from '../ports/TicketPreviews.port.js';
 import type {
@@ -29,6 +32,7 @@ import type {
 } from '../ports/TicketTriageJudge.port.js';
 import type { TicketTriageStore } from '../ports/TicketTriageStore.port.js';
 import { type TicketWork, TicketWorkError } from '../ports/TicketWork.port.js';
+import { batched } from './batched-reads.js';
 import { postOnce } from './board-writes.js';
 import { settledTickets } from './candidate-history.js';
 import { connectionScopeProblems, type ScopeSources } from './connection-scope.js';
@@ -363,8 +367,7 @@ export class TriagePass {
       this.failures = new Map(failures.map((failure) => [failure.ticketId, failure]));
       for (const record of await this.deps.store.unfinished(this.connection.id))
         await this.attempt(record.ticketId, () => this.resume(record));
-      for (const record of await this.deps.store.awaitingReply(this.connection.id))
-        await this.attempt(record.ticketId, () => this.followUp(record));
+      await this.followUps();
       const candidates = this.stopped ? [] : await this.settledCandidates();
       for (const candidate of candidates.toSorted(
         (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
@@ -374,32 +377,93 @@ export class TriagePass {
         await this.attempt(candidate.id, () => this.first(candidate.id));
       }
       if (!this.stopped) await this.deps.mirror.reconcile(this.connection.id);
-      if (!this.stopped)
-        for (const candidate of await this.deps.store.doneCandidates(this.connection.id))
-          await this.step(candidate.ticketId, () => this.finish(candidate));
+      await this.completions();
     } catch (error) {
       this.failed(null, error);
     }
     return { status: this.stopped ? 'stopped' : 'done', tickets: this.tickets };
   }
 
-  private async finish({
-    ticketId: id,
-    label,
-    operationId,
-  }: {
-    ticketId: string;
-    label: string;
-    operationId: string;
-  }): Promise<TriageTicketOutcome | null> {
-    const ticket = await this.boards.ticket(this.connection, id);
+  private readTickets(ids: readonly string[]) {
+    return batched<string, Ticket | null>(
+      async () => {
+        const read = await this.boards.ticketsRead(this.connection, ids);
+        return (id) => ticketFrom(read, id);
+      },
+      (id) => this.boards.ticket(this.connection, id),
+    );
+  }
+
+  private readUpdates(asks: readonly UpdatesAsk[]) {
+    return batched<UpdatesAsk, readonly TicketUpdate[]>(
+      async () => {
+        const read = await this.boards.updatesSinceEach(this.connection, asks);
+        return (ask) => read.get(ask.itemId) ?? [];
+      },
+      (ask) => this.boards.updatesSince(this.connection, ask.itemId, ask.at),
+    );
+  }
+
+  private readStatuses(ids: readonly string[]) {
+    return batched<readonly string[], ReadonlyMap<string, string | null>>(
+      async () => {
+        const read = await this.boards.itemStatuses(this.connection, ids);
+        return () => read;
+      },
+      (some) => this.boards.itemStatuses(this.connection, some),
+    );
+  }
+
+  private async followUps(): Promise<void> {
+    if (this.stopped) return;
+    const waiting = await this.deps.store.awaitingReply(this.connection.id);
+    const records = waiting.filter((record) => !this.failures.get(record.ticketId)?.givenUpAt);
+    if (records.length === 0) return;
+    const ticketOf = await this.readTickets(records.map((record) => record.ticketId));
+    const asks = records.flatMap((record) => {
+      const round = record.questionRounds.at(-1);
+      return round ? [{ itemId: record.ticketId, at: round.askedAt }] : [];
+    });
+    const updatesOf = await this.readUpdates(asks);
+    for (const record of records)
+      await this.attempt(record.ticketId, () => this.followUp(record, ticketOf, updatesOf));
+  }
+
+  private async completions(): Promise<void> {
+    if (this.stopped) return;
+    const candidates = await this.deps.store.doneCandidates(this.connection.id);
+    if (candidates.length === 0) return;
+    const ticketOf = await this.readTickets(candidates.map((candidate) => candidate.ticketId));
+    const reads = await Promise.allSettled(candidates.map(({ ticketId }) => ticketOf(ticketId)));
+    const work = reads.flatMap((read) =>
+      read.status === 'fulfilled' && read.value ? linkedWork(this.connection, read.value) : [],
+    );
+    const statusesOf = await this.readStatuses([...new Set(work)]);
+    for (const candidate of candidates)
+      await this.step(candidate.ticketId, () => this.finish(candidate, ticketOf, statusesOf));
+  }
+
+  private async finish(
+    {
+      ticketId: id,
+      label,
+      operationId,
+    }: {
+      ticketId: string;
+      label: string;
+      operationId: string;
+    },
+    ticketOf: (id: string) => Promise<Ticket | null>,
+    statusesOf: (ids: readonly string[]) => Promise<ReadonlyMap<string, string | null>>,
+  ): Promise<TriageTicketOutcome | null> {
+    const ticket = await ticketOf(id);
     if (ticket?.status !== label) {
       await this.retireCompletion(id, operationId);
       return null;
     }
     const work = linkedWork(this.connection, ticket);
     if (work.length === 0) return null;
-    const statuses = await this.boards.itemStatuses(this.connection, work);
+    const statuses = await statusesOf(work);
     if (!ticketDone(this.connection, ticket, statuses)) return null;
     const current = await this.boards.ticket(this.connection, id);
     if (current?.status !== ticket.status || !ticketDone(this.connection, current, statuses))
@@ -627,19 +691,27 @@ export class TriagePass {
     return known === null ? this.triage(ticketId, null) : null;
   }
 
-  private async followUp(record: TicketTriageRecord): Promise<TriageTicketOutcome | null> {
-    const ticket = await this.boards.ticket(this.connection, record.ticketId);
+  private async followUp(
+    record: TicketTriageRecord,
+    ticketOf: (id: string) => Promise<Ticket | null>,
+    updatesOf: (ask: UpdatesAsk) => Promise<readonly TicketUpdate[]>,
+  ): Promise<TriageTicketOutcome | null> {
+    const ticket = await ticketOf(record.ticketId);
     if (!ticket || !isLeafTicket(ticket)) return null;
     const round = record.questionRounds.at(-1);
     if (round === undefined) return this.spent ? null : this.triage(record.ticketId, record);
-    const updates = await this.boards.updatesSince(this.connection, record.ticketId, round.askedAt);
-    const reply = updates.findLast((update) => update.authorId !== this.me);
+    const ask = { itemId: record.ticketId, at: round.askedAt };
+    const replyIn = (updates: readonly TicketUpdate[]) =>
+      updates.findLast((update) => update.authorId !== this.me);
+    const reply = replyIn(await updatesOf(ask));
     if (reply !== undefined) {
       if (this.spent && record.outcome === 'unsorted') return null;
       return this.triage(record.ticketId, record, reply);
     }
     if (round.remindedAt !== null) return null;
-    return (await this.reminderDue(round.askedAt)) ? this.remind(record) : null;
+    if (!(await this.reminderDue(round.askedAt))) return null;
+    const latest = await this.boards.updatesSince(this.connection, ask.itemId, ask.at);
+    return replyIn(latest) ? null : this.remind(record);
   }
   private async reminderDue(at: Date) {
     const days = await this.deps.reminderDays(this.connection.customerId);

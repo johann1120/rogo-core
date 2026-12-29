@@ -52,6 +52,10 @@ A pass resumes unfinished operations and follows open questions before reading n
 leaf tickets created after `triageFrom` with blank or Not Started Status, oldest first. A new
 ticket waits until it has gone unchanged for `product-tickets.waitAfterEditMinutes` (default 10,
 zero takes it at the next pass), so a person still writing it is not triaged mid-edit. A stored ticket never starts over.
+Tickets waiting for an answer or for Done are read together, and so are their updates and the
+statuses of their linked items, so a quiet pass makes the same few Monday calls for one ticket as
+for a hundred (updates are read 25 tickets at a time). Rogo reads a ticket on its own before it
+writes to it, and falls back to single reads when a batch reply cannot be read.
 The judge reads the conversation, ticket fields, modules, open items and registered
 repositories' functional areas. [Repository Questions](repository-questions.md)
 investigates each distinct repository once, including when two modules share it.

@@ -17,8 +17,11 @@ import {
   type TicketBoardFailure,
   type TicketBoards,
   type TicketCandidates,
+  type TicketsRead,
   type TicketUpdate,
   ticketCandidates,
+  ticketFrom,
+  type UpdatesAsk,
   withMarker,
 } from '../TicketBoards.port.js';
 
@@ -208,22 +211,40 @@ export class FakeTicketBoards implements TicketBoards {
 
   ticket(conn: BoardAccess, id: string): Promise<Ticket | null> {
     this.calls.push({ method: 'ticket', itemId: id });
-    return this.read(() => {
-      if (this.devItems.has(id))
-        throw new TicketBoardError('TICKET_NOT_ON_BOARD', 'Ticket is not on this board.');
-      return this.tickets.get(id) ?? null;
-    }, conn);
+    return this.read(() => ticketFrom(this.found([id]), id), conn);
+  }
+
+  ticketsRead(conn: BoardAccess, ids: readonly string[]): Promise<TicketsRead> {
+    this.calls.push({ method: 'ticketsRead' });
+    return this.read(() => this.found(ids), conn);
+  }
+
+  private found(ids: readonly string[]): TicketsRead {
+    return {
+      tickets: new Map(
+        ids.flatMap((id) => {
+          const ticket = this.tickets.get(id);
+          return ticket && !this.devItems.has(id) ? [[id, ticket] as const] : [];
+        }),
+      ),
+      elsewhere: new Set(ids.filter((id) => this.devItems.has(id))),
+    };
   }
 
   updatesSince(conn: BoardAccess, itemId: string, at: Date): Promise<TicketUpdate[]> {
     this.calls.push({ method: 'updatesSince', itemId });
-    return this.read(
-      () =>
-        (this.updates.get(itemId) ?? [])
-          .filter((update) => update.createdAt.getTime() > at.getTime())
-          .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
-      conn,
-    );
+    return this.read(() => this.after({ itemId, at }), conn);
+  }
+
+  updatesSinceEach(conn: BoardAccess, asks: readonly UpdatesAsk[]) {
+    this.calls.push({ method: 'updatesSinceEach' });
+    return this.read(() => new Map(asks.map((ask) => [ask.itemId, this.after(ask)])), conn);
+  }
+
+  private after({ itemId, at }: UpdatesAsk): TicketUpdate[] {
+    return (this.updates.get(itemId) ?? [])
+      .filter((update) => update.createdAt.getTime() > at.getTime())
+      .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   }
 
   openDevItems(conn: BoardAccess): Promise<DevItem[]> {

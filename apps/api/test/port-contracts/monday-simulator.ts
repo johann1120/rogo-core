@@ -446,6 +446,11 @@ export class MondaySimulator {
     };
   }
 
+  private listed(variables: Record<string, unknown>, query: string): string[] {
+    const limit = /items\(ids: ?\$ids, ?limit: ?(\d+)\)/.exec(query)?.[1] ?? '25';
+    return (variables['ids'] as string[]).slice(0, Number(limit));
+  }
+
   private run(operation: string, variables: Record<string, unknown>, query: string): unknown {
     switch (operation) {
       case 'RogoMe': {
@@ -546,7 +551,7 @@ export class MondaySimulator {
       case 'RogoTicket':
       case 'RogoItemLinks': {
         return {
-          items: (variables['ids'] as string[]).flatMap((id) => {
+          items: this.listed(variables, query).flatMap((id) => {
             const item = this.items.get(id);
             return item === undefined ? [] : [this.shown(item, variables['cols'], query)];
           }),
@@ -555,24 +560,26 @@ export class MondaySimulator {
       case 'RogoUpdates': {
         const limit = Number(variables['limit']);
         const end = limit * Number(variables['page']);
-        const [itemId] = variables['ids'] as string[];
         return {
-          items: this.items.has(itemId ?? '')
-            ? [
-                {
-                  updates: this.updates
-                    .filter((update) => update.itemId === itemId)
-                    .toReversed()
-                    .slice(end - limit, end)
-                    .map((update) => ({
-                      id: update.id,
-                      text_body: update.text,
-                      created_at: update.createdAt,
-                      creator_id: update.creatorId,
-                    })),
-                },
-              ]
-            : [],
+          items: this.listed(variables, query).flatMap((itemId) =>
+            this.items.has(itemId)
+              ? [
+                  {
+                    id: itemId,
+                    updates: this.updates
+                      .filter((update) => update.itemId === itemId)
+                      .toReversed()
+                      .slice(end - limit, end)
+                      .map((update) => ({
+                        id: update.id,
+                        text_body: update.text,
+                        created_at: update.createdAt,
+                        creator_id: update.creatorId,
+                      })),
+                  },
+                ]
+              : [],
+          ),
         };
       }
       case 'RogoCreateItem': {

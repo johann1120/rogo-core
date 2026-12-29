@@ -15,6 +15,8 @@ import {
 import { CodexSubscriptionLogin } from '../../src/agent-execution/infrastructure/agents/harnesses/codex/login.js';
 import { getLogger } from '../../src/logger.js';
 import { registerSubscriptionLogin } from '../../src/models/core/ports/SubscriptionLogin.port.js';
+import { registerRunTemps } from '../../src/shared/core/ports/RunTemps.port.js';
+import { openRunTemp } from '../../src/shared/infrastructure/process/run-temp.js';
 import { trialLogin } from './codex-auth.js';
 import { literal, profile } from './confinement.js';
 
@@ -53,6 +55,7 @@ export async function isolatedCodex(
     flag: 'wx',
     mode: 0o600,
   });
+  registerRunTemps(openRunTemp);
   registerSubscriptionLogin('codex', new CodexSubscriptionLogin(home));
   const base = createCodexLaunchProfile({
     dataDir,

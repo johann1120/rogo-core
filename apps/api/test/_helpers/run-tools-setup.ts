@@ -24,6 +24,9 @@ beforeEach(async () => {
   const { IntakeExperiments } = await import(
     '../../src/change-requests/core/scope/feature-experiments.js'
   );
+  const { registerRunTemps } = await import('../../src/shared/core/ports/RunTemps.port.js');
+  const { openRunTemp } = await import('../../src/shared/infrastructure/process/run-temp.js');
+  registerRunTemps(openRunTemp);
   registerCrRunTools(runToolTable());
   registerFeatureExperiments(new IntakeExperiments());
   registerBuiltInCrParts();

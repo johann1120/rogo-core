@@ -1432,6 +1432,7 @@ import {
   registerPlaceEvents,
 } from '../shared/core/ports/PlaceEvents.port.js';
 import { getRedis, registerRedis } from '../shared/core/ports/Redis.port.js';
+import { registerRunTemps } from '../shared/core/ports/RunTemps.port.js';
 import {
   getTemporalClient,
   registerTemporalClient,
@@ -1471,6 +1472,7 @@ import { ReadOnlyWorktrees } from '../shared/infrastructure/git/ReadOnlyWorktree
 import { SimpleGitService } from '../shared/infrastructure/git/SimpleGitService.js';
 import { StubGitAuthProvider } from '../shared/infrastructure/git/StubGitAuthProvider.js';
 import { captureWorkspace } from '../shared/infrastructure/git/workspace.js';
+import { openRunTemp } from '../shared/infrastructure/process/run-temp.js';
 import { TemporalActivityHeartbeat } from '../shared/infrastructure/temporal/heartbeat.js';
 import { TemporalClientAdapter } from '../shared/infrastructure/temporal/TemporalClientAdapter.js';
 import { TemporalWorkflowEngine } from '../shared/infrastructure/temporal/TemporalWorkflowEngine.js';
@@ -2705,6 +2707,7 @@ export async function wireSharedPorts(
       },
     }),
   );
+  registerRunTemps(openRunTemp);
   // "Restart the worker" (_plans/change-request-agent-interface.md 4.4): the api records the
   // request, the worker of this task queue acts on it.
   registerWorkerRestart(new RedisWorkerRestart(redisClient, env.TEMPORAL_TASK_QUEUE));

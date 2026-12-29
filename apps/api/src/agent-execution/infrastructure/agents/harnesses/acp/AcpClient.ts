@@ -1,5 +1,5 @@
 import { observeProcessStart } from '../../../../../platform/core/ports/RuntimeOperations.port.js';
-import { openRunTemp } from '../../../../../shared/infrastructure/process/run-temp.js';
+import { openRunTemp } from '../../../../../shared/core/ports/RunTemps.port.js';
 // One ACP harness process, driven over stdio with `@agentclientprotocol/sdk`
 // (design §5, plan B3 §2). Written once for every harness: the launch
 // profile says what to spawn and how; this file speaks the protocol.

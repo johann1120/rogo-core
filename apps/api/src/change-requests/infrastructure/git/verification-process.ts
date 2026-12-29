@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { getLogger } from '../../../logger.js';
 import { observeProcessStart } from '../../../platform/core/ports/RuntimeOperations.port.js';
-import { openRunTemp } from '../../../shared/infrastructure/process/run-temp.js';
+import { openRunTemp } from '../../../shared/core/ports/RunTemps.port.js';
 
 export interface VerificationProcessOptions {
   cwd: string;

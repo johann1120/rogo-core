@@ -4,14 +4,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { getLogger } from '../../../logger.js';
+import type { RunTemp } from '../../core/ports/RunTemps.port.js';
 
 const PREFIX = 'rogo-run-';
 const NAME = /^rogo-run-(\d+)-/;
-
-export interface RunTemp {
-  readonly dir: string;
-  readonly release: () => Promise<boolean>;
-}
 
 async function remove(dir: string): Promise<boolean> {
   try {

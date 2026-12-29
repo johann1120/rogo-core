@@ -10,6 +10,8 @@ import {
   ChildProcessVerificationRunner,
   type ManagedVerificationOptions,
 } from '../src/change-requests/infrastructure/git/ChildProcessVerificationRunner.js';
+import { registerRunTemps } from '../src/shared/core/ports/RunTemps.port.js';
+import { openRunTemp } from '../src/shared/infrastructure/process/run-temp.js';
 
 const worktree = process.argv[2];
 const spec = process.argv[3];
@@ -40,6 +42,7 @@ const browsers =
 console.log(
   `browser-check: runner ${provisioner === null ? 'before' : 'with'} the provisioner, root ${at}`,
 );
+registerRunTemps(openRunTemp);
 const runner = new ChildProcessVerificationRunner(undefined, {
   leases: {} as never,
   ...browsers,

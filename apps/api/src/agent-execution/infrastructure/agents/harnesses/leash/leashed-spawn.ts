@@ -23,7 +23,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import type { Readable, Writable } from 'node:stream';
 
 import { getLogger } from '../../../../../logger.js';
-import { openRunTemp } from '../../../../../shared/infrastructure/process/run-temp.js';
+import { openRunTemp } from '../../../../../shared/core/ports/RunTemps.port.js';
 import type { SessionLeash } from '../../../../core/ports/SessionLease.port.js';
 import { LEASH_SCRIPT } from './leash-script.js';
 

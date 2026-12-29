@@ -742,6 +742,8 @@ it would run the new code on the old queue.
 one writer. It streams `pg_dump -Fc` out of the Postgres container straight into
 `$ROGO_STORAGE_ROOT/rogo/$ROGO_STORAGE_BACKUPS/`, reads the file back with `pg_restore`, and only
 then gives it its name; nothing is written on the box, and there is no local fallback.
+Develop is backed up the same way, to `shyfox/rogo/_core-develop/backups`, before each deploy. Its
+database is in the project `SHARED_COMPOSE_PROJECT` names, and the script reads it there.
 
 - **Daily:** the launchd agent `ai.shyfox.rogo.backup` runs `rogo-backup daily` every hour; it takes
   a `rogo-<UTC time>.dump` when the newest on the drive is over 23 h old.

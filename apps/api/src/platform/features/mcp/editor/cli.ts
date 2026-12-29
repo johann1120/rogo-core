@@ -15,6 +15,7 @@
 // banner on stdout).
 
 import process from 'node:process';
+import { buffer } from 'node:stream/consumers';
 
 // eslint-disable-next-line n/no-missing-import
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -25,7 +26,9 @@ import { answerTools } from './answers/compose.js';
 import { askOf, parseCli, UsageError } from './args.js';
 import { type Bridge, BridgeToolError, livezSha, startBridge } from './bridge.js';
 import { FileTokenStore } from './file-store.js';
-import { FILE_TOOLS } from './files/file-tools.js';
+import { fileTools } from './files/file-tools.js';
+import { answerFiles, filesOn } from './files/files-elsewhere.js';
+import { filesHere } from './files/person-files.js';
 import type { EditorProfile } from './profiles.js';
 import { AccessTokens, deviceLogin, logout } from './token.js';
 import type { TokenStore } from './token-store.js';
@@ -44,12 +47,16 @@ function bridgeOf(
   profile: EditorProfile,
   client: Parameters<typeof startBridge>[0]['client'],
   store: TokenStore,
+  filesHost?: string,
 ): Promise<Bridge> {
   return startBridge({
     profile,
     client,
     tokens: tokensOf(profile, store),
-    tools: [...answerTools({ profile, apiSha: () => livezSha(profile.apiUrl) }), ...FILE_TOOLS],
+    tools: [
+      ...answerTools({ profile, apiSha: () => livezSha(profile.apiUrl) }),
+      ...fileTools(filesHost === undefined ? filesHere : filesOn(filesHost)),
+    ],
     warn: say,
   });
 }
@@ -79,7 +86,11 @@ async function ask(
 
 // The exit code, or null for `serve`, which keeps running.
 async function main(argv: readonly string[]): Promise<number | null> {
-  const { command, profile, client, rest } = parseCli(argv);
+  if (argv[0] === 'files') {
+    process.stdout.write(await answerFiles(await buffer(process.stdin), filesHere));
+    return 0;
+  }
+  const { command, profile, client, rest, filesHost } = parseCli(argv);
   const store = new FileTokenStore();
   switch (command) {
     case 'login': {
@@ -102,7 +113,10 @@ async function main(argv: readonly string[]): Promise<number | null> {
     case 'tools': {
       const bridge = await bridgeOf(profile, client, store);
       for (const tool of bridge.apiTools) process.stdout.write(`${tool.name}\n`);
-      for (const name of [...Object.keys(ANSWER_SKILLS), ...FILE_TOOLS.map((tool) => tool.name)])
+      for (const name of [
+        ...Object.keys(ANSWER_SKILLS),
+        ...fileTools(filesHere).map((tool) => tool.name),
+      ])
         process.stdout.write(`${name}\n`);
       await bridge.close();
       return bridge.startError === null ? 0 : 1;
@@ -111,7 +125,7 @@ async function main(argv: readonly string[]): Promise<number | null> {
       return ask(profile, client, store, rest);
     }
     case 'serve': {
-      const bridge = await bridgeOf(profile, client, store);
+      const bridge = await bridgeOf(profile, client, store, filesHost);
       await bridge.server.connect(new StdioServerTransport());
       // Runs until the harness closes stdin; the transport then ends the process.
       return null;

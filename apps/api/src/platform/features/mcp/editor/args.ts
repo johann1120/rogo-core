@@ -25,6 +25,7 @@ export interface CliArgs {
   readonly profile: EditorProfile;
   readonly client: EditorClient;
   readonly rest: readonly string[];
+  readonly filesHost?: string;
 }
 
 export class UsageError extends Error {}
@@ -33,7 +34,11 @@ export function parseCli(argv: readonly string[], config?: EditorConfigSource): 
   const { values, positionals } = parseArgs({
     args: [...argv],
     allowPositionals: true,
-    options: { env: { type: 'string' }, client: { type: 'string' } },
+    options: {
+      env: { type: 'string' },
+      client: { type: 'string' },
+      'files-host': { type: 'string' },
+    },
   });
   const [command, ...rest] = positionals;
   if (command === undefined || !(COMMANDS as readonly string[]).includes(command)) {
@@ -49,11 +54,16 @@ export function parseCli(argv: readonly string[], config?: EditorConfigSource): 
       `--client is required: one of ${editorClientSchema.options.join(', ')}.\n${USAGE}`,
     );
   }
+  const filesHost = values['files-host'];
+  if (filesHost !== undefined && !/^[a-z0-9][a-z0-9.-]*$/i.test(filesHost)) {
+    throw new UsageError(`--files-host is the name of a computer.\n${USAGE}`);
+  }
   return {
     command: command as Command,
     profile: editorProfile(env, config),
     client: client.data,
     rest,
+    ...(filesHost !== undefined && { filesHost }),
   };
 }
 

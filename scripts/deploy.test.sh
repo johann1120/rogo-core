@@ -1609,6 +1609,22 @@ expect_rc 0
 [ -z "$(find "$T/shyfox" -name '*.dump')" ] || fail "a dump was written to the box"
 end
 
+begin_release develop "develop's backup is taken from the database it shares, onto the storage drive"
+mkdir -p "$T/vol/rogo"; : >"$T/vol/rogo/.rogo-storage-root"
+cat >>"$T/shyfox/rogo-core/_develop/.env" <<EOF
+DEPLOY_DUMP_SERVICE=postgres
+DEPLOY_DUMP_USER=rogo
+DEPLOY_DUMP_DB=rogo_develop
+ROGO_STORAGE_ROOT=$T/vol
+ROGO_STORAGE_BACKUPS=shyfox/rogo/_core-develop/backups
+EOF
+run_release --no-check
+expect_rc 0
+log_has "label=com.docker.compose.project=rogo-core-local --filter label=com.docker.compose.service=postgres"
+log_has "pg_dump -U rogo -d rogo_develop"
+[ -s "$T/vol/rogo/shyfox/rogo/_core-develop/backups/pre-deploy-$SHA.dump" ] || fail "no dump on the drive"
+end
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAIL"
 if [ "$FAIL" -gt 0 ]; then
   printf 'failed: %s\n' "${FAILED[@]}"

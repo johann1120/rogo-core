@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { type FileHandle, open, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import { attachmentWireSchema } from '@rogo/api-schemas';
@@ -7,7 +6,7 @@ import { z } from 'zod';
 
 import { sha256 } from '../../../../../shared/core/domain/content-digest.js';
 import { type BridgeTool, BridgeToolError, type Upstream } from '../bridge.js';
-import { localFile } from './local-files.js';
+import type { PersonFiles } from './person-files.js';
 
 const ATTACHMENTS_PATH = '/api/attachments';
 const LEFT_OUT_SHOWN = 50;
@@ -63,8 +62,9 @@ async function uploadPath(
   named: string,
   filename: string | undefined,
   upstream: Upstream,
+  files: PersonFiles,
 ): Promise<string> {
-  const local = await localFile(named);
+  const local = await files.read(named);
   const query = new URLSearchParams({
     customerId,
     filename: filename ?? local.filename,
@@ -92,7 +92,7 @@ async function uploadPath(
   });
 }
 
-const fileUpload: BridgeTool = {
+const fileUpload = (files: PersonFiles): BridgeTool => ({
   name: 'file_upload',
   description:
     'Upload a file to attach to a request: `path`, a file or a folder on this computer (a folder is sent as a zip, without .git, node_modules, build output, links, and environment or key files; the answer lists what was left out), or `text` you wrote with a `filename`. Its contents never pass through you when you name a `path`. Answers the file’s id.',
@@ -101,7 +101,7 @@ const fileUpload: BridgeTool = {
     const { customerId, path: named, text, filename, opId } = parsed(uploadInput, args);
     if ((named === undefined) === (text === undefined))
       throw new BridgeToolError('VALIDATION_FAILED', 'Name either `path` or `text`.');
-    if (named !== undefined) return uploadPath(customerId, named, filename, upstream);
+    if (named !== undefined) return uploadPath(customerId, named, filename, upstream, files);
     if (filename === undefined)
       throw new BridgeToolError('VALIDATION_FAILED', '`text` needs a `filename`.');
     const answer = await upstream.call('file_upload', {
@@ -112,7 +112,7 @@ const fileUpload: BridgeTool = {
     });
     return JSON.stringify(answer);
   },
-};
+});
 
 function nameFrom(response: Response): string {
   const encoded = /filename\*=UTF-8''([^;]+)/.exec(
@@ -122,40 +122,7 @@ function nameFrom(response: Response): string {
   return name === '' || name === '.' || name === '..' ? 'attachment' : name;
 }
 
-async function isFolder(target: string): Promise<boolean> {
-  try {
-    const stats = await stat(target);
-    return stats.isDirectory();
-  } catch {
-    // silent-catch-ok: nothing there yet is the usual case, and the save says when it cannot write
-    return false;
-  }
-}
-
-async function openNew(target: string): Promise<FileHandle> {
-  try {
-    return await open(target, 'wx');
-  } catch (error) {
-    const { code } = error as { code?: string };
-    if (code === 'EEXIST')
-      throw new BridgeToolError('EXISTS', `${target} is there already. Name another path.`);
-    throw new BridgeToolError('NOT_SAVED', `${target} cannot be written (${code ?? 'unknown'}).`);
-  }
-}
-
-async function saveNew(target: string, content: Buffer): Promise<void> {
-  const handle = await openNew(target);
-  try {
-    await handle.writeFile(content);
-  } catch (error) {
-    await rm(target, { force: true });
-    throw error;
-  } finally {
-    await handle.close();
-  }
-}
-
-const fileDownload: BridgeTool = {
+const fileDownload = (files: PersonFiles): BridgeTool => ({
   name: 'file_download',
   description:
     'Save an attached file on this computer exactly as it was uploaded, a PDF or an Office file included. Never replaces a file that is already there.',
@@ -174,12 +141,12 @@ const fileDownload: BridgeTool = {
         'DIGEST_MISMATCH',
         'The file did not arrive as it was stored, so nothing was saved. Try again.',
       );
-    const target = (await isFolder(named))
-      ? path.join(named, nameFrom(response))
-      : path.resolve(named);
-    await saveNew(target, content);
-    return JSON.stringify({ savedTo: target, bytes: content.byteLength });
+    const savedTo = await files.save(named, nameFrom(response), content);
+    return JSON.stringify({ savedTo, bytes: content.byteLength });
   },
-};
+});
 
-export const FILE_TOOLS: readonly BridgeTool[] = [fileUpload, fileDownload];
+export const fileTools = (files: PersonFiles): readonly BridgeTool[] => [
+  fileUpload(files),
+  fileDownload(files),
+];

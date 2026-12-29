@@ -779,6 +779,10 @@ conversation purpose. Conversations keep their existing mounted lists and approv
 depcruise `editor-bridge-is-a-client`). It connects to `<api>/api/agent-tools/mcp`, re-serves the
 api's tools under their own names and schemas, adds the seven `answer_*` tools, and serves
 `file_upload` and `file_download` itself, since they read and write the person's computer.
+Where the session is on another computer than the bridge (`rogo-mcp` on mac02 runs prod's bridge on
+mac01 over ssh, on mac01's sign-in), `--files-host <computer>` has the bridge read and save the files
+there, through `ssh <computer> rogo-mcp files` (`editor/files/files-elsewhere.ts`): the checks for
+secrets and size run on that computer, and no sign-in is needed on it.
 
 | Command | Does |
 |---|---|

@@ -82,7 +82,8 @@ fi
 
 SERVICE="$(key DEPLOY_DUMP_SERVICE)"
 [ -n "$SERVICE" ] || die "DEPLOY_DUMP_SERVICE is not set in $ENV_FILE"
-PROJECT="$(key ROGO_PROJECT)"
+PROJECT="$(key SHARED_COMPOSE_PROJECT)"
+[ -n "$PROJECT" ] || PROJECT="$(key ROGO_PROJECT)"
 [ -n "$PROJECT" ] || die "ROGO_PROJECT is not set in $ENV_FILE"
 DB_USER="$(key DEPLOY_DUMP_USER)"
 DB_NAME="$(key DEPLOY_DUMP_DB)"

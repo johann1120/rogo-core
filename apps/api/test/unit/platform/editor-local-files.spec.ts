@@ -3,9 +3,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { parseCli } from '../../../src/platform/features/mcp/editor/args.js';
 import type { Upstream } from '../../../src/platform/features/mcp/editor/bridge.js';
-import { FILE_TOOLS } from '../../../src/platform/features/mcp/editor/files/file-tools.js';
+import { fileTools } from '../../../src/platform/features/mcp/editor/files/file-tools.js';
+import {
+  answerFiles,
+  filesOn,
+} from '../../../src/platform/features/mcp/editor/files/files-elsewhere.js';
 import { localFile } from '../../../src/platform/features/mcp/editor/files/local-files.js';
+import { filesHere } from '../../../src/platform/features/mcp/editor/files/person-files.js';
 import { ZipArchiveReader } from '../../../src/work-tracking/infrastructure/data/archive/attachments/ZipArchiveReader.js';
 
 let root: string;
@@ -102,7 +108,7 @@ describe('one file on the person’s computer', () => {
 
 describe('a download', () => {
   it('saves nothing when the bytes are not the stored ones', async () => {
-    const tool = FILE_TOOLS.find((one) => one.name === 'file_download');
+    const tool = fileTools(filesHere).find((one) => one.name === 'file_download');
     const upstream: Upstream = {
       offered: new Set(),
       call: () => Promise.reject(new Error('not called')),
@@ -117,5 +123,57 @@ describe('a download', () => {
     };
     await expect(tool?.run(args, upstream)).rejects.toMatchObject({ code: 'DIGEST_MISMATCH' });
     await expect(localFile(target)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+describe('a session on another computer', () => {
+  const elsewhere = filesOn('mac02', (_host, message) => answerFiles(message, filesHere));
+
+  it('reads a file and a folder there, byte for byte', async () => {
+    const binary = path.join(root, 'picture.png');
+    writeFileSync(binary, Buffer.from([10, 0, 255, 10, 13]));
+    put('app/index.html', '<h1>Sample</h1>');
+    put('app/.env', 'KEY=1');
+    expect(await elsewhere.read(binary)).toEqual(await localFile(binary));
+    expect(await elsewhere.read(path.join(root, 'app'))).toMatchObject({
+      filename: 'app.zip',
+      included: 1,
+      leftOut: ['.env'],
+    });
+  });
+
+  it('is refused there as it is here', async () => {
+    await expect(elsewhere.read(put('.env'))).rejects.toMatchObject({ code: 'SECRET_FILE' });
+    await expect(elsewhere.read(path.join(root, 'none'))).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('saves a download there and never over a file', async () => {
+    const content = Buffer.from([0, 10, 255]);
+    const target = path.join(root, 'saved.bin');
+    expect(await elsewhere.save(root, 'saved.bin', content)).toBe(target);
+    expect((await localFile(target)).content).toEqual(content);
+    await expect(elsewhere.save(target, 'saved.bin', content)).rejects.toMatchObject({
+      code: 'EXISTS',
+    });
+  });
+
+  it('names the computer it cannot reach, and refuses a file that did not arrive whole', async () => {
+    const away = filesOn('mac02', () => Promise.reject(new Error('timed out')));
+    await expect(away.read('/a')).rejects.toMatchObject({
+      code: 'UNAVAILABLE',
+      message: 'The files on mac02 could not be reached: timed out',
+    });
+    const cut = filesOn('mac02', async (_host, message) =>
+      (await answerFiles(message, filesHere)).subarray(0, -1),
+    );
+    await expect(cut.read(put('notes.md'))).rejects.toMatchObject({ code: 'UNAVAILABLE' });
+  });
+
+  it('is named by --files-host, a plain computer name', () => {
+    const args = ['serve', '--env', 'local', '--client', 'codex'];
+    expect(parseCli([...args, '--files-host', 'mac02']).filesHost).toBe('mac02');
+    expect(() => parseCli([...args, '--files-host=-oProxyCommand=x'])).toThrow('--files-host');
   });
 });

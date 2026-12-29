@@ -7,7 +7,8 @@ import request from 'supertest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakePeopleStore } from '../../src/organization/core/ports/__fakes__/FakePeopleStore.js';
 import type { Upstream } from '../../src/platform/features/mcp/editor/bridge.js';
-import { FILE_TOOLS } from '../../src/platform/features/mcp/editor/files/file-tools.js';
+import { fileTools } from '../../src/platform/features/mcp/editor/files/file-tools.js';
+import { filesHere } from '../../src/platform/features/mcp/editor/files/person-files.js';
 import { getPlanFilingService } from '../../src/product/core/work/PlanFilingService.js';
 import { person } from '../../src/shared/core/domain/actor.js';
 import { fakeArchive } from '../../src/work-tracking/core/ports/__fakes__/FakeArchiveReader.js';
@@ -48,7 +49,7 @@ async function session(h: TestHarness, user = 'operator') {
       }),
   };
   const local = async (name: string, args: Record<string, unknown>) => {
-    const tool = FILE_TOOLS.find((one) => one.name === name);
+    const tool = fileTools(filesHere).find((one) => one.name === name);
     if (tool === undefined) throw new Error(`no ${name}`);
     return JSON.parse(await tool.run({ customerId, ...args }, upstream)) as Record<string, unknown>;
   };
